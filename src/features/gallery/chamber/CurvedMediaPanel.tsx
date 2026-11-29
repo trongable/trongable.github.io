@@ -35,6 +35,7 @@ export interface CurvedMediaPanelProps {
   thumbnailScale?: number
   transitSpeed?: number
   sphereRadius?: number
+  liveSphereRadiusRef?: React.MutableRefObject<number>
   arcDegrees?: number
   rowSeparation?: number
   onSelect: (item: GalleryItem) => void
@@ -58,13 +59,14 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
   thumbnailScale = DEFAULT_GALLERY_CHAMBER_PARAMS.thumbnailScale,
   transitSpeed = DEFAULT_GALLERY_CHAMBER_PARAMS.transitSpeed,
   sphereRadius = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius,
+  liveSphereRadiusRef,
   arcDegrees = DEFAULT_GALLERY_CHAMBER_PARAMS.arcDegrees,
   rowSeparation = DEFAULT_GALLERY_CHAMBER_PARAMS.rowSeparation,
   onSelect,
 }) => {
   const { currentTheme } = useTheme()
   const { gl } = useThree()
-  const maxAnisotropy = Math.min(16, gl?.capabilities?.getMaxAnisotropy?.() ?? 4)
+  const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
   const themeColorHex = currentTheme.primary
   const highlightColorHex = currentTheme.highlight
 
@@ -242,6 +244,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handlePointerEnter = (e: any) => {
+    if (e.pointerType === 'touch') return
     e.stopPropagation()
     setIsHovered(true)
     onHoverChange?.(video.id, true)
@@ -252,6 +255,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handlePointerLeave = (e: any) => {
+    if (e.pointerType === 'touch') return
     e.stopPropagation()
     setIsHovered(false)
     onHoverChange?.(video.id, false)
@@ -267,6 +271,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     panelHeight,
     panelCurveRadius: Rh,
     sphereRadius,
+    liveSphereRadiusRef,
     initialPosition,
     initialQuaternion,
     panelGeos,

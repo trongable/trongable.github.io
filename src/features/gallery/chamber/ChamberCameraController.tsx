@@ -23,6 +23,7 @@ interface ChamberCameraControllerProps {
 }
 
 const EPSILON = 0.0001
+const CENTER_HYSTERESIS_DOT = 0.005
 const KEY_SPIN_BASE_RAD_PER_SEC = THREE.MathUtils.degToRad(95)
 const KEY_PITCH_BASE_RAD_PER_SEC = THREE.MathUtils.degToRad(55)
 const scratchLookTarget = new THREE.Vector3()
@@ -148,8 +149,8 @@ export const ChamberCameraController: React.FC<ChamberCameraControllerProps> = (
       currentYaw.current = targetYaw.current
       currentPitch.current = targetPitch.current
     } else {
-      currentYaw.current = THREE.MathUtils.lerp(currentYaw.current, targetYaw.current, 0.18)
-      currentPitch.current = THREE.MathUtils.lerp(currentPitch.current, targetPitch.current, 0.18)
+      currentYaw.current = THREE.MathUtils.damp(currentYaw.current, targetYaw.current, 20, delta)
+      currentPitch.current = THREE.MathUtils.damp(currentPitch.current, targetPitch.current, 20, delta)
     }
 
     camera.position.set(0, 0, 0)
@@ -169,7 +170,7 @@ export const ChamberCameraController: React.FC<ChamberCameraControllerProps> = (
       camera.updateMatrixWorld()
     }
 
-    // 4. Identify single center-most panel along camera gaze vector (zero allocations)
+    // 4. Identify single center-most panel along camera gaze vector with Voronoi hysteresis
     if (!isDimmed && params.centerZoom && panelDirections.length > 0) {
       scratchGazeDir.set(
         cosPitch * Math.sin(yaw),
@@ -178,15 +179,23 @@ export const ChamberCameraController: React.FC<ChamberCameraControllerProps> = (
       )
       let bestId: string | null = null
       let bestDot = -Infinity
+      let currentDot = -Infinity
+      const prevCentered = lastCenteredIdRef.current
       for (let i = 0; i < panelDirections.length; i++) {
         const entry = panelDirections[i]
         const dot = scratchGazeDir.dot(entry.dir)
+        if (entry.id === prevCentered) {
+          currentDot = dot
+        }
         if (dot > bestDot) {
           bestDot = dot
           bestId = entry.id
         }
       }
-      if (bestId !== lastCenteredIdRef.current) {
+      if (
+        bestId !== prevCentered &&
+        (prevCentered === null || bestDot > currentDot + CENTER_HYSTERESIS_DOT)
+      ) {
         lastCenteredIdRef.current = bestId
         onCenteredItemChange(bestId)
       }

@@ -19,6 +19,7 @@ interface UsePanelMotionOptions {
   panelHeight: number
   panelCurveRadius: number
   sphereRadius: number
+  liveSphereRadiusRef?: React.MutableRefObject<number>
   initialPosition: THREE.Vector3
   initialQuaternion: THREE.Quaternion
   panelGeos: CurvedPanelGeometries
@@ -67,6 +68,7 @@ export function usePanelMotion({
   panelHeight,
   panelCurveRadius,
   sphereRadius,
+  liveSphereRadiusRef,
   initialPosition,
   initialQuaternion,
   panelGeos,
@@ -98,6 +100,11 @@ export function usePanelMotion({
   const flightProgress = useRef(0)
   const hoverScaleRef = useRef(1.0)
   const lastCurveFactorRef = useRef(1.0)
+  const lastDepthWriteRef = useRef<boolean | null>(null)
+  const lastTextCurveRef = useRef<number | null>(null)
+  const lastTextVisibleRef = useRef<boolean | null>(null)
+  const lastTextOpRef = useRef<number>(-1)
+  const lastTitleRestingRef = useRef<boolean>(true)
   const reducedMotionRef = useRef(isReducedMotionEnabled())
   const introExpand = useRef(reducedMotionRef.current || !introCollapse ? 0.0 : 1.0)
   const introElapsedRef = useRef(0)
@@ -169,8 +176,10 @@ export function usePanelMotion({
       groupRef.current.visible = true
     }
 
-    // 4. Radial displacement + ambient float + fly-to-center interpolation
-    const radialMult = 1.0 + ep * 3.5
+    // 4. Radial displacement (including live pinch-to-zoom radius scaling) + ambient float + fly-to-center
+    const liveRadiusMult =
+      liveSphereRadiusRef && sphereRadius > 0.1 ? liveSphereRadiusRef.current / sphereRadius : 1.0
+    const radialMult = (1.0 + ep * 3.5) * liveRadiusMult
     scratchScatterPos.copy(initialPosition).multiplyScalar(radialMult)
 
     if (ambientFloat && !isSelected && !reducedMotion && ep < 0.5) {
@@ -268,6 +277,7 @@ export function usePanelMotion({
     const blurX = smoothBlurRef.current.x
     const blurY = smoothBlurRef.current.y
 
+    const nextDepthWrite = panelOpacity >= 0.98
     screenUniforms.uOpacity.value = panelOpacity
     screenUniforms.uBrightness.value = panelBrightness
     screenUniforms.uBlurVec.value.set(blurX, blurY)
@@ -283,13 +293,18 @@ export function usePanelMotion({
           screenMatRef.current.uniforms.uBlurVec.value.set(blurX, blurY)
         }
       }
-      screenMatRef.current.depthWrite = panelOpacity >= 0.98
+      if (lastDepthWriteRef.current !== nextDepthWrite) {
+        screenMatRef.current.depthWrite = nextDepthWrite
+      }
     }
 
     if (backingMatRef.current) {
       backingMatRef.current.opacity = panelOpacity
-      backingMatRef.current.depthWrite = panelOpacity >= 0.98
+      if (lastDepthWriteRef.current !== nextDepthWrite) {
+        backingMatRef.current.depthWrite = nextDepthWrite
+      }
     }
+    lastDepthWriteRef.current = nextDepthWrite
 
     const isVideo = itemType === 'video'
     const isHighlighted = effectiveFocused && !isDimmed
@@ -331,6 +346,7 @@ export function usePanelMotion({
 
     if (titleGroupRef.current?.position && titleGroupRef.current?.scale) {
       if (fp > 0.001) {
+        lastTitleRestingRef.current = false
         const titleItemAspect = panelWidth / panelHeight
         const titleCamAspect = persCamForTitle.aspect || (viewport ? viewport.aspect : 16 / 9)
         const titleFrustumW = titleFrustumH * titleCamAspect
@@ -355,7 +371,8 @@ export function usePanelMotion({
         titleGroupRef.current.position.set(0, THREE.MathUtils.lerp(restingTitleY, localTargetY, fp), 0)
         const ts = THREE.MathUtils.lerp(1.0, localTargetScale, fp)
         titleGroupRef.current.scale.set(ts, ts, ts)
-      } else {
+      } else if (!lastTitleRestingRef.current) {
+        lastTitleRestingRef.current = true
         titleGroupRef.current.position.set(0, restingTitleY, 0)
         titleGroupRef.current.scale.set(1, 1, 1)
       }
@@ -363,10 +380,18 @@ export function usePanelMotion({
 
     if (textRef.current) {
       if ('curveRadius' in textRef.current) {
-        textRef.current.curveRadius =
+        const nextCurve =
           curveFactor <= 0.001 ? 0 : panelCurveRadius / Math.max(0.05, curveFactor)
+        if (lastTextCurveRef.current === null || Math.abs(nextCurve - lastTextCurveRef.current) > 0.001) {
+          lastTextCurveRef.current = nextCurve
+          textRef.current.curveRadius = nextCurve
+        }
       }
-      textRef.current.visible = !(isSelected && isOverlayActive)
+      const nextTextVisible = !(isSelected && isOverlayActive)
+      if (lastTextVisibleRef.current !== nextTextVisible) {
+        lastTextVisibleRef.current = nextTextVisible
+        textRef.current.visible = nextTextVisible
+      }
       if (fp > 0.001) {
         scratchThemeColor.set(isHighlighted ? highlightColorHex : themeColorHex)
         scratchHighlightColor.set(highlightColorHex)
@@ -375,9 +400,13 @@ export function usePanelMotion({
       }
       if (typeof textRef.current.fillOpacity === 'number') {
         const textBaseOpacity = isHighlighted ? 1.0 : 0.75
-        textRef.current.fillOpacity = isSelected
+        const nextOp = isSelected
           ? THREE.MathUtils.lerp(textBaseOpacity, 1.0, fp)
           : textBaseOpacity * panelOpacity
+        if (Math.abs(nextOp - lastTextOpRef.current) > 0.002) {
+          lastTextOpRef.current = nextOp
+          textRef.current.fillOpacity = nextOp
+        }
       }
     }
   })

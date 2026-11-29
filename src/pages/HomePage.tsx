@@ -19,6 +19,7 @@ import { useTuner } from '@/features/tuner/TunerContext'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
 import { useGlitchScheduler } from '@/pages/home/useGlitchScheduler'
 import { useHomeCamera } from '@/pages/home/useHomeCamera'
+import { useHomeInteraction } from '@/pages/home/useHomeInteraction'
 import { useHomeQuerySync } from '@/pages/home/useHomeQuerySync'
 import { useHomeConsoleCommands } from '@/pages/home/useHomeConsoleCommands'
 import { HomeHudOverlay } from '@/pages/home/HomeHudOverlay'
@@ -159,6 +160,20 @@ export const HomePage: React.FC = () => {
   const [isExpanded, setIsExpanded] = useState<boolean>(() => isHaloParam)
   const [isTouchHovered, setIsTouchHovered] = useState(false)
   const [welcomeDisplay, setWelcomeDisplay] = useState('welcome')
+  const sceneContainerRef = useRef<HTMLDivElement | null>(null)
+
+  const {
+    spinDeltaRef,
+    spinVelocityRef,
+    isDraggingSpinRef,
+    zoomScaleRef,
+    suppressNextClickRef,
+    handlePointerDown: handleScenePointerDown,
+  } = useHomeInteraction({
+    containerRef: sceneContainerRef,
+    isExpanded,
+    isPaused: isAnimationPaused,
+  })
 
   const {
     isGlitching,
@@ -251,6 +266,7 @@ export const HomePage: React.FC = () => {
       />
 
       <SceneContainer
+        containerRef={sceneContainerRef}
         isGlitching={isGlitching}
         isPaused={isAnimationPaused}
         cameraElevation={cameraElevation}
@@ -259,6 +275,8 @@ export const HomePage: React.FC = () => {
         targetFps={targetFps}
         targetDpr={targetDpr}
         isSleeping={isSleeping}
+        suppressNextClickRef={suppressNextClickRef}
+        onPointerDown={handleScenePointerDown}
         onBackgroundClick={() => {
           if (isExpanded) {
             setIsExpanded(false)
@@ -271,10 +289,18 @@ export const HomePage: React.FC = () => {
           mode={activeGeoMode}
           params={geometryParams}
           isExpanded={isExpanded}
-          onSelect={navigate}
+          onSelect={(path) => {
+            if (!suppressNextClickRef.current) {
+              navigate(path)
+            }
+          }}
           isGlitching={isGlitching}
           isPaused={isAnimationPaused}
           theme={currentTheme}
+          spinDeltaRef={spinDeltaRef}
+          spinVelocityRef={spinVelocityRef}
+          isDraggingSpinRef={isDraggingSpinRef}
+          zoomScaleRef={zoomScaleRef}
         />
       </SceneContainer>
 

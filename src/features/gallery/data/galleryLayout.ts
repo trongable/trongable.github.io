@@ -53,7 +53,7 @@ export function computePanelAzimuthDeg(
 export function computePanelSphericalAngles(
   item: Pick<GalleryItem, 'tier' | 'index' | 'indexInTier' | 'totalInTier'>,
   arcDegrees: number,
-  sphereRadius: number,
+  _sphereRadius: number,
   rowSeparation: number
 ): { azimuthDeg: number; elevationDeg: number } {
   const totalInTier = item.totalInTier ?? 9
@@ -63,7 +63,11 @@ export function computePanelSphericalAngles(
       : (item.index - 1) % totalInTier
   const azimuthDeg = computePanelAzimuthDeg(indexInTier, totalInTier, arcDegrees)
   const tierFactor = getTierFactor(item.tier)
-  const clampedRatio = Math.max(-0.95, Math.min(0.95, (tierFactor * rowSeparation) / sphereRadius))
+  // Normalize against default radius (5.5) so sphereRadius changes scale the chamber proportionally
+  const clampedRatio = Math.max(
+    -0.95,
+    Math.min(0.95, (tierFactor * rowSeparation) / DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius)
+  )
   const elevationDeg = THREE.MathUtils.radToDeg(Math.asin(clampedRatio))
   return { azimuthDeg, elevationDeg }
 }
@@ -89,7 +93,7 @@ export function computeFovMetrics(
 export function layoutGalleryTiers(
   items: GalleryItem[],
   arcDegrees: number = DEFAULT_GALLERY_CHAMBER_PARAMS.arcDegrees,
-  sphereRadius: number = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius,
+  _sphereRadius: number = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius,
   rowSeparation: number = DEFAULT_GALLERY_CHAMBER_PARAMS.rowSeparation
 ): GalleryItem[] {
   const n = items.length
@@ -121,7 +125,10 @@ export function layoutGalleryTiers(
 
     const indexInTier = remaining
     const totalInTier = chosen.count
-    const clampedRatio = Math.max(-0.95, Math.min(0.95, (chosen.factor * rowSeparation) / sphereRadius))
+    const clampedRatio = Math.max(
+      -0.95,
+      Math.min(0.95, (chosen.factor * rowSeparation) / DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius)
+    )
     const elevationDeg =
       Math.round(THREE.MathUtils.radToDeg(Math.asin(clampedRatio)) * 100) / 100
 

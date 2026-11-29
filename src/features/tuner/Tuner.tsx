@@ -14,6 +14,7 @@ import {
   CameraElevation,
 } from '@/context/DebugDistanceContext'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
+import { DEFAULT_ABOUT_PARAMS } from '@/features/about/data/aboutTunerConfig'
 import {
   computeHighlightColor,
   isValidHex,
@@ -23,6 +24,7 @@ import {
 import { useTuner } from '@/features/tuner/TunerContext'
 import { TunerProps, TunerTabId } from '@/features/tuner/tunerTypes'
 import { TunerGalleryTab } from '@/features/tuner/TunerGalleryTab'
+import { TunerAboutTab } from '@/features/tuner/TunerAboutTab'
 import { TunerGeometryTab } from '@/features/tuner/TunerGeometryTab'
 import { TunerVfxTab } from '@/features/tuner/TunerVfxTab'
 import { CompactInspectDock } from '@/features/tuner/CompactInspectDock'
@@ -75,8 +77,14 @@ export const Tuner: React.FC<TunerProps> = ({
   videoParams = DEFAULT_GALLERY_CHAMBER_PARAMS,
   onVideoParamChange = () => {},
   onResetVideoParams = () => {},
+  isAboutPage = false,
+  aboutParams = DEFAULT_ABOUT_PARAMS,
+  onAboutParamChange = () => {},
+  onResetAboutParams = () => {},
+  onRedropMarbles,
 }) => {
   const isEffectiveGallery = Boolean(isGalleryPage)
+  const isEffectiveAbout = Boolean(isAboutPage)
   const { isTerminalOpen } = useTuner()
   const { containerStyle: ctxContainerStyle, setContainerStyle: ctxSetContainerStyle } =
     useAngelContainer()
@@ -210,8 +218,10 @@ export const Tuner: React.FC<TunerProps> = ({
                 {activeTab === 'geo'
                   ? isEffectiveGallery
                     ? 'Gallery Chamber 3D Laboratory'
+                    : isEffectiveAbout
+                    ? 'About 3D Text & Marble Laboratory'
                     : currentMeta.name
-                  : isEffectiveGallery
+                  : isEffectiveGallery || isEffectiveAbout
                   ? 'VFX & Theme Controls'
                   : 'VFX & Glitch Controls'}
               </p>
@@ -223,6 +233,8 @@ export const Tuner: React.FC<TunerProps> = ({
                   onClick={() => {
                     if (isEffectiveGallery) {
                       onResetVideoParams?.()
+                    } else if (isEffectiveAbout) {
+                      onResetAboutParams?.()
                     } else if (onResetParams && activeMode) {
                       onResetParams(activeMode)
                     }
@@ -255,7 +267,11 @@ export const Tuner: React.FC<TunerProps> = ({
                   : 'border-transparent opacity-60 hover:opacity-100'
               }`}
             >
-              {isEffectiveGallery ? 'Gallery Chamber' : '3D Topologies'}
+              {isEffectiveGallery
+                ? 'Gallery Chamber'
+                : isEffectiveAbout
+                ? 'About Scene'
+                : '3D Topologies'}
             </button>
             <button
               type="button"
@@ -266,7 +282,7 @@ export const Tuner: React.FC<TunerProps> = ({
                   : 'border-transparent opacity-60 hover:opacity-100'
               }`}
             >
-              {isEffectiveGallery ? 'VFX & Theme' : 'VFX & Glitch'}
+              {isEffectiveGallery || isEffectiveAbout ? 'VFX & Theme' : 'VFX & Glitch'}
             </button>
           </div>
 
@@ -278,7 +294,16 @@ export const Tuner: React.FC<TunerProps> = ({
             />
           )}
 
-          {activeTab === 'geo' && !isEffectiveGallery && (
+          {activeTab === 'geo' && isEffectiveAbout && aboutParams && onAboutParamChange && (
+            <TunerAboutTab
+              aboutParams={aboutParams}
+              onAboutParamChange={onAboutParamChange}
+              onResetAboutParams={onResetAboutParams}
+              onRedropMarbles={onRedropMarbles}
+            />
+          )}
+
+          {activeTab === 'geo' && !isEffectiveGallery && !isEffectiveAbout && (
             <TunerGeometryTab
               activeMode={activeMode}
               currentMetaName={currentMeta.name}
@@ -344,6 +369,7 @@ export const Tuner: React.FC<TunerProps> = ({
 
       <TunerHudPill
         isEffectiveGallery={isEffectiveGallery}
+        isEffectiveAbout={isEffectiveAbout}
         currentMetaName={currentMeta.name}
         currentMetaLabel={currentMeta.label}
         isOpen={isOpen}

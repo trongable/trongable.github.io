@@ -19,6 +19,7 @@ import {
 import {
   GalleryChamberParams,
   DEFAULT_GALLERY_CHAMBER_PARAMS,
+  GALLERY_CHAMBER_PARAM_BOUNDS,
 } from '@/features/gallery/data/galleryTunerConfig'
 import { useTheme } from '@/context/ThemeContext'
 import { triggerSelectionHaptic } from '@/utils/haptics'
@@ -30,10 +31,12 @@ export interface CerebroChamberProps {
   selectedItem?: GalleryItem | null
   items?: GalleryItem[]
   params?: GalleryChamberParams
+  dpr?: number | [number, number]
   isPaused?: boolean
   isGlitching?: boolean
   glitchDuration?: number
   glitchImageRate?: number
+  onSphereRadiusChange?: (radius: number) => void
   onSelectVideo?: (item: GalleryItem) => void
   onSelectItem?: (item: GalleryItem) => void
 }
@@ -45,10 +48,12 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   selectedItem,
   items = GALLERY_DATA,
   params = DEFAULT_GALLERY_CHAMBER_PARAMS,
+  dpr = [1, 2],
   isPaused = false,
   isGlitching = false,
   glitchDuration = 360,
   glitchImageRate = 1.0,
+  onSphereRadiusChange,
   onSelectVideo,
   onSelectItem,
 }) => {
@@ -61,6 +66,29 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
 
   const handleSelect = onSelectItem ?? onSelectVideo ?? (() => {})
   const containerRef = useRef<HTMLDivElement>(null)
+  const liveSphereRadiusRef = useRef<number>(params.sphereRadius)
+
+  useEffect(() => {
+    liveSphereRadiusRef.current = params.sphereRadius
+  }, [params.sphereRadius])
+
+  const handlePinchRatio = useCallback((ratio: number) => {
+    const { min, max } = GALLERY_CHAMBER_PARAM_BOUNDS.sphereRadius
+    // Compensate for smaller fractional change when pinching fingers inward from wide separation
+    const effectiveRatio = ratio < 1 ? Math.pow(ratio, 1.85) : ratio
+    liveSphereRadiusRef.current = THREE.MathUtils.clamp(
+      liveSphereRadiusRef.current * effectiveRatio,
+      min,
+      max
+    )
+  }, [])
+
+  const handlePinchEnd = useCallback(() => {
+    const rounded = Math.round(liveSphereRadiusRef.current * 10) / 10
+    if (Math.abs(rounded - params.sphereRadius) >= 0.05) {
+      onSphereRadiusChange?.(rounded)
+    }
+  }, [onSphereRadiusChange, params.sphereRadius])
 
   const [centeredId, setCenteredId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -102,6 +130,8 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
     isDimmed,
     params,
     onClearHover: clearHover,
+    onPinchRatio: handlePinchRatio,
+    onPinchEnd: handlePinchEnd,
   })
 
   const panelDirections = useMemo<PanelDirectionEntry[]>(
@@ -158,7 +188,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
     >
       <Canvas
         camera={{ position: [0, 0, 0], fov: CHAMBER_FOV_DEG }}
-        dpr={[1, 2]}
+        dpr={dpr}
         frameloop={isTabVisible ? 'always' : 'never'}
         gl={{
           antialias: true,
@@ -183,16 +213,9 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
           params={params}
         />
 
-        <ambientLight intensity={isDimmed ? 0.05 : 0.4} color={currentTheme.primary} />
-        <pointLight
-          position={[0, 0, 0]}
-          intensity={isDimmed ? 0.2 : 1.2}
-          color={currentTheme.highlight}
-          distance={8}
-        />
-
         <CerebroSphereWall
           radius={params.sphereRadius + 0.3}
+          liveSphereRadiusRef={liveSphereRadiusRef}
           isDimmed={isDimmed}
           isPaused={isPaused}
           particleCount={params.particleCount}
@@ -216,6 +239,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
             thumbnailScale={params.thumbnailScale}
             transitSpeed={params.transitSpeed}
             sphereRadius={params.sphereRadius}
+            liveSphereRadiusRef={liveSphereRadiusRef}
             arcDegrees={params.arcDegrees}
             rowSeparation={params.rowSeparation}
             onSelect={handleSelect}
@@ -229,6 +253,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
           primaryColor={currentTheme.primary}
           imageProbability={glitchImageRate}
           sphereRadius={params.sphereRadius}
+          liveSphereRadiusRef={liveSphereRadiusRef}
         />
       </Canvas>
       <div

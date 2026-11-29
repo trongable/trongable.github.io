@@ -16,6 +16,7 @@ export type { CameraAngles }
 
 export interface SceneContainerProps {
   children: React.ReactNode
+  containerRef?: React.RefObject<HTMLDivElement | null>
   isGlitching?: boolean
   theme?: ThemeColor
   targetFps?: number | null
@@ -24,11 +25,14 @@ export interface SceneContainerProps {
   isPaused?: boolean
   cameraElevation?: CameraElevation
   cameraAngles?: CameraAngles
+  suppressNextClickRef?: React.MutableRefObject<boolean>
+  onPointerDown?: (e: React.PointerEvent) => void
   onBackgroundClick?: () => void
 }
 
 export const SceneContainer: React.FC<SceneContainerProps> = ({
   children,
+  containerRef,
   isGlitching,
   theme,
   targetFps = 60,
@@ -37,6 +41,8 @@ export const SceneContainer: React.FC<SceneContainerProps> = ({
   isPaused = false,
   cameraElevation = 'elevated',
   cameraAngles,
+  suppressNextClickRef,
+  onPointerDown,
   onBackgroundClick,
 }) => {
   const frameloopMode = isSleeping ? 'never' : (isPaused || targetFps !== null ? 'demand' : 'always')
@@ -45,11 +51,14 @@ export const SceneContainer: React.FC<SceneContainerProps> = ({
 
   return (
     <div
+      ref={containerRef}
       data-testid="scene-container"
       className={`absolute inset-0 pointer-events-auto touch-none transition-transform duration-75 ${
         isGlitching ? 'translate-x-[1.5px] -translate-y-[0.5px]' : ''
       }`}
+      onPointerDown={onPointerDown}
       onClick={(e) => {
+        if (suppressNextClickRef?.current) return
         if (e.target === e.currentTarget || (e.target as HTMLElement).tagName === 'CANVAS') {
           onBackgroundClick?.()
         }
@@ -60,7 +69,7 @@ export const SceneContainer: React.FC<SceneContainerProps> = ({
         dpr={targetDpr}
         frameloop={frameloopMode}
         onPointerMissed={(e) => {
-          if (e.button === 0) {
+          if (e.button === 0 && !suppressNextClickRef?.current) {
             onBackgroundClick?.()
           }
         }}

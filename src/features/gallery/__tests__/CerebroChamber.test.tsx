@@ -6,6 +6,7 @@ import { VIDEOS_DATA } from '@/features/gallery/data/galleryData'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { clearFrameRegistry, runFrames, setMockThreeState, currentThreeState } from '@/testUtils/r3fTestUtils'
+import { resetHapticCooldown } from '@/utils/haptics'
 
 describe('CerebroChamber Component', () => {
   beforeEach(() => {
@@ -618,6 +619,8 @@ describe('CerebroChamber Component', () => {
   })
 
   it('triggers haptic feedback when reticle switches to a new thumbnail after initial mount', () => {
+    vi.useFakeTimers()
+    resetHapticCooldown()
     const vibrateMock = vi.fn().mockReturnValue(true)
     Object.defineProperty(navigator, 'vibrate', {
       value: vibrateMock,
@@ -638,19 +641,76 @@ describe('CerebroChamber Component', () => {
       })
       expect(vibrateMock).not.toHaveBeenCalled()
 
-      // Hovering a different panel triggers a subtle haptic tick
+      // Touch pointerOver is ignored so touch dragging doesn't double-fire haptics
       const firstMesh = screen.getByTestId(`curved-video-mesh-${VIDEOS_DATA[0].id}`)
-      fireEvent.pointerOver(firstMesh)
-      expect(vibrateMock).toHaveBeenCalledWith(10)
+      fireEvent.pointerOver(firstMesh, { pointerType: 'touch' })
+      expect(vibrateMock).not.toHaveBeenCalled()
+
+      // Hovering a different panel with mouse triggers a single haptic tick
+      fireEvent.pointerOver(firstMesh, { pointerType: 'mouse' })
+      expect(vibrateMock).toHaveBeenCalledWith(12)
       const countAfterFirstHover = vibrateMock.mock.calls.length
 
-      // Hovering a second distinct panel triggers another tick
+      // Advance past 80ms cooldown, then hover a second distinct panel
+      vi.advanceTimersByTime(100)
       const secondMesh = screen.getByTestId(`curved-video-mesh-${VIDEOS_DATA[1].id}`)
-      fireEvent.pointerOver(secondMesh)
+      fireEvent.pointerOver(secondMesh, { pointerType: 'mouse' })
       expect(vibrateMock.mock.calls.length).toBeGreaterThan(countAfterFirstHover)
     } finally {
+      vi.useRealTimers()
       Reflect.deleteProperty(navigator, 'vibrate')
     }
+  })
+
+  it('expands sphereRadius on pinch-out and clamps default 5.5 as minimum on pinch-in', () => {
+    vi.useFakeTimers()
+    const onSphereRadiusChange = vi.fn()
+
+    render(
+      <ThemeProvider>
+        <CerebroChamber
+          activeItem={null}
+          onSphereRadiusChange={onSphereRadiusChange}
+          onSelectItem={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+
+    const container = screen.getByTestId('cerebro-chamber-container')
+
+    // Ctrl+wheel pinch out expands sphere radius well beyond 7.0 up to 15.0
+    for (let i = 0; i < 6; i++) {
+      fireEvent.wheel(container, { deltaY: -180, ctrlKey: true })
+    }
+    act(() => {
+      vi.advanceTimersByTime(160)
+    })
+    expect(onSphereRadiusChange).toHaveBeenCalled()
+    const expandedRadius = onSphereRadiusChange.mock.calls[0][0]
+    expect(expandedRadius).toBeGreaterThan(7.0)
+    expect(expandedRadius).toBeLessThanOrEqual(15.0)
+
+    // Pinching in shrinks briskly back toward default minimum 5.5
+    onSphereRadiusChange.mockClear()
+    fireEvent.wheel(container, { deltaY: 80, ctrlKey: true })
+    act(() => {
+      vi.advanceTimersByTime(160)
+    })
+    expect(onSphereRadiusChange).toHaveBeenCalled()
+    expect(onSphereRadiusChange.mock.calls[0][0]).toBeLessThan(expandedRadius)
+    expect(onSphereRadiusChange.mock.calls[0][0]).toBeGreaterThanOrEqual(5.5)
+
+    // Repeated pinch-in clamps at default minimum 5.5 (matching params.sphereRadius, so no further change)
+    onSphereRadiusChange.mockClear()
+    for (let i = 0; i < 6; i++) {
+      fireEvent.wheel(container, { deltaY: 240, ctrlKey: true })
+    }
+    act(() => {
+      vi.advanceTimersByTime(160)
+    })
+    expect(onSphereRadiusChange).not.toHaveBeenCalled()
+
+    vi.useRealTimers()
   })
 
   it('renders chained 3-cell curved glitch storm on r = sphereRadius + 0.15 behind panels and pauses during full-size view or isPaused', () => {

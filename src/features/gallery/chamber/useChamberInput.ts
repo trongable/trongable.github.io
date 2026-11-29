@@ -8,6 +8,8 @@ interface UseChamberInputOptions {
   isDimmed: boolean
   params: GalleryChamberParams
   onClearHover: () => void
+  onPinchRatio?: (ratio: number) => void
+  onPinchEnd?: () => void
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -17,18 +19,31 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
 }
 
+function getTwoPointerDistance(pointers: Map<number, { x: number; y: number }>): number {
+  const iter = pointers.values()
+  const a = iter.next().value
+  const b = iter.next().value
+  if (!a || !b) return 0
+  return Math.hypot(b.x - a.x, b.y - a.y)
+}
+
 /**
- * Coordinates pointer drag/fling inertia, non-passive trackpad/wheel panning,
- * and keyboard WASD/Arrow navigation for `CerebroChamber`.
+ * Coordinates pointer drag/fling inertia, 2-finger pinch + trackpad ctrl+wheel zooming,
+ * non-passive trackpad/wheel panning, and keyboard WASD/Arrow navigation for `CerebroChamber`.
  */
 export function useChamberInput({
   containerRef,
   isDimmed,
   params,
   onClearHover,
+  onPinchRatio,
+  onPinchEnd,
 }: UseChamberInputOptions) {
   const isDraggingRef = useRef(false)
   const isPointerDownRef = useRef(false)
+  const isPinchingRef = useRef(false)
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
+  const lastPinchDistRef = useRef<number | null>(null)
   const startPointerPos = useRef({ x: 0, y: 0 })
   const lastPointerPos = useRef({ x: 0, y: 0 })
   const dragDeltaRef = useRef({ x: 0, y: 0 })
@@ -37,13 +52,31 @@ export function useChamberInput({
   const lastMoveTimeRef = useRef(0)
   const pointerVelocityRef = useRef({ vx: 0, vy: 0 })
   const activeKeysRef = useRef({ left: false, right: false, up: false, down: false })
+  const viewportSizeRef = useRef({
+    width: typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight || 800 : 800,
+  })
+  const wheelPinchTimerRef = useRef<number | null>(null)
 
   const isDimmedRef = useRef(isDimmed)
   const paramsRef = useRef(params)
   const onClearHoverRef = useRef(onClearHover)
+  const onPinchRatioRef = useRef(onPinchRatio)
+  const onPinchEndRef = useRef(onPinchEnd)
   isDimmedRef.current = isDimmed
   paramsRef.current = params
   onClearHoverRef.current = onClearHover
+  onPinchRatioRef.current = onPinchRatio
+  onPinchEndRef.current = onPinchEnd
+
+  useEffect(() => {
+    const updateSize = () => {
+      viewportSizeRef.current.width = window.innerWidth || 1280
+      viewportSizeRef.current.height = window.innerHeight || 800
+    }
+    window.addEventListener('resize', updateSize)
+    return () => window.removeEventListener('resize', updateSize)
+  }, [])
 
   // Clear held keyboard spin keys whenever overlay dims the chamber
   useEffect(() => {
@@ -58,7 +91,32 @@ export function useChamberInput({
   // Window-level pointer move/up/cancel + keyboard Arrow/WASD spin & pitch
   useEffect(() => {
     const handleWindowPointerMove = (e: PointerEvent) => {
-      if (!isPointerDownRef.current) return
+      const pid = e.pointerId ?? 0
+      const activePointers = activePointersRef.current
+      if (activePointers.has(pid)) {
+        const pt = activePointers.get(pid)!
+        pt.x = e.clientX
+        pt.y = e.clientY
+      }
+
+      if (activePointers.size >= 2) {
+        isDraggingRef.current = false
+        pointerVelocityRef.current.vx = 0
+        pointerVelocityRef.current.vy = 0
+        releaseVelocityRef.current.vx = 0
+        releaseVelocityRef.current.vy = 0
+
+        if (!isDimmedRef.current) {
+          const dist = getTwoPointerDistance(activePointers)
+          if (lastPinchDistRef.current && lastPinchDistRef.current > 0 && dist > 0) {
+            onPinchRatioRef.current?.(dist / lastPinchDistRef.current)
+          }
+          lastPinchDistRef.current = dist
+        }
+        return
+      }
+
+      if (!isPointerDownRef.current || isPinchingRef.current) return
 
       const totalDist = Math.hypot(
         e.clientX - startPointerPos.current.x,
@@ -80,8 +138,8 @@ export function useChamberInput({
       const dx = e.clientX - lastPointerPos.current.x
       const dy = e.clientY - lastPointerPos.current.y
 
-      const w = window.innerWidth || 1280
-      const h = window.innerHeight || 800
+      const w = viewportSizeRef.current.width
+      const h = viewportSizeRef.current.height
       const { fovY, horizontalFov } = computeFovMetrics(w, h)
 
       const activeParams = paramsRef.current
@@ -97,12 +155,42 @@ export function useChamberInput({
       pointerVelocityRef.current.vx = pointerVelocityRef.current.vx * 0.35 + instVx * 0.65
       pointerVelocityRef.current.vy = pointerVelocityRef.current.vy * 0.35 + instVy * 0.65
 
-      lastPointerPos.current = { x: e.clientX, y: e.clientY }
+      lastPointerPos.current.x = e.clientX
+      lastPointerPos.current.y = e.clientY
     }
 
-    const handleWindowPointerUp = () => {
+    const handleWindowPointerUp = (e?: PointerEvent) => {
+      const pid = e?.pointerId ?? 0
+      const activePointers = activePointersRef.current
+      if (e) {
+        activePointers.delete(pid)
+      } else {
+        activePointers.clear()
+      }
+
+      if (activePointers.size < 2) {
+        lastPinchDistRef.current = null
+      }
+
+      if (activePointers.size > 0) {
+        const remaining = activePointers.values().next().value
+        if (remaining) {
+          lastPointerPos.current.x = remaining.x
+          lastPointerPos.current.y = remaining.y
+          startPointerPos.current.x = remaining.x
+          startPointerPos.current.y = remaining.y
+        }
+        return
+      }
+
+      const wasPinching = isPinchingRef.current
+      isPinchingRef.current = false
+      if (wasPinching) {
+        onPinchEndRef.current?.()
+      }
+
       if (!isPointerDownRef.current) return
-      if (isDraggingRef.current) {
+      if (isDraggingRef.current && !wasPinching) {
         const now = performance.now()
         const activeParams = paramsRef.current
         // Commit fling velocity if lifted within 80ms of motion
@@ -172,7 +260,7 @@ export function useChamberInput({
     }
   }, [])
 
-  // Non-passive native wheel listener consumes 2-finger trackpad swipes so Chrome never triggers Back/Forward nav
+  // Non-passive native wheel listener consumes 2-finger trackpad swipes & ctrl+wheel pinch-to-zoom
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
@@ -181,12 +269,26 @@ export function useChamberInput({
       if (isDimmedRef.current) return
       e.preventDefault()
 
-      const w = window.innerWidth || 1280
-      const h = window.innerHeight || 800
-      const { fovY, horizontalFov } = computeFovMetrics(w, h)
-
+      const w = viewportSizeRef.current.width
+      const h = viewportSizeRef.current.height
       // Normalize deltaMode: 0 = pixels, 1 = lines (~16px), 2 = pages (~h px)
       const deltaModeMult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
+
+      if (e.ctrlKey) {
+        const dy = e.deltaY * deltaModeMult
+        const ratio = Math.exp(-dy * 0.003)
+        onPinchRatioRef.current?.(ratio)
+        if (wheelPinchTimerRef.current !== null) {
+          window.clearTimeout(wheelPinchTimerRef.current)
+        }
+        wheelPinchTimerRef.current = window.setTimeout(() => {
+          wheelPinchTimerRef.current = null
+          onPinchEndRef.current?.()
+        }, 140)
+        return
+      }
+
+      const { fovY, horizontalFov } = computeFovMetrics(w, h)
       const dx = e.deltaX * deltaModeMult
       const dy = e.deltaY * deltaModeMult
 
@@ -196,11 +298,28 @@ export function useChamberInput({
     }
 
     container.addEventListener('wheel', handleNativeWheel, { passive: false })
-    return () => container.removeEventListener('wheel', handleNativeWheel)
+    return () => {
+      container.removeEventListener('wheel', handleNativeWheel)
+      if (wheelPinchTimerRef.current !== null) {
+        window.clearTimeout(wheelPinchTimerRef.current)
+      }
+    }
   }, [containerRef])
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
+    const pid = e.pointerId ?? 0
+    activePointersRef.current.set(pid, { x: e.clientX, y: e.clientY })
+
+    if (activePointersRef.current.size >= 2) {
+      isPinchingRef.current = true
+      isDraggingRef.current = false
+      lastPinchDistRef.current = getTwoPointerDistance(activePointersRef.current)
+      pointerVelocityRef.current = { vx: 0, vy: 0 }
+      releaseVelocityRef.current = { vx: 0, vy: 0 }
+      return
+    }
+
     isPointerDownRef.current = true
     isDraggingRef.current = false
     startPointerPos.current = { x: e.clientX, y: e.clientY }

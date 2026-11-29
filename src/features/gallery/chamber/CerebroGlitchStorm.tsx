@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import {
   GlitchFrame,
   GlitchShape,
@@ -19,12 +19,13 @@ export interface CerebroGlitchStormProps {
   primaryColor?: string
   imageProbability?: number
   sphereRadius: number
+  liveSphereRadiusRef?: React.MutableRefObject<number>
   glitchImages?: string[]
 }
 
 const STORM_CELL_COUNT = 3
-const CANVAS_W = 1024
-const CANVAS_H = 576
+const CANVAS_W = 640
+const CANVAS_H = 360
 const CELL_HORIZ_ARC_DEG = 38
 const CELL_VERT_ARC_DEG = 24
 
@@ -34,6 +35,7 @@ interface StormCellResources {
   gridV: Float32Array
   canvas: HTMLCanvasElement | null
   texture: THREE.CanvasTexture | null
+  scanlinePattern: CanvasPattern | null
   mat: THREE.MeshBasicMaterial
 }
 
@@ -102,10 +104,50 @@ function applyOrthogonalClipPath(
   return { x, y, w, h }
 }
 
+function createScanlinePattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (typeof document === 'undefined' || typeof ctx.createPattern !== 'function') return null
+  const tile = document.createElement('canvas')
+  tile.width = 1
+  tile.height = 3
+  const tctx = tile.getContext('2d')
+  if (!tctx) return null
+  tctx.fillStyle = 'rgba(0, 0, 0, 0.28)'
+  tctx.fillRect(0, 2, 1, 1)
+  return ctx.createPattern(tile, 'repeat')
+}
+
+function createCheckerPattern(ctx: CanvasRenderingContext2D, primaryColor: string): CanvasPattern | null {
+  if (typeof document === 'undefined' || typeof ctx.createPattern !== 'function') return null
+  const tile = document.createElement('canvas')
+  tile.width = 12
+  tile.height = 12
+  const tctx = tile.getContext('2d')
+  if (!tctx) return null
+  tctx.fillStyle = primaryColor
+  tctx.fillRect(0, 0, 6, 6)
+  tctx.fillRect(6, 6, 6, 6)
+  tctx.fillStyle = '#1c1b22'
+  tctx.fillRect(6, 0, 6, 6)
+  tctx.fillRect(0, 6, 6, 6)
+  return ctx.createPattern(tile, 'repeat')
+}
+
+function preprocessMemoryImage(img: HTMLImageElement): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null
+  const off = document.createElement('canvas')
+  off.width = CANVAS_W
+  off.height = CANVAS_H
+  const octx = off.getContext('2d')
+  if (!octx) return null
+  octx.filter = 'grayscale(100%) contrast(150%) brightness(75%)'
+  octx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H)
+  return off
+}
+
 function resolveBlockFill(
-  ctx: CanvasRenderingContext2D,
   background: string,
   primaryColor: string,
+  checkerPattern: CanvasPattern | null,
   bx: number,
   bw: number
 ): string | CanvasPattern {
@@ -116,21 +158,8 @@ function resolveBlockFill(
   if (background.includes('#ffffff') && background.includes('#000000')) {
     return (Math.floor(bx) % 2 === 0 ? '#ffffff' : '#1c1b22')
   }
-  if (background.includes('repeating-conic-gradient') && typeof ctx.createPattern === 'function') {
-    const tile = document.createElement('canvas')
-    tile.width = 12
-    tile.height = 12
-    const tctx = tile.getContext('2d')
-    if (tctx) {
-      tctx.fillStyle = primaryColor
-      tctx.fillRect(0, 0, 6, 6)
-      tctx.fillRect(6, 6, 6, 6)
-      tctx.fillStyle = '#1c1b22'
-      tctx.fillRect(6, 0, 6, 6)
-      tctx.fillRect(0, 6, 6, 6)
-      const pattern = ctx.createPattern(tile, 'repeat')
-      if (pattern) return pattern
-    }
+  if (background.includes('repeating-conic-gradient') && checkerPattern) {
+    return checkerPattern
   }
   return primaryColor
 }
@@ -140,17 +169,18 @@ function drawGlitchStormFrame(
   shape: GlitchShape,
   frame: GlitchFrame,
   primaryColor: string,
-  loadedImage: HTMLImageElement | null
+  scanlinePattern: CanvasPattern | null,
+  checkerPattern: CanvasPattern | null,
+  loadedImage: HTMLCanvasElement | HTMLImageElement | null
 ): void {
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)
   ctx.save()
 
   const region = applyOrthogonalClipPath(ctx, shape)
 
-  if (loadedImage && loadedImage.complete && loadedImage.naturalWidth > 0) {
+  if (loadedImage) {
     ctx.save()
     ctx.globalAlpha = 0.22 + (Math.abs(frame.screenShiftX) % 5) * 0.03
-    ctx.filter = 'grayscale(100%) contrast(150%) brightness(75%)'
     ctx.drawImage(loadedImage, 0, 0, CANVAS_W, CANVAS_H)
     ctx.restore()
   }
@@ -180,19 +210,15 @@ function drawGlitchStormFrame(
     const bh = Math.max(2, (parseFloat(block.height) / 100) * CANVAS_H)
     ctx.save()
     ctx.globalAlpha = block.opacity * 0.85
-    ctx.fillStyle = resolveBlockFill(ctx, block.background, primaryColor, bx, bw)
+    ctx.fillStyle = resolveBlockFill(block.background, primaryColor, checkerPattern, bx, bw)
     ctx.fillRect(bx, by, bw, bh)
     ctx.restore()
   }
 
-  // Orthogonal CRT scanlines across the active lightning region
-  ctx.save()
-  ctx.globalAlpha = 0.28
-  ctx.fillStyle = '#000000'
-  for (let y = 0; y < CANVAS_H; y += 3) {
-    ctx.fillRect(0, y + 2, CANVAS_W, 1)
+  if (scanlinePattern) {
+    ctx.fillStyle = scanlinePattern
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
   }
-  ctx.restore()
 
   ctx.restore()
 }
@@ -209,13 +235,15 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
   primaryColor = '#e2f872',
   imageProbability = 1.0,
   sphereRadius,
+  liveSphereRadiusRef,
   glitchImages = GLITCH_MEMORY_IMAGES,
 }) => {
   const { gl } = useThree()
-  const maxAnisotropy = Math.min(16, gl?.capabilities?.getMaxAnisotropy?.() ?? 4)
+  const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
   const groupRef = useRef<THREE.Group>(null)
   const meshRefs = useRef<Array<THREE.Mesh | null>>([])
-  const preloadedImagesRef = useRef<Record<string, HTMLImageElement>>({})
+  const preloadedImagesRef = useRef<Record<string, HTMLCanvasElement | HTMLImageElement>>({})
+  const lastStormScaleRef = useRef(1.0)
   const stormRadius = sphereRadius + 0.15
 
   const cells = useMemo<StormCellResources[]>(() => {
@@ -232,10 +260,15 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
 
       let canvas: HTMLCanvasElement | null = null
       let texture: THREE.CanvasTexture | null = null
+      let scanlinePattern: CanvasPattern | null = null
       if (typeof document !== 'undefined') {
         canvas = document.createElement('canvas')
         canvas.width = CANVAS_W
         canvas.height = CANVAS_H
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          scanlinePattern = createScanlinePattern(ctx)
+        }
         texture = new THREE.CanvasTexture(canvas)
         texture.colorSpace = THREE.NoColorSpace
         texture.minFilter = THREE.LinearFilter
@@ -252,7 +285,7 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
         toneMapped: false,
       })
 
-      return { geo, gridU, gridV, canvas, texture, mat }
+      return { geo, gridU, gridV, canvas, texture, scanlinePattern, mat }
     })
   }, [stormRadius, maxAnisotropy])
 
@@ -262,6 +295,12 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
       if (!preloadedImagesRef.current[src]) {
         const img = new Image()
         img.crossOrigin = 'anonymous'
+        img.onload = () => {
+          const processed = preprocessMemoryImage(img)
+          if (processed) {
+            preloadedImagesRef.current[src] = processed
+          }
+        }
         img.src = src
         preloadedImagesRef.current[src] = img
       }
@@ -326,19 +365,33 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
       const texture = cell.texture
       if (!ctx || !texture) return
 
-      let chosenImg: HTMLImageElement | null = null
+      let chosenImg: HTMLCanvasElement | HTMLImageElement | null = null
       if (glitchImages.length > 0 && Math.random() < imageProbability) {
         const chosenSrc = glitchImages[Math.floor(Math.random() * glitchImages.length)]
-        chosenImg = preloadedImagesRef.current[chosenSrc] ?? null
+        const cached = preloadedImagesRef.current[chosenSrc] ?? null
+        if (cached instanceof HTMLImageElement) {
+          chosenImg = cached.complete && cached.naturalWidth > 0 ? cached : null
+        } else {
+          chosenImg = cached
+        }
       }
 
+      const checkerPattern = createCheckerPattern(ctx, primaryColor)
       const shape = generateBlockyShape()
       const loadCurve = curves[Math.floor(Math.random() * curves.length)]
-      const frameInterval = 55 + Math.floor(Math.random() * 70)
+      const frameInterval = 75 + Math.floor(Math.random() * 65)
 
       const startCell = () => {
         const startTime = Date.now()
-        drawGlitchStormFrame(ctx, shape, generateRandomFrame(0.1, primaryColor), primaryColor, chosenImg)
+        drawGlitchStormFrame(
+          ctx,
+          shape,
+          generateRandomFrame(0.1, primaryColor),
+          primaryColor,
+          cell.scanlinePattern,
+          checkerPattern,
+          chosenImg
+        )
         texture.needsUpdate = true
 
         const intervalId = window.setInterval(() => {
@@ -349,6 +402,8 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
             shape,
             generateRandomFrame(progress, primaryColor),
             primaryColor,
+            cell.scanlinePattern,
+            checkerPattern,
             chosenImg
           )
           texture.needsUpdate = true
@@ -371,6 +426,16 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
   }, [isActive, isPaused, duration, primaryColor, imageProbability, glitchImages, cells, stormRadius])
 
   const stormVisible = isActive && !isPaused && !isReducedMotionEnabled()
+
+  useFrame(() => {
+    if (liveSphereRadiusRef && groupRef.current?.scale && stormRadius > 0.15) {
+      const nextScale = (liveSphereRadiusRef.current + 0.15) / stormRadius
+      if (Math.abs(nextScale - lastStormScaleRef.current) > 0.0005) {
+        lastStormScaleRef.current = nextScale
+        groupRef.current.scale.setScalar(nextScale)
+      }
+    }
+  })
 
   useEffect(() => {
     if (groupRef.current) {

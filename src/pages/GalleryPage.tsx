@@ -149,10 +149,12 @@ export const GalleryPage: React.FC = () => {
           activeItem={activeItem}
           selectedItem={selectedItem}
           params={galleryParams}
+          dpr={targetDpr}
           isPaused={isAnimationPaused}
           isGlitching={isGlitching}
           glitchDuration={glitchDuration}
           glitchImageRate={glitchImageRate}
+          onSphereRadiusChange={(radius) => handleGalleryParamChange('sphereRadius', radius)}
           onSelectItem={handleSelectItem}
         />
       </div>

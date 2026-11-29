@@ -6,6 +6,7 @@ import { CEREBRO_RADIUS } from '@/features/gallery/data/galleryData'
 
 interface CerebroSphereWallProps {
   radius?: number
+  liveSphereRadiusRef?: React.MutableRefObject<number>
   isDimmed?: boolean
   isPaused?: boolean
   particleCount?: number
@@ -15,6 +16,7 @@ const WALL_DIM_INTENSITY = 0.90
 
 export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   radius = CEREBRO_RADIUS + 0.3,
+  liveSphereRadiusRef,
   isDimmed = false,
   isPaused = false,
   particleCount = 120,
@@ -23,8 +25,10 @@ export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   const themeColor = currentTheme.primary
   const highlightColor = currentTheme.highlight
 
+  const wallGroupRef = useRef<THREE.Group>(null)
   const particlesRef = useRef<THREE.Points>(null)
   const dimProgress = useRef(isDimmed ? 1.0 : 0.0)
+  const lastWallScaleRef = useRef(1.0)
 
   const latitudeGeometries = useMemo(() => {
     const elevations = [-60, -45, -30, -15, 0, 15, 30, 45, 60]
@@ -117,6 +121,13 @@ export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   }, [latitudeGeometries, meridianGeometry, particleGeo, latMat, merMat, partMat])
 
   useFrame((_, delta) => {
+    if (liveSphereRadiusRef && wallGroupRef.current?.scale && radius > 0.3) {
+      const nextScale = (liveSphereRadiusRef.current + 0.3) / radius
+      if (Math.abs(nextScale - lastWallScaleRef.current) > 0.0005) {
+        lastWallScaleRef.current = nextScale
+        wallGroupRef.current.scale.setScalar(nextScale)
+      }
+    }
     if (isPaused) return
     dimProgress.current = THREE.MathUtils.damp(dimProgress.current, isDimmed ? 1.0 : 0.0, 7, delta)
     const dp = dimProgress.current
@@ -143,7 +154,7 @@ export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   })
 
   return (
-    <group data-testid="cerebro-sphere-wall" renderOrder={0}>
+    <group ref={wallGroupRef} data-testid="cerebro-sphere-wall" renderOrder={0}>
       <mesh>
         <sphereGeometry args={[radius * 1.05, 32, 24]} />
         <meshBasicMaterial

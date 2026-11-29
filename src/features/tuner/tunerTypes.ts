@@ -5,6 +5,7 @@ import type { DistanceMetric, CoordFrame, CameraElevation } from '@/context/Debu
 import type { CameraAngles } from '@/features/scene/SceneContainer'
 import type { PowerMode } from '@/hooks/usePowerManager'
 import type { GalleryChamberParams } from '@/features/gallery/data/galleryTunerConfig'
+import type { AboutSceneParams } from '@/features/about/data/aboutTunerConfig'
 
 export type TunerTabId = 'geo' | 'vfx'
 
@@ -67,4 +68,13 @@ export interface TunerProps {
     val: GalleryChamberParams[K]
   ) => void
   onResetVideoParams?: () => void
+  // About Scene Specific Controls
+  isAboutPage?: boolean
+  aboutParams?: AboutSceneParams
+  onAboutParamChange?: <K extends keyof AboutSceneParams>(
+    key: K,
+    val: AboutSceneParams[K]
+  ) => void
+  onResetAboutParams?: () => void
+  onRedropMarbles?: () => void
 }

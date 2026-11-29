@@ -170,6 +170,16 @@ describe('galleryData module', () => {
     expect(azimuths[0] + 360 - azimuths[count - 1]).toBeCloseTo(24, 4)
   })
 
+  it('preserves proportional row elevation angles regardless of sphereRadius expansion', () => {
+    const baseLayout = layoutGalleryTiers(GALLERY_DATA, 360, 5.5, 1.55)
+    const expandedLayout = layoutGalleryTiers(GALLERY_DATA, 360, 12.5, 1.55)
+
+    baseLayout.forEach((item, idx) => {
+      expect(expandedLayout[idx].elevationDeg).toBeCloseTo(item.elevationDeg, 4)
+      expect(expandedLayout[idx].azimuthDeg).toBeCloseTo(item.azimuthDeg, 4)
+    })
+  })
+
   it('provides valid lightweight WebP thumbnail URLs for all photos and YouTube thumbnails for videos', () => {
     GALLERY_DATA.forEach((item) => {
       expect(item.thumbnailUrl).toBeDefined()

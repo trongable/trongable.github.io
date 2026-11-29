@@ -1,7 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { AboutPage } from '../AboutPage'
 import { RouterProvider, useRouter } from '@/routes/Router'
+import { ThemeProvider } from '@/context/ThemeContext'
+import { TunerProvider } from '@/features/tuner/TunerContext'
+import { computeBioStats } from '@/features/about/data/aboutData'
 
 const LocationWatcher = () => {
   const { currentPath, search } = useRouter()
@@ -9,23 +12,91 @@ const LocationWatcher = () => {
 }
 
 describe('AboutPage Component', () => {
-  it('renders heading and navigates back home with halo query param', () => {
+  afterEach(() => {
+    window.location.hash = ''
+  })
+
+  it('renders heading, 3D scene, computed bio, dc-hardcore.com link, social links, and navigates home', () => {
     window.location.hash = '#/about'
 
     render(
       <RouterProvider>
-        <LocationWatcher />
-        <AboutPage />
+        <ThemeProvider>
+          <LocationWatcher />
+          <AboutPage />
+        </ThemeProvider>
       </RouterProvider>
     )
 
+    expect(screen.getByTestId('about-page')).toBeInTheDocument()
+    expect(screen.getByTestId('about-scene-container')).toBeInTheDocument()
+    expect(screen.getByTestId('r3f-canvas')).toBeInTheDocument()
+    expect(screen.getByTestId('about-glitch-field')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('about')
-    const backBtn = screen.getByRole('button', { name: /return home/i })
-    expect(backBtn).toBeInTheDocument()
 
+    const { totalYears, proYears } = computeBioStats()
+    const bioArticle = screen.getByRole('article', { name: 'Bio' })
+    expect(bioArticle.textContent).toContain(`${totalYears} years total, ${proYears} by trade`)
+    expect(bioArticle.textContent).toContain('professionally building usable software')
+
+    const dchcLink = screen.getByRole('link', { name: 'dc-hardcore.com' })
+    expect(dchcLink).toHaveAttribute('href', 'https://dc-hardcore.com')
+
+    expect(screen.getByRole('link', { name: 'linkedin' })).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/in/trong-nguyen-77b60544/'
+    )
+    expect(screen.getByRole('link', { name: 'instagram' })).toHaveAttribute(
+      'href',
+      'https://www.instagram.com/trongable/'
+    )
+    expect(screen.getByRole('link', { name: 'github' })).toHaveAttribute(
+      'href',
+      'https://github.com/trongable'
+    )
+
+    const backBtn = screen.getByRole('button', { name: /return home/i })
     fireEvent.click(backBtn)
 
     const watcher = screen.getByTestId('location-watcher')
     expect(watcher.getAttribute('data-search')).toContain('expanded=true')
+  })
+
+  it('freezes animations when ?paused=true and renders Tuner when ?tuner=true', () => {
+    window.location.hash = '#/about?paused=true&tuner=true'
+
+    render(
+      <RouterProvider>
+        <ThemeProvider>
+          <TunerProvider>
+            <AboutPage />
+          </TunerProvider>
+        </ThemeProvider>
+      </RouterProvider>
+    )
+
+    expect(screen.getByTestId('about-page')).toHaveAttribute('data-effects-paused', 'true')
+    expect(screen.getByTestId('geometry-tuner')).toBeInTheDocument()
+    expect(screen.getByTestId('about-scene-hud-pill')).toBeInTheDocument()
+
+    // Open the page-specific About Tuner drawer
+    fireEvent.click(screen.getByRole('button', { name: /toggle parameter drawer/i }))
+    expect(screen.getByTestId('about-scene-tuner-tab')).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: 'Swell Bulge' })).toHaveValue('0.9')
+    expect(screen.getByRole('slider', { name: 'Swell Radius' })).toHaveValue('0.4')
+    expect(screen.getByRole('slider', { name: 'Radial Lensing' })).toHaveValue('0.105')
+    expect(screen.getByRole('slider', { name: 'Swell Ring Glow' })).toHaveValue('0')
+    expect(screen.getByRole('slider', { name: 'Core Backdrop Glow' })).toHaveValue('0')
+    expect(screen.getByRole('slider', { name: 'Text Edge Sharpness' })).toHaveValue('0.85')
+    expect(screen.getByRole('slider', { name: 'Glitch Chromatic Aberration' })).toHaveValue('0')
+    expect(screen.getByRole('slider', { name: 'Gravity' })).toHaveValue('9.8')
+    expect(screen.getByRole('slider', { name: 'Bounce Elasticity' })).toHaveValue('0.5')
+    expect(screen.getByRole('slider', { name: 'Glass Swirl' })).toHaveValue('0.06')
+    expect(screen.getByRole('button', { name: 'surface' })).toHaveClass('bg-[var(--theme-primary)]')
+    fireEvent.click(screen.getByRole('button', { name: 'reflection' }))
+    fireEvent.click(screen.getByRole('button', { name: /re-drop randomized marbles/i }))
+
+    fireEvent.click(screen.getByRole('button', { name: /hide tuner menu/i }))
+    expect(screen.queryByTestId('geometry-tuner')).not.toBeInTheDocument()
   })
 })

@@ -828,8 +828,8 @@ describe('Tuner Component', () => {
 
     // Change sphere radius slider
     const radiusSlider = screen.getByLabelText('Sphere Radius')
-    fireEvent.change(radiusSlider, { target: { value: '4.8' } })
-    expect(onVideoParamChange).toHaveBeenCalledWith('sphereRadius', 4.8)
+    fireEvent.change(radiusSlider, { target: { value: '6.2' } })
+    expect(onVideoParamChange).toHaveBeenCalledWith('sphereRadius', 6.2)
 
     // Reset gallery parameters
     const resetBtn = screen.getByRole('button', { name: /Reset Gallery Chamber/i })
