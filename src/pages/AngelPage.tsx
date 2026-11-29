@@ -21,7 +21,7 @@ import { AngelCustomizerPanel } from '@/features/angel/AngelCustomizerPanel'
 export const AngelPage: React.FC = () => {
   const { navigate, queryParams } = useRouter()
   const { currentTheme, setTheme, setCustomColor, isThemeLocked, setIsThemeLocked } = useTheme()
-  const { isBattery, powerMode, setPowerMode, targetFps, targetDpr, isSleeping } =
+  const { powerMode, setPowerMode, targetFps, targetDpr, isSleeping } =
     usePowerManager()
   const { isTunerVisible, setIsTunerVisible } = useTuner()
 
@@ -141,7 +141,6 @@ export const AngelPage: React.FC = () => {
           onToggleThemeLock={setIsThemeLocked}
           powerMode={powerMode}
           onPowerModeChange={setPowerMode}
-          isBattery={isBattery}
           targetFps={targetFps}
           targetDpr={targetDpr}
         />

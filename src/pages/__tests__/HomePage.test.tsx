@@ -307,9 +307,9 @@ describe('HomePage Component', () => {
     expect(window.localStorage.getItem('trongngyn_power_mode')).toBe('eco')
 
     act(() => {
-      win.setPowerMode('uncapped')
+      win.setPowerMode('standard')
     })
-    expect(window.localStorage.getItem('trongngyn_power_mode')).toBe('uncapped')
+    expect(window.localStorage.getItem('trongngyn_power_mode')).toBe('standard')
   })
 
   it('restores tuner visibility from legacy antigravity_tuner_visible key', () => {

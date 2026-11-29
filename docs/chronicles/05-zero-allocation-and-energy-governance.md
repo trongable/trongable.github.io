@@ -131,28 +131,21 @@ By scaling DPR down from 2.0 to 1.0, fragment shading computations and GPU VRAM 
 ```typescript
 // src/hooks/usePowerManager.ts
 export const usePowerManager = () => {
-  const [powerMode, setPowerMode] = useState<PowerMode>('auto')
-  const [isBattery, setIsBattery] = useState<boolean>(false)
+  const [powerMode, setPowerMode] = useState<PowerMode>('standard')
 
-  // Query Battery Status API
-  useEffect(() => {
-    if ('getBattery' in navigator) {
-      ;(navigator as any).getBattery().then((battery: any) => {
-        setIsBattery(!battery.charging)
-        battery.addEventListener('chargingchange', () => setIsBattery(!battery.charging))
-      })
-    }
-  }, [])
+  // Calculate target DPR based on selected mode and document visibility
+  if (isSleeping) {
+    targetFps = 0
+    targetDpr = 1.0
+  } else if (powerMode === 'eco') {
+    targetFps = null
+    targetDpr = 1.0 // Reduced DPR (75% pixel workload reduction)
+  } else {
+    targetFps = null
+    targetDpr = [1, 2] // Full Retina DPR clamped to [1, 2]
+  }
 
-  // Calculate target DPR dynamically
-  const targetDpr: [number, number] = useMemo(() => {
-    if (powerMode === 'eco') return [1, 1]
-    if (powerMode === 'uncapped') return [1, 2]
-    // In Auto mode: drop to 1.0 on battery power
-    return isBattery ? [1, 1] : [1, 2]
-  }, [powerMode, isBattery])
-
-  return { powerMode, setPowerMode, targetDpr, isBattery }
+  return { powerMode, setPowerMode, targetFps, targetDpr, isSleeping }
 }
 ```
 

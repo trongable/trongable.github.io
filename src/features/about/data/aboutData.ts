@@ -19,6 +19,11 @@ export interface SocialLinkSpec {
 
 export const ABOUT_SOCIAL_LINKS: SocialLinkSpec[] = [
   {
+    id: 'github',
+    label: 'github',
+    url: 'https://github.com/trongable',
+  },
+  {
     id: 'linkedin',
     label: 'linkedin',
     url: 'https://www.linkedin.com/in/trong-nguyen-77b60544/',
@@ -27,12 +32,7 @@ export const ABOUT_SOCIAL_LINKS: SocialLinkSpec[] = [
     id: 'instagram',
     label: 'instagram',
     url: 'https://www.instagram.com/trongable/',
-  },
-  {
-    id: 'github',
-    label: 'github',
-    url: 'https://github.com/trongable',
-  },
+  }
 ]
 
 export interface BioStats {
@@ -71,19 +71,19 @@ export function buildBioParagraphs(referenceDate: Date = new Date()): BioParagra
     ],
     [
       {
-        text: 'much of my free time is spent bouldering, and occasionally, i noodle around on guitar, bass, and drums. i also find myself at a lot of local shows and run ',
+        text: 'much of my free time is spent bouldering, and occasionally, i noodle around on guitar, bass, and drums. i run ',
       },
       {
         text: DCHC_LINK.label,
         href: DCHC_LINK.url,
       },
       {
-        text: '.',
+        text: ' and often find myself at local shows.',
       },
     ],
     [
       {
-        text: "after years of professionally building usable software, this website is meant to be the opposite. it's made purely as a form of self expression, drawing inspiration from and showcasing some of my interests as well as serving as an archive.",
+        text: "after years of professionally building usable software, this website isn't meant to be that. it's made purely as a form of self expression, drawing inspiration from and showcasing some of my interests as well as serving as an archive.",
       },
     ],
   ]

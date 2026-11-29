@@ -41,9 +41,9 @@ describe('aboutData', () => {
 
   it('provides all 3 required social links and 7 varied-size marble specs', () => {
     expect(ABOUT_SOCIAL_LINKS.map((l) => l.url)).toEqual([
+      'https://github.com/trongable',
       'https://www.linkedin.com/in/trong-nguyen-77b60544/',
       'https://www.instagram.com/trongable/',
-      'https://github.com/trongable',
     ])
 
     expect(ABOUT_MARBLE_SPECS).toHaveLength(7)

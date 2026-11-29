@@ -19,7 +19,6 @@ interface TunerVfxTabProps {
   onImageRateChange?: (rate: number) => void
   powerMode: PowerMode
   onPowerModeChange?: (mode: PowerMode) => void
-  isBattery: boolean
   targetFps: number | null
   targetDpr: number | [number, number]
   isPaused: boolean
@@ -47,7 +46,6 @@ export const TunerVfxTab: React.FC<TunerVfxTabProps> = ({
   onImageRateChange,
   powerMode,
   onPowerModeChange,
-  isBattery,
   targetFps,
   targetDpr,
   isPaused,
@@ -204,15 +202,12 @@ export const TunerVfxTab: React.FC<TunerVfxTabProps> = ({
 
       {/* Power & Performance Manager */}
       <div className="pt-2 border-t border-[var(--theme-primary)]/20">
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[11px] font-semibold opacity-90">Power & Performance</span>
-          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[var(--theme-primary)]/15 text-[var(--theme-primary)]">
-            {isBattery ? '🔋 Battery' : '🔌 AC Power'}
-          </span>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5 mb-2">
-          {(['auto', 'eco', 'uncapped'] as PowerMode[]).map((mode) => {
-            const isActive = (powerMode || 'auto') === mode
+        <span className="block text-[11px] font-semibold mb-1.5 opacity-90">
+          Power & Performance
+        </span>
+        <div className="grid grid-cols-2 gap-1.5 mb-2">
+          {(['standard', 'eco'] as PowerMode[]).map((mode) => {
+            const isActive = (powerMode || 'standard') === mode
             return (
               <button
                 key={mode}

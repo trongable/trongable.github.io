@@ -16,13 +16,24 @@ describe('usePowerManager', () => {
     vi.restoreAllMocks()
   })
 
-  it('reads default power mode as auto with uncapped FPS and managed DPR', () => {
-    expect(getStoredPowerMode()).toBe('auto')
+  it('reads default power mode as standard with uncapped FPS and Retina DPR', () => {
+    expect(getStoredPowerMode()).toBe('standard')
     const { result } = renderHook(() => usePowerManager())
-    expect(result.current.powerMode).toBe('auto')
+    expect(result.current.powerMode).toBe('standard')
     expect(result.current.targetFps).toBeNull() // Uncapped native refresh
     expect(result.current.targetDpr).toEqual([1, 2])
     expect(result.current.isSleeping).toBe(false)
+  })
+
+  it('normalizes legacy auto and uncapped values from localStorage to standard', () => {
+    window.localStorage.setItem('trongngyn_power_mode', 'auto')
+    expect(getStoredPowerMode()).toBe('standard')
+
+    window.localStorage.setItem('trongngyn_power_mode', 'uncapped')
+    expect(getStoredPowerMode()).toBe('standard')
+
+    window.localStorage.setItem('trongngyn_power_mode', 'eco')
+    expect(getStoredPowerMode()).toBe('eco')
   })
 
   it('changes power mode and persists to localStorage with trongngyn_ prefix', () => {
@@ -38,11 +49,11 @@ describe('usePowerManager', () => {
     expect(result.current.targetFps).toBeNull() // Uncapped native refresh
 
     act(() => {
-      result.current.setPowerMode('uncapped')
+      result.current.setPowerMode('standard')
     })
 
-    expect(result.current.powerMode).toBe('uncapped')
-    expect(window.localStorage.getItem('trongngyn_power_mode')).toBe('uncapped')
+    expect(result.current.powerMode).toBe('standard')
+    expect(window.localStorage.getItem('trongngyn_power_mode')).toBe('standard')
     expect(result.current.targetFps).toBeNull() // Uncapped native refresh
     expect(result.current.targetDpr).toEqual([1, 2])
   })
@@ -80,12 +91,11 @@ describe('usePowerManager', () => {
     expect(result.current.isDocumentVisible).toBe(true)
   })
 
-  it('allows uncapped FPS in auto mode and manages DPR based on power source', () => {
+  it('keeps standard mode at uncapped FPS and [1, 2] DPR', () => {
     const { result } = renderHook(() => usePowerManager())
 
-    expect(result.current.powerMode).toBe('auto')
-    expect(result.current.isBattery).toBe(false) // AC power default in test environment
+    expect(result.current.powerMode).toBe('standard')
     expect(result.current.targetFps).toBeNull() // Uncapped FPS
-    expect(result.current.targetDpr).toEqual([1, 2]) // Full resolution on AC
+    expect(result.current.targetDpr).toEqual([1, 2]) // Full Retina DPR
   })
 })

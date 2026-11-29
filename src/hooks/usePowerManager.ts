@@ -1,19 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 
-export type PowerMode = 'auto' | 'eco' | 'uncapped'
-
-export interface BatteryManagerLike {
-  charging: boolean
-  chargingTime: number
-  dischargingTime: number
-  level: number
-  addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => void
-  removeEventListener: (type: string, listener: EventListenerOrEventListenerObject) => void
-}
+export type PowerMode = 'standard' | 'eco'
 
 export interface PowerState {
   isDocumentVisible: boolean
-  isBattery: boolean
   powerMode: PowerMode
   setPowerMode: (mode: PowerMode) => void
   targetFps: number | null // null means uncapped (native refresh rate e.g. 120Hz/144Hz)
@@ -23,17 +13,18 @@ export interface PowerState {
 
 const STORAGE_KEY = 'trongngyn_power_mode'
 
+function normalizePowerMode(mode: string | null | undefined): PowerMode {
+  return mode === 'eco' ? 'eco' : 'standard'
+}
+
 export function getStoredPowerMode(): PowerMode {
-  if (typeof window === 'undefined') return 'auto'
+  if (typeof window === 'undefined') return 'standard'
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    if (stored === 'eco' || stored === 'uncapped' || stored === 'auto') {
-      return stored
-    }
+    return normalizePowerMode(window.localStorage.getItem(STORAGE_KEY))
   } catch {
     // Ignore localStorage access errors
   }
-  return 'auto'
+  return 'standard'
 }
 
 export function usePowerManager(): PowerState {
@@ -42,7 +33,6 @@ export function usePowerManager(): PowerState {
     return document.visibilityState === 'visible'
   })
 
-  const [isBattery, setIsBattery] = useState<boolean>(false)
   const [powerMode, setPowerModeState] = useState<PowerMode>(() => getStoredPowerMode())
 
   // Page Visibility API
@@ -57,46 +47,17 @@ export function usePowerManager(): PowerState {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
   }, [])
 
-  // Battery Status API (Chromium / Edge / Chrome)
-  useEffect(() => {
-    if (typeof navigator === 'undefined' || !('getBattery' in navigator)) return
-
-    let isMounted = true
-    let batteryInstance: BatteryManagerLike | null = null
-    const updateCharging = () => {
-      if (batteryInstance && isMounted) {
-        setIsBattery(!batteryInstance.charging)
-      }
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(navigator as any).getBattery().then((battery: BatteryManagerLike) => {
-      if (!isMounted) return
-      batteryInstance = battery
-      setIsBattery(!battery.charging)
-      battery.addEventListener('chargingchange', updateCharging)
-    }).catch(() => {
-      // getBattery rejected or blocked by permissions policy
-    })
-
-    return () => {
-      isMounted = false
-      if (batteryInstance) {
-        batteryInstance.removeEventListener('chargingchange', updateCharging)
-      }
-    }
-  }, [])
-
   const setPowerMode = useCallback((mode: PowerMode) => {
-    setPowerModeState(mode)
+    const normalized = normalizePowerMode(mode)
+    setPowerModeState(normalized)
     try {
-      window.localStorage.setItem(STORAGE_KEY, mode)
+      window.localStorage.setItem(STORAGE_KEY, normalized)
     } catch {
       // Ignore localStorage errors
     }
   }, [])
 
-  // Derive target FPS and DPR based on mode, battery, and visibility
+  // Derive target FPS and DPR based on mode and tab visibility
   const isSleeping = !isDocumentVisible
 
   let targetFps: number | null = null // null = uncapped native display refresh rate (120Hz/144Hz)
@@ -105,21 +66,17 @@ export function usePowerManager(): PowerState {
   if (isSleeping) {
     targetFps = 0
     targetDpr = 1.0
-  } else if (powerMode === 'uncapped') {
-    targetFps = null // Uncapped native refresh rate
-    targetDpr = [1, 2] // Full resolution even on battery
   } else if (powerMode === 'eco') {
     targetFps = null // Uncapped native refresh rate
     targetDpr = 1.0 // Reduced DPR (75% pixel workload reduction)
   } else {
-    // 'auto' (default): allows uncapped FPS, manages DPR based on battery state
+    // 'standard' (default): native refresh rate + full Retina DPR clamped to [1, 2]
     targetFps = null
-    targetDpr = isBattery ? 1.0 : [1, 2]
+    targetDpr = [1, 2]
   }
 
   return {
     isDocumentVisible,
-    isBattery,
     powerMode,
     setPowerMode,
     targetFps,

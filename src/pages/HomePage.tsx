@@ -55,7 +55,6 @@ export const HomePage: React.FC = () => {
   } = useTheme()
   const {
     isDocumentVisible,
-    isBattery,
     powerMode,
     setPowerMode,
     targetFps,
@@ -247,7 +246,6 @@ export const HomePage: React.FC = () => {
     setGlitchInterval,
     setPowerMode,
     powerMode,
-    isBattery,
     targetFps,
     targetDpr,
     isSleeping,
@@ -346,7 +344,6 @@ export const HomePage: React.FC = () => {
           onTriggerGlitch={handleTriggerGlitchBurst}
           powerMode={powerMode}
           onPowerModeChange={setPowerMode}
-          isBattery={isBattery}
           targetFps={targetFps}
           targetDpr={targetDpr}
           angelContainer={angelContainer}

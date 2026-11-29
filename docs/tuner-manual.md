@@ -208,13 +208,12 @@ To assist in debugging depth coordinates and spatial positioning, the Tuner prov
 
 ## 8. Power & Performance Governance Modes
 
-The Tuner exposes a 3-way Power Governance manager (`usePowerManager.ts`) to simulate and optimize client resource consumption:
+The Tuner exposes a 2-way Power Governance manager (`usePowerManager.ts`) to switch between full Retina rendering and workload-reduced rendering:
 
-| Mode | FPS Behavior | Device Pixel Ratio (DPR) | Battery Detection | Recommended Use |
-| :---: | :---: | :---: | :---: | :--- |
-| **`Auto`** *(Default)* | Uncapped (60 / 120 / 144 Hz) | Automatically scales between `[1.0, 2.0]`. When on battery power, drops to `1.0`. | Active (`navigator.getBattery`) | Production default. Balances maximum fluidity with energy conservation. |
-| **`Eco`** | Uncapped (60 / 120 / 144 Hz) | Forced to `1.0` at all times (cuts fragment shader load by 75%). | Overridden | Low-spec hardware, laptops on low battery, thermal management. |
-| **`Uncapped`** | Uncapped (60 / 120 / 144 Hz) | Forced to `2.0` at all times (even on battery power). | Overridden | High-end desktop profiling, 4K retina displays, marketing demos. |
+| Mode | FPS Behavior | Device Pixel Ratio (DPR) | Recommended Use |
+| :---: | :---: | :---: | :--- |
+| **`Standard`** *(Default)* | Uncapped (60 / 120 / 144 Hz) | Scales natively up to `2.0` (`[1, 2]`). | Production default. Crisp Retina sharpness across desktop and mobile. |
+| **`Eco`** | Uncapped (60 / 120 / 144 Hz) | Forced to `1.0` at all times (cuts fragment shader load by 75%). | Low-spec hardware, laptops on low battery, thermal management. |
 
 > **0% GPU Idle Sleep**: Regardless of power mode, when the browser tab is hidden or minimized (`document.visibilityState === 'hidden'`), the R3F Canvas automatically switches to `frameloop="never"` and halts all periodic timers, reducing GPU and CPU consumption to **0.0%**.
 
@@ -292,8 +291,8 @@ setGlitchInterval(12)            // Set glitch frequency interval in seconds (2 
 setImageRate(0.5)                // Set memory photo appearance rate (0.0 to 1.0)
 
 // --- Power & Performance ---
-setPowerMode('eco')              // Set power governance mode ('auto', 'eco', 'uncapped')
-powerMode()                      // Print active power state, FPS cap, DPR, and battery status
+setPowerMode('eco')              // Set power governance mode ('standard', 'eco')
+powerMode()                      // Print active power state, FPS cap, and DPR
 ```
 
 ---
@@ -335,7 +334,7 @@ The Tuner persists user preferences in the browser's `localStorage` across page 
 | Storage Key | Value Type | Valid Values | Description |
 | :--- | :---: | :--- | :--- |
 | `trongngyn_tuner_visible` | `string` | `'true'` / `'false'` | Persists whether the Tuner HUD is currently open. |
-| `trongngyn_power_mode` | `string` | `'auto'`, `'eco'`, `'uncapped'` | Persists the active power governance mode. |
+| `trongngyn_power_mode` | `string` | `'standard'`, `'eco'` | Persists the active power governance mode. |
 | `trongngyn_sonny_container` | `string` | `'capsule'`, `'diorama'`, `'pedestal'`, `'wirebox'`, `'crystal'`, `'none'` | Persists user-selected Sonny 3D character container style. |
 | `trongngyn_debug_distance` | `string` | `'true'` / `'false'` | Persists distance telemetry HUD visibility. |
 | `trongngyn_debug_distance_metric` | `string` | `'euclid'`, `'depth'` | Persists selected distance telemetry metric. |

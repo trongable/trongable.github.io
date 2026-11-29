@@ -57,4 +57,43 @@ test.describe('About Page (/about)', () => {
 
     expect(errors).toEqual([])
   })
+
+  test('retains Retina WebGL canvas resolution when device is on battery', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'getBattery', {
+        configurable: true,
+        value: async () => ({
+          charging: false,
+          chargingTime: Infinity,
+          dischargingTime: 7200,
+          level: 0.65,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      })
+    })
+
+    await page.goto('/#/about?paused=true')
+    const canvas = page.locator('canvas')
+    await expect(canvas).toBeVisible()
+
+    await expect(async () => {
+      const dprInfo = await page.evaluate(() => {
+        const el = document.querySelector('canvas')
+        const rect = el?.getBoundingClientRect()
+        return {
+          windowDpr: window.devicePixelRatio,
+          width: el?.width ?? 0,
+          cssWidth: rect?.width ?? 0,
+        }
+      })
+
+      expect(dprInfo.cssWidth).toBeGreaterThan(200)
+      if (dprInfo.windowDpr >= 2) {
+        expect(dprInfo.width).toBeGreaterThanOrEqual(Math.floor(dprInfo.cssWidth * 1.9))
+      } else {
+        expect(dprInfo.width).toBe(Math.round(dprInfo.cssWidth * dprInfo.windowDpr))
+      }
+    }).toPass({ timeout: 5000 })
+  })
 })

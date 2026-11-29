@@ -45,7 +45,6 @@ interface UseHomeConsoleCommandsOptions {
   setGlitchInterval: (seconds: number) => void
   setPowerMode: (mode: PowerMode) => void
   powerMode: PowerMode
-  isBattery: boolean
   targetFps: number | null
   targetDpr: number | [number, number]
   isSleeping: boolean
@@ -104,7 +103,6 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
     setGlitchInterval,
     setPowerMode,
     powerMode,
-    isBattery,
     targetFps,
     targetDpr,
     isSleeping,
@@ -259,7 +257,7 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
         console.log(
           `%c[POWER MODE] ${powerMode.toUpperCase()}`,
           'color: #39ff14; font-weight: bold;',
-          `\nSource: ${isBattery ? 'Battery' : 'AC Power'}\nTarget FPS: ${targetFps ? `${targetFps} FPS` : 'Uncapped (Native)'}\nTarget DPR: ${Array.isArray(targetDpr) ? targetDpr.join('-') : targetDpr}\nStatus: ${isSleeping ? 'Sleeping (Background Tab)' : 'Active'}`
+          `\nTarget FPS: ${targetFps ? `${targetFps} FPS` : 'Uncapped (Native)'}\nTarget DPR: ${Array.isArray(targetDpr) ? targetDpr.join('-') : targetDpr}\nStatus: ${isSleeping ? 'Sleeping (Background Tab)' : 'Active'}`
         )
       },
     }
@@ -303,7 +301,6 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
     setGlitchInterval,
     setPowerMode,
     powerMode,
-    isBattery,
     targetFps,
     targetDpr,
     isSleeping,

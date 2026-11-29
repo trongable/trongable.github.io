@@ -273,9 +273,8 @@ describe('Tuner Component', () => {
         params={DEFAULT_GEOMETRY_PARAMS}
         onParamChange={vi.fn()}
         onResetParams={vi.fn()}
-        powerMode="auto"
+        powerMode="standard"
         onPowerModeChange={onPowerModeChange}
-        isBattery={true}
         targetFps={null}
         targetDpr={1.0}
       />
@@ -285,13 +284,12 @@ describe('Tuner Component', () => {
     fireEvent.click(screen.getByRole('button', { name: 'VFX & Glitch' }))
 
     expect(screen.getByText('Power & Performance')).toBeInTheDocument()
-    expect(screen.getByText('🔋 Battery')).toBeInTheDocument()
     expect(screen.getByText(/Target: Uncapped/i)).toBeInTheDocument()
     expect(screen.getByText(/DPR: 1x/i)).toBeInTheDocument()
 
-    const uncappedBtn = screen.getByRole('button', { name: 'Power mode: uncapped' })
-    fireEvent.click(uncappedBtn)
-    expect(onPowerModeChange).toHaveBeenCalledWith('uncapped')
+    const standardBtn = screen.getByRole('button', { name: 'Power mode: standard' })
+    fireEvent.click(standardBtn)
+    expect(onPowerModeChange).toHaveBeenCalledWith('standard')
 
     const ecoBtn = screen.getByRole('button', { name: 'Power mode: eco' })
     fireEvent.click(ecoBtn)

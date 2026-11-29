@@ -51,9 +51,8 @@ export const Tuner: React.FC<TunerProps> = ({
   imageRate = 1.0,
   onImageRateChange,
   onTriggerGlitch,
-  powerMode = 'auto',
+  powerMode = 'standard',
   onPowerModeChange,
-  isBattery = false,
   targetFps = 60,
   targetDpr = [1, 2],
   angelContainer,
@@ -347,7 +346,6 @@ export const Tuner: React.FC<TunerProps> = ({
               onImageRateChange={onImageRateChange}
               powerMode={powerMode}
               onPowerModeChange={onPowerModeChange}
-              isBattery={isBattery}
               targetFps={targetFps}
               targetDpr={targetDpr}
               isPaused={isPaused}

@@ -31,7 +31,6 @@ export const AboutPage: React.FC = () => {
   } = useTheme()
   const {
     isDocumentVisible,
-    isBattery,
     powerMode,
     setPowerMode,
     targetFps,
@@ -182,7 +181,6 @@ export const AboutPage: React.FC = () => {
           onTriggerGlitch={handleTriggerGlitchBurst}
           powerMode={powerMode}
           onPowerModeChange={setPowerMode}
-          isBattery={isBattery}
           targetFps={targetFps}
           targetDpr={targetDpr}
           isPaused={isAnimationPaused}

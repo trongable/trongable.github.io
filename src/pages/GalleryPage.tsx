@@ -24,7 +24,7 @@ export const GalleryPage: React.FC = () => {
   const { isTunerVisible, setIsTunerVisible } = useTuner()
   const { currentTheme, randomizeTheme, setTheme, setCustomColor, isThemeLocked, setIsThemeLocked } =
     useTheme()
-  const { isDocumentVisible, isBattery, powerMode, setPowerMode, targetFps, targetDpr } =
+  const { isDocumentVisible, powerMode, setPowerMode, targetFps, targetDpr } =
     usePowerManager()
 
   // Randomize gallery items once on page load, or preserve canonical order if random=false is present
@@ -204,7 +204,6 @@ export const GalleryPage: React.FC = () => {
           onTriggerGlitch={handleTriggerGlitchBurst}
           powerMode={powerMode}
           onPowerModeChange={setPowerMode}
-          isBattery={isBattery}
           targetFps={targetFps}
           targetDpr={targetDpr}
           isPaused={isAnimationPaused}

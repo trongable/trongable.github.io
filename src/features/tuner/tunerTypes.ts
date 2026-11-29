@@ -36,7 +36,6 @@ export interface TunerProps {
   // Power & Performance Controls
   powerMode?: PowerMode
   onPowerModeChange?: (mode: PowerMode) => void
-  isBattery?: boolean
   targetFps?: number | null
   targetDpr?: number | [number, number]
   // Angel 3D Container Controls
