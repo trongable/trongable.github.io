@@ -40,6 +40,12 @@ export interface MarblePhysicsOptions {
   tiltAccelX?: number
   tiltAccelZ?: number
   shakeImpulseY?: number
+  cursorWorldX?: number
+  cursorWorldZ?: number
+  cursorActive?: boolean
+  gravityWellStrength?: number
+  gravityWellRadius?: number
+  gravityWellSign?: number // +1 attract (concave), -1 repel (convex)
 }
 
 /**
@@ -127,6 +133,14 @@ export function stepMarblePhysics(
   const shakeImpulseY = opts?.shakeImpulseY ?? 0
   const hasActiveTilt = Math.abs(tiltAccelX) > 0.25 || Math.abs(tiltAccelZ) > 0.25
 
+  const cursorWorldX = opts?.cursorWorldX ?? 0
+  const cursorWorldZ = opts?.cursorWorldZ ?? 0
+  const cursorActive = opts?.cursorActive ?? false
+  const gravityWellStrength = opts?.gravityWellStrength ?? 0
+  const gravityWellRadius = Math.max(0.5, opts?.gravityWellRadius ?? 2.8)
+  const gravityWellSign = opts?.gravityWellSign ?? -1
+  const hasActiveWell = cursorActive && gravityWellStrength > 0.01
+
   const dt = Math.min(Math.max(delta, 0), 0.05)
   if (dt <= 0) return
 
@@ -143,6 +157,24 @@ export function stepMarblePhysics(
       }
     } else if (hasActiveTilt) {
       wakeBody(b)
+    }
+
+    // Cursor-driven radial gravity well / repulsion field
+    if (hasActiveWell) {
+      const wdx = cursorWorldX - b.x
+      const wdz = cursorWorldZ - b.z
+      const wdist = Math.sqrt(wdx * wdx + wdz * wdz)
+      if (wdist > 0.05) {
+        const gaussian = Math.exp(-(wdist * wdist) / (2 * gravityWellRadius * gravityWellRadius))
+        if (b.isSleeping && gaussian > 0.15) {
+          wakeBody(b)
+        }
+        if (!b.isSleeping) {
+          const force = gaussian * gravityWellStrength * gravityWellSign
+          b.vx += (wdx / wdist) * force * dt
+          b.vz += (wdz / wdist) * force * dt
+        }
+      }
     }
 
     if (b.isSleeping) continue

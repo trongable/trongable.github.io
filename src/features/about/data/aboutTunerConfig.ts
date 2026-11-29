@@ -1,3 +1,5 @@
+export type FloorLensMode = 'convex' | 'concave' | 'off'
+
 export type MarbleWrapMode = 'reflection' | 'surface' | 'equirect'
 
 export const MARBLE_WRAP_MODE_INDEX: Record<MarbleWrapMode, number> = {
@@ -26,6 +28,11 @@ export interface AboutSceneParams {
   marbleGravity: number
   marbleRestitution: number
   marblePileStopZ: number
+  // Floor Lensing & Gravity Well
+  floorLensMode: FloorLensMode
+  floorLensStrength: number
+  floorLensRadius: number
+  floorGravityWellStrength: number
 }
 
 export const DEFAULT_ABOUT_PARAMS: AboutSceneParams = {
@@ -35,7 +42,7 @@ export const DEFAULT_ABOUT_PARAMS: AboutSceneParams = {
   swellLensing: 0.105,
   swellRingOpacity: 0.0,
   swellGlowOpacity: 0.0,
-  textSharpness: 0.85,
+  textSharpness: 0.90,
   marbleWrapMode: 'surface',
   marbleWrapZoom: 1.0,
   marbleFisheye: 0.36,
@@ -45,6 +52,10 @@ export const DEFAULT_ABOUT_PARAMS: AboutSceneParams = {
   marbleGravity: 9.8,
   marbleRestitution: 0.50,
   marblePileStopZ: 2.28,
+  floorLensMode: 'convex',
+  floorLensStrength: 0.55,
+  floorLensRadius: 2.8,
+  floorGravityWellStrength: 4.5,
 }
 
 export const ABOUT_PARAM_BOUNDS = {
@@ -62,4 +73,7 @@ export const ABOUT_PARAM_BOUNDS = {
   marbleGravity: { min: 3.0, max: 14.0, step: 0.2 },
   marbleRestitution: { min: 0.10, max: 0.85, step: 0.02 },
   marblePileStopZ: { min: 1.20, max: 2.80, step: 0.04 },
+  floorLensStrength: { min: 0.0, max: 1.5, step: 0.05 },
+  floorLensRadius: { min: 1.0, max: 5.0, step: 0.1 },
+  floorGravityWellStrength: { min: 0.0, max: 10.0, step: 0.5 },
 }

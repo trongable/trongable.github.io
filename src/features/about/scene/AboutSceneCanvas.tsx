@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react'
+import React, { Suspense, useRef } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
@@ -8,7 +8,7 @@ import { FrameGovernor } from '@/features/scene/FrameGovernor'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { GravitationalBioText } from '@/features/about/scene/GravitationalBioText'
 import type { BioLayoutMode } from '@/features/about/shaders/bioTextShader'
-import { MeshFloor } from '@/features/about/scene/MeshFloor'
+import { FloorCursorState, MeshFloor } from '@/features/about/scene/MeshFloor'
 import { MarbleCascade } from '@/features/about/scene/MarbleCascade'
 import { AboutGlitchField } from '@/features/about/scene/AboutGlitchField'
 import { ABOUT_FLOOR_Y } from '@/features/about/math/marblePhysics'
@@ -84,12 +84,34 @@ const AboutSceneContent: React.FC<{
 
   const bioZ = -0.4
   const laneHalfWidth = isMobilePortrait ? Math.max(1.15, viewport.width * 0.45) : 2.7
+  const floorCursorRef = useRef<FloorCursorState>({ x: 0, z: 0, active: false })
 
   return (
     <>
       <AboutCameraRig />
       <ParticleField count={420} theme={theme} isPaused={isPaused} />
-      <MeshFloor theme={theme} floorY={ABOUT_FLOOR_Y} />
+      <MeshFloor
+        theme={theme}
+        floorY={ABOUT_FLOOR_Y}
+        floorCursorRef={floorCursorRef}
+        params={aboutParams}
+      />
+      <mesh
+        position={[0, ABOUT_FLOOR_Y, -4]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        onPointerMove={(e) => {
+          e.stopPropagation()
+          floorCursorRef.current.x = e.point.x
+          floorCursorRef.current.z = e.point.z
+          floorCursorRef.current.active = true
+        }}
+        onPointerOut={() => {
+          floorCursorRef.current.active = false
+        }}
+      >
+        <planeGeometry args={[28, 24]} />
+        <meshBasicMaterial transparent={true} opacity={0} depthWrite={false} />
+      </mesh>
       <AboutGlitchField
         isActive={isGlitching}
         isPaused={isPaused}
@@ -108,6 +130,7 @@ const AboutSceneContent: React.FC<{
         floorY={ABOUT_FLOOR_Y}
         laneHalfWidth={laneHalfWidth}
         params={aboutParams}
+        floorCursorRef={floorCursorRef}
       />
       <GravitationalBioText
         theme={theme}

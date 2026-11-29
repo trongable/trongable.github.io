@@ -31,6 +31,7 @@ export interface MarbleCascadeProps {
   floorY?: number
   laneHalfWidth?: number
   params?: AboutSceneParams
+  floorCursorRef?: React.RefObject<{ x: number; z: number; active: boolean }>
 }
 
 const CYAN_GLITCH = '#00f0ff'
@@ -179,6 +180,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
   floorY = ABOUT_FLOOR_Y,
   laneHalfWidth = MARBLE_LANE_HALF_WIDTH,
   params = DEFAULT_ABOUT_PARAMS,
+  floorCursorRef,
 }) => {
   const { gl } = useThree()
   const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
@@ -223,6 +225,12 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
         tiltAccelX: tilt.accelX,
         tiltAccelZ: tilt.accelZ,
         shakeImpulseY,
+        cursorWorldX: floorCursorRef?.current?.x ?? 0,
+        cursorWorldZ: floorCursorRef?.current?.z ?? 0,
+        cursorActive: (floorCursorRef?.current?.active ?? false) && params.floorLensMode !== 'off',
+        gravityWellStrength: params.floorGravityWellStrength,
+        gravityWellRadius: params.floorLensRadius,
+        gravityWellSign: params.floorLensMode === 'concave' ? 1 : -1,
       })
     }
 

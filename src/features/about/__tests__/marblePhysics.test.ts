@@ -183,4 +183,66 @@ describe('marblePhysics', () => {
       }
     }
   })
+
+  it('attracts marbles in concave mode, repels in convex mode, and wakes sleeping marbles', () => {
+    const bodies = createMarbleStates([ABOUT_MARBLE_SPECS[0]])
+    bodies[0].x = 0.8
+    bodies[0].z = 1.5
+    bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
+    bodies[0].vx = 0
+    bodies[0].vy = 0
+    bodies[0].vz = 0
+    bodies[0].hasJoinedPile = true
+    bodies[0].isSleeping = true
+
+    // Concave (sign = +1): wakes sleeping marble and pulls it toward cursor (0, 1.5)
+    stepMarblePhysics(bodies, 1 / 60, {
+      floorY: ABOUT_FLOOR_Y,
+      cursorWorldX: 0,
+      cursorWorldZ: 1.5,
+      cursorActive: true,
+      gravityWellStrength: 6.0,
+      gravityWellRadius: 2.8,
+      gravityWellSign: 1,
+    })
+
+    expect(bodies[0].isSleeping).toBe(false)
+    expect(bodies[0].vx).toBeLessThan(0)
+    expect(bodies[0].x).toBeLessThan(0.8)
+
+    // Convex (sign = -1): pushes marble away from cursor (0, 1.5)
+    bodies[0].vx = 0
+    bodies[0].vz = 0
+    const xBeforeRepel = bodies[0].x
+    stepMarblePhysics(bodies, 1 / 60, {
+      floorY: ABOUT_FLOOR_Y,
+      cursorWorldX: 0,
+      cursorWorldZ: 1.5,
+      cursorActive: true,
+      gravityWellStrength: 6.0,
+      gravityWellRadius: 2.8,
+      gravityWellSign: -1,
+    })
+
+    expect(bodies[0].vx).toBeGreaterThan(0)
+    expect(bodies[0].x).toBeGreaterThan(xBeforeRepel)
+
+    // Inactive cursor: sleeping marble remains asleep with zero motion
+    bodies[0].vx = 0
+    bodies[0].vz = 0
+    bodies[0].isSleeping = true
+    const xBeforeOff = bodies[0].x
+    stepMarblePhysics(bodies, 1 / 60, {
+      floorY: ABOUT_FLOOR_Y,
+      cursorWorldX: 0,
+      cursorWorldZ: 1.5,
+      cursorActive: false,
+      gravityWellStrength: 6.0,
+      gravityWellRadius: 2.8,
+      gravityWellSign: 1,
+    })
+
+    expect(bodies[0].isSleeping).toBe(true)
+    expect(bodies[0].x).toBe(xBeforeOff)
+  })
 })

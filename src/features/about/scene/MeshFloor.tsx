@@ -1,17 +1,41 @@
 import React, { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { ABOUT_FLOOR_Y } from '@/features/about/math/marblePhysics'
+import { AboutSceneParams, DEFAULT_ABOUT_PARAMS } from '@/features/about/data/aboutTunerConfig'
+
+export interface FloorCursorState {
+  x: number
+  z: number
+  active: boolean
+}
 
 export interface MeshFloorProps {
   theme: ThemeColor
   floorY?: number
+  floorCursorRef?: React.RefObject<FloorCursorState>
+  params?: AboutSceneParams
 }
 
 const FLOOR_VERTEX_SHADER = `
 varying vec3 vWorldPos;
+uniform vec2 uCursorXZ;
+uniform float uCursorActive;
+uniform float uLensStrength;
+uniform float uLensRadius;
+uniform float uLensSign;
+
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
+
+  // Gaussian displacement around cursor
+  float dist = length(wp.xz - uCursorXZ);
+  float r = max(0.5, uLensRadius);
+  float gaussian = exp(-(dist * dist) / (2.0 * r * r));
+  float displacement = gaussian * uLensStrength * uCursorActive * uLensSign;
+  wp.y += displacement;
+
   vWorldPos = wp.xyz;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
@@ -32,13 +56,21 @@ void main() {
 export const MeshFloor: React.FC<MeshFloorProps> = ({
   theme,
   floorY = ABOUT_FLOOR_Y,
+  floorCursorRef,
+  params = DEFAULT_ABOUT_PARAMS,
 }) => {
   const gridMatRef = useRef<THREE.ShaderMaterial>(null)
   const backingMatRef = useRef<THREE.MeshBasicMaterial>(null)
+  const cursorActiveRef = useRef(0)
 
   const uniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(theme.primary) },
+      uCursorXZ: { value: new THREE.Vector2(0, 0) },
+      uCursorActive: { value: 0 },
+      uLensStrength: { value: params.floorLensStrength },
+      uLensRadius: { value: params.floorLensRadius },
+      uLensSign: { value: params.floorLensMode === 'concave' ? -1.0 : 1.0 },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -52,10 +84,16 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
 
     const points: THREE.Vector3[] = []
     for (let x = -halfW; x <= halfW + 0.001; x += step) {
-      points.push(new THREE.Vector3(x, 0, minZ), new THREE.Vector3(x, 0, maxZ))
+      for (let z = minZ; z < maxZ - 0.001; z += step) {
+        const nextZ = Math.min(maxZ, z + step)
+        points.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 0, nextZ))
+      }
     }
     for (let z = minZ; z <= maxZ + 0.001; z += step) {
-      points.push(new THREE.Vector3(-halfW, 0, z), new THREE.Vector3(halfW, 0, z))
+      for (let x = -halfW; x < halfW - 0.001; x += step) {
+        const nextX = Math.min(halfW, x + step)
+        points.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(nextX, 0, z))
+      }
     }
 
     const gGeo = new THREE.BufferGeometry().setFromPoints(points)
@@ -73,6 +111,21 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
   }, [theme.primary, uniforms])
 
   useEffect(() => {
+    const isOff = params.floorLensMode === 'off'
+    const sign = params.floorLensMode === 'concave' ? -1.0 : 1.0
+
+    uniforms.uLensStrength.value = isOff ? 0 : params.floorLensStrength
+    uniforms.uLensRadius.value = params.floorLensRadius
+    uniforms.uLensSign.value = sign
+
+    if (gridMatRef.current?.uniforms) {
+      gridMatRef.current.uniforms.uLensStrength.value = isOff ? 0 : params.floorLensStrength
+      gridMatRef.current.uniforms.uLensRadius.value = params.floorLensRadius
+      gridMatRef.current.uniforms.uLensSign.value = sign
+    }
+  }, [params.floorLensMode, params.floorLensStrength, params.floorLensRadius, uniforms])
+
+  useEffect(() => {
     return () => {
       gridGeo.dispose()
       backingGeo.dispose()
@@ -80,6 +133,26 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
       backingMatRef.current?.dispose()
     }
   }, [gridGeo, backingGeo])
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05)
+    const cursor = floorCursorRef?.current
+    const isActive = cursor?.active && params.floorLensMode !== 'off'
+
+    cursorActiveRef.current = THREE.MathUtils.damp(
+      cursorActiveRef.current,
+      isActive ? 1 : 0,
+      isActive ? 10 : 5.5,
+      dt
+    )
+
+    if (gridMatRef.current?.uniforms) {
+      gridMatRef.current.uniforms.uCursorActive.value = cursorActiveRef.current
+      if (cursor && isActive) {
+        gridMatRef.current.uniforms.uCursorXZ.value.set(cursor.x, cursor.z)
+      }
+    }
+  })
 
   return (
     <group position={[0, floorY, 0]} data-testid="about-mesh-floor">

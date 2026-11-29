@@ -75,10 +75,11 @@ void main() {
   vec4 texel = texture2D(uMap, vUv, -0.75);
   float rawA = texel.a;
 
-  // Screen-space derivative sharpening keeps serif curves & icon strokes crisp when magnified
+  // Adaptive sharpening: only sharpen text under active gravitational warp
   float edge = clamp(fwidth(rawA) * 0.65, 0.015, 0.22);
   float sharpA = smoothstep(0.45 - edge, 0.50 + edge, rawA);
-  float contentAlpha = mix(rawA, sharpA, clamp(uTextSharpness, 0.0, 1.0));
+  float swellSharpness = clamp(vSwell * 2.5, 0.0, 1.0) * clamp(uTextSharpness, 0.0, 1.0);
+  float contentAlpha = mix(rawA, sharpA, swellSharpness);
 
   bool inLink = uvInRect(vUv, uLinkUvRect);
   bool inSocial0 = uvInRect(vUv, uSocialUvRect0);

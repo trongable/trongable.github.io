@@ -2,6 +2,7 @@ import React from 'react'
 import {
   AboutSceneParams,
   ABOUT_PARAM_BOUNDS,
+  FloorLensMode,
   MarbleWrapMode,
 } from '@/features/about/data/aboutTunerConfig'
 import { TunerCheckbox, TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
@@ -20,6 +21,12 @@ const WRAP_MODE_OPTIONS: readonly { id: MarbleWrapMode; label: string }[] = [
   { id: 'reflection', label: 'reflection' },
   { id: 'surface', label: 'surface' },
   { id: 'equirect', label: 'equirect' },
+]
+
+const FLOOR_LENS_OPTIONS: readonly { id: FloorLensMode; label: string }[] = [
+  { id: 'convex', label: 'convex' },
+  { id: 'concave', label: 'concave' },
+  { id: 'off', label: 'off' },
 ]
 
 /**
@@ -116,6 +123,56 @@ export const TunerAboutTab: React.FC<TunerAboutTabProps> = ({
         value={aboutParams.textSharpness}
         onChange={(v) => onAboutParamChange('textSharpness', v)}
       />
+
+      <div className="pt-1.5 border-t border-[var(--theme-primary)]/15 space-y-2.5">
+        <span className="block text-[10px] uppercase tracking-wider opacity-70">
+          Floor Lensing
+        </span>
+
+        <TunerStyleGrid
+          label="Lens Mode"
+          options={FLOOR_LENS_OPTIONS}
+          activeValue={aboutParams.floorLensMode}
+          onSelect={(mode) => onAboutParamChange('floorLensMode', mode)}
+          columns={3}
+        />
+
+        <TunerSlider
+          label="Lens Strength"
+          ariaLabel="Floor Lens Strength"
+          labelClassName="opacity-80"
+          valueDisplay={aboutParams.floorLensStrength.toFixed(2)}
+          min={ABOUT_PARAM_BOUNDS.floorLensStrength.min}
+          max={ABOUT_PARAM_BOUNDS.floorLensStrength.max}
+          step={ABOUT_PARAM_BOUNDS.floorLensStrength.step}
+          value={aboutParams.floorLensStrength}
+          onChange={(v) => onAboutParamChange('floorLensStrength', v)}
+        />
+
+        <TunerSlider
+          label="Lens Radius"
+          ariaLabel="Floor Lens Radius"
+          labelClassName="opacity-80"
+          valueDisplay={aboutParams.floorLensRadius.toFixed(1)}
+          min={ABOUT_PARAM_BOUNDS.floorLensRadius.min}
+          max={ABOUT_PARAM_BOUNDS.floorLensRadius.max}
+          step={ABOUT_PARAM_BOUNDS.floorLensRadius.step}
+          value={aboutParams.floorLensRadius}
+          onChange={(v) => onAboutParamChange('floorLensRadius', v)}
+        />
+
+        <TunerSlider
+          label="Gravity Well Force"
+          ariaLabel="Floor Gravity Well Strength"
+          labelClassName="opacity-80"
+          valueDisplay={aboutParams.floorGravityWellStrength.toFixed(1)}
+          min={ABOUT_PARAM_BOUNDS.floorGravityWellStrength.min}
+          max={ABOUT_PARAM_BOUNDS.floorGravityWellStrength.max}
+          step={ABOUT_PARAM_BOUNDS.floorGravityWellStrength.step}
+          value={aboutParams.floorGravityWellStrength}
+          onChange={(v) => onAboutParamChange('floorGravityWellStrength', v)}
+        />
+      </div>
 
       <div className="pt-1.5 border-t border-[var(--theme-primary)]/15 space-y-2.5">
         <span className="block text-[10px] uppercase tracking-wider opacity-70">

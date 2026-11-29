@@ -27,7 +27,10 @@ describe('TunerAboutTab', () => {
       ['Radial Lensing', '0.12', 'swellLensing', 0.12],
       ['Swell Ring Glow', '0.08', 'swellRingOpacity', 0.08],
       ['Core Backdrop Glow', '0.05', 'swellGlowOpacity', 0.05],
-      ['Text Edge Sharpness', '0.9', 'textSharpness', 0.9],
+      ['Text Edge Sharpness', '0.75', 'textSharpness', 0.75],
+      ['Floor Lens Strength', '0.85', 'floorLensStrength', 0.85],
+      ['Floor Lens Radius', '3.5', 'floorLensRadius', 3.5],
+      ['Floor Gravity Well Strength', '7.5', 'floorGravityWellStrength', 7.5],
       ['Photo Wrap Zoom', '1.25', 'marbleWrapZoom', 1.25],
       ['Fisheye Curve', '0.5', 'marbleFisheye', 0.5],
       ['Glass Swirl', '0.12', 'marbleSwirlIntensity', 0.12],
@@ -47,6 +50,12 @@ describe('TunerAboutTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'equirect' }))
     expect(onAboutParamChange).toHaveBeenCalledWith('marbleWrapMode', 'equirect')
+
+    fireEvent.click(screen.getByRole('button', { name: 'concave' }))
+    expect(onAboutParamChange).toHaveBeenCalledWith('floorLensMode', 'concave')
+
+    fireEvent.click(screen.getByRole('button', { name: 'off' }))
+    expect(onAboutParamChange).toHaveBeenCalledWith('floorLensMode', 'off')
 
     fireEvent.click(screen.getByRole('button', { name: /re-drop randomized marbles/i }))
     expect(onRedropMarbles).toHaveBeenCalledTimes(1)

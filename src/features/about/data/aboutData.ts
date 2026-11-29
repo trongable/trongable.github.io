@@ -83,7 +83,7 @@ export function buildBioParagraphs(referenceDate: Date = new Date()): BioParagra
     ],
     [
       {
-        text: "after years of professionally building usable software, this website isn't meant to be that. it's made purely as a form of self expression, drawing inspiration from and showcasing some of my interests as well as serving as an archive.",
+        text: "after years of professionally building usable software, this website isn't meant to be that. it's made purely as a form of self expression, showcasing my interests as well as serving as a personal archive while drawing inspiration from those interests.",
       },
     ],
   ]

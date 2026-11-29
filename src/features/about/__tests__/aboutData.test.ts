@@ -36,7 +36,7 @@ describe('aboutData', () => {
 
     const p3 = paragraphs[2].map((s) => s.text).join('')
     expect(p3).toContain('professionally building usable software')
-    expect(p3).toContain('serving as an archive.')
+    expect(p3).toContain('serving as a personal archive')
   })
 
   it('provides all 3 required social links and 7 varied-size marble specs', () => {
