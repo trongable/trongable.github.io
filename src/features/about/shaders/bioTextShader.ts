@@ -233,6 +233,52 @@ function drawSocialGlyphAt(
   ctx.restore()
 }
 
+export type BioLayoutMode = 'desktop' | 'mobile-portrait' | 'mobile-landscape'
+
+interface LayoutMetrics {
+  baseWidth: number
+  baseHeight: number
+  targetWidth: number
+  fontSize: number
+  horizontalPad: number
+  iconSize: number
+  iconRowGap: number
+  iconSpacing: number
+}
+
+const LAYOUT_METRICS: Record<BioLayoutMode, LayoutMetrics> = {
+  desktop: {
+    baseWidth: 1600,
+    baseHeight: 1080,
+    targetWidth: 2880,
+    fontSize: 36,
+    horizontalPad: 72,
+    iconSize: 82,
+    iconRowGap: 84,
+    iconSpacing: 195,
+  },
+  'mobile-portrait': {
+    baseWidth: 1080,
+    baseHeight: 1420,
+    targetWidth: 2160,
+    fontSize: 47,
+    horizontalPad: 32,
+    iconSize: 106,
+    iconRowGap: 92,
+    iconSpacing: 235,
+  },
+  'mobile-landscape': {
+    baseWidth: 1860,
+    baseHeight: 820,
+    targetWidth: 2880,
+    fontSize: 44,
+    horizontalPad: 36,
+    iconSize: 84,
+    iconRowGap: 68,
+    iconSpacing: 210,
+  },
+}
+
 /**
  * Renders both the multi-paragraph bio AND the 3 social icons onto a single supersampled
  * transparent CanvasTexture in `NoColorSpace` so the gravitational swell vertex shader
@@ -240,15 +286,13 @@ function drawSocialGlyphAt(
  */
 export function buildBioCanvasTexture(
   paragraphs: BioParagraphSegment[][],
-  isCompact: boolean = false,
+  layoutMode: BioLayoutMode = 'desktop',
   maxTextureSize: number = 4096
 ): BioTextureLayout {
-  const baseWidth = isCompact ? 1152 : 1600
-  const baseHeight = isCompact ? 1260 : 1080
-  const targetWidth = isCompact ? 2048 : 2880
-  const width = Math.min(targetWidth, Math.max(baseWidth, maxTextureSize))
-  const scale = width / baseWidth
-  const height = Math.round(baseHeight * scale)
+  const m = LAYOUT_METRICS[layoutMode]
+  const width = Math.min(m.targetWidth, Math.max(m.baseWidth, maxTextureSize))
+  const scale = width / m.baseWidth
+  const height = Math.round(m.baseHeight * scale)
   const aspect = width / height
   const fallbackRect: [number, number, number, number] = [0, 0, 0, 0]
   const fallbackSocials: SocialUvRegion[] = ABOUT_SOCIAL_LINKS.map((link) => ({
@@ -271,10 +315,10 @@ export function buildBioCanvasTexture(
 
   ctx.clearRect(0, 0, width, height)
 
-  const fontSize = Math.round((isCompact ? 37 : 36) * scale)
-  const lineHeight = Math.round(fontSize * 1.46)
-  const paragraphGap = Math.round(fontSize * 0.84)
-  const horizontalPad = Math.round((isCompact ? 56 : 72) * scale)
+  const fontSize = Math.round(m.fontSize * scale)
+  const lineHeight = Math.round(fontSize * 1.42)
+  const paragraphGap = Math.round(fontSize * 0.78)
+  const horizontalPad = Math.round(m.horizontalPad * scale)
   const maxLineWidth = width - horizontalPad * 2
 
   ctx.font = `italic 400 ${fontSize}px "Newsreader", Georgia, Cambria, "Times New Roman", Times, serif`
@@ -353,8 +397,8 @@ export function buildBioCanvasTexture(
   })
 
   // Reserve room for the coplanar social icon row beneath the last line of text
-  const iconSize = Math.round((isCompact ? 96 : 82) * scale)
-  const iconRowGap = Math.round((isCompact ? 92 : 84) * scale)
+  const iconSize = Math.round(m.iconSize * scale)
+  const iconRowGap = Math.round(m.iconRowGap * scale)
   const iconCenterOffsetFromLine0 = cursorY - lineHeight + iconRowGap + iconSize * 0.5
   const totalBlockHeight = Math.max(lineHeight, iconCenterOffsetFromLine0 + iconSize * 0.5)
   const topOffset = Math.round((height - totalBlockHeight) * 0.5)
@@ -391,7 +435,7 @@ export function buildBioCanvasTexture(
 
   // Draw social icons onto the same canvas directly below the bio text
   const iconCenterY = topOffset + iconCenterOffsetFromLine0
-  const iconSpacing = Math.round((isCompact ? 235 : 195) * scale)
+  const iconSpacing = Math.round(m.iconSpacing * scale)
   const iconHitPad = Math.round(18 * scale)
 
   const socialRegions: SocialUvRegion[] = ABOUT_SOCIAL_LINKS.map((link, idx) => {

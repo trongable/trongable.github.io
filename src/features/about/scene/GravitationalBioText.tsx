@@ -7,6 +7,7 @@ import { AboutSceneParams, DEFAULT_ABOUT_PARAMS } from '@/features/about/data/ab
 import {
   BIO_TEXT_FRAGMENT_SHADER,
   BIO_TEXT_VERTEX_SHADER,
+  BioLayoutMode,
   SocialUvRegion,
   buildBioCanvasTexture,
 } from '@/features/about/shaders/bioTextShader'
@@ -18,7 +19,7 @@ export interface GravitationalBioTextProps {
   positionZ: number
   planeWidth: number
   planeHeight: number
-  isCompact: boolean
+  layoutMode: BioLayoutMode
   params?: AboutSceneParams
 }
 
@@ -33,7 +34,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   positionZ,
   planeWidth,
   planeHeight,
-  isCompact,
+  layoutMode,
   params = DEFAULT_ABOUT_PARAMS,
 }) => {
   const { gl } = useThree()
@@ -102,7 +103,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
 
     const applyTexture = () => {
       if (!active) return
-      const built = buildBioCanvasTexture(paragraphs, isCompact, maxTextureSize)
+      const built = buildBioCanvasTexture(paragraphs, layoutMode, maxTextureSize)
       if (built.texture) {
         built.texture.anisotropy = maxAnisotropy
       }
@@ -151,7 +152,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       textureRef.current?.dispose()
       textureRef.current = null
     }
-  }, [paragraphs, isCompact, maxAnisotropy, maxTextureSize, uniforms])
+  }, [paragraphs, layoutMode, maxAnisotropy, maxTextureSize, uniforms])
 
   useEffect(() => {
     const aspect = planeWidth / Math.max(0.1, planeHeight)

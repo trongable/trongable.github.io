@@ -51,6 +51,10 @@ test.describe('About Page (/about)', () => {
     await page.mouse.move(liveBox!.x + liveBox!.width * 0.5, liveBox!.y + liveBox!.height * 0.35)
     await page.mouse.move(liveBox!.x + liveBox!.width * 0.62, liveBox!.y + liveBox!.height * 0.42)
 
+    // Verify mobile landscape orientation renders cleanly with zero errors
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(canvas).toBeVisible()
+
     expect(errors).toEqual([])
   })
 })

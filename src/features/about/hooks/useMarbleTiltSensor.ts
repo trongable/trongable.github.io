@@ -11,6 +11,7 @@ interface DeviceOrientationConstructorWithPermission {
 }
 
 const DEG_TO_RAD = Math.PI / 180
+const ORIENTATION_SMOOTHING = 0.25
 
 function applyDeadzone(deg: number, deadzoneDeg: number): number {
   if (Math.abs(deg) <= deadzoneDeg) return 0
@@ -20,7 +21,8 @@ function applyDeadzone(deg: number, deadzoneDeg: number): number {
 /**
  * Tracks mobile accelerometer & gyroscope (`deviceorientation` + `devicemotion`)
  * into a pre-allocated ref for zero-allocation marble physics updates.
- * Handles iOS 13+ permission prompts seamlessly on first user tap.
+ * Smooths orientation readings and filters sensor micro-jitter so resting phones
+ * do not cause marbles to skip spontaneously.
  */
 export function useMarbleTiltSensor(enabled: boolean = true) {
   const tiltRef = useRef<MarbleTiltState>({
@@ -43,19 +45,24 @@ export function useMarbleTiltSensor(enabled: boolean = true) {
 
     const handleOrientation = (event: DeviceOrientationEvent) => {
       if (typeof event.gamma === 'number') {
-        const effectiveGamma = applyDeadzone(event.gamma, 4)
+        const effectiveGamma = applyDeadzone(event.gamma, 8)
         const gammaRad = Math.max(-55, Math.min(55, effectiveGamma)) * DEG_TO_RAD
-        tiltRef.current.accelX = Math.sin(gammaRad) * 9.8
+        const targetX = Math.sin(gammaRad) * 9.8
+        const nextX =
+          tiltRef.current.accelX + (targetX - tiltRef.current.accelX) * ORIENTATION_SMOOTHING
+        tiltRef.current.accelX = Math.abs(nextX) < 0.25 ? 0 : nextX
       }
 
       if (typeof event.beta === 'number') {
         if (baseBetaRef.current === null) {
-          // Calibrate neutral tilt around current holding posture (clamped to ergonomic range)
           baseBetaRef.current = Math.max(0, Math.min(60, event.beta))
         }
-        const deltaBeta = applyDeadzone(event.beta - baseBetaRef.current, 5)
+        const deltaBeta = applyDeadzone(event.beta - baseBetaRef.current, 9)
         const betaRad = Math.max(-50, Math.min(50, deltaBeta)) * DEG_TO_RAD
-        tiltRef.current.accelZ = Math.sin(betaRad) * 9.8
+        const targetZ = Math.sin(betaRad) * 9.8
+        const nextZ =
+          tiltRef.current.accelZ + (targetZ - tiltRef.current.accelZ) * ORIENTATION_SMOOTHING
+        tiltRef.current.accelZ = Math.abs(nextZ) < 0.25 ? 0 : nextZ
       }
     }
 
@@ -66,11 +73,11 @@ export function useMarbleTiltSensor(enabled: boolean = true) {
       const ay = acc.y ?? 0
       const az = acc.z ?? 0
       const mag = Math.hypot(ax, ay, az)
-      if (mag > 12) {
+      if (mag > 18) {
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
-        if (now - lastShakeAtRef.current > 180) {
+        if (now - lastShakeAtRef.current > 240) {
           lastShakeAtRef.current = now
-          tiltRef.current.shakeImpulseY = Math.min(3.5, (mag - 10) * 0.24)
+          tiltRef.current.shakeImpulseY = Math.min(3.5, (mag - 16) * 0.24)
         }
       }
     }

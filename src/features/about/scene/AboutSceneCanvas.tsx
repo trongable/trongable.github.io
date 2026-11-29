@@ -7,6 +7,7 @@ import { AboutSceneParams, DEFAULT_ABOUT_PARAMS } from '@/features/about/data/ab
 import { FrameGovernor } from '@/features/scene/FrameGovernor'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { GravitationalBioText } from '@/features/about/scene/GravitationalBioText'
+import type { BioLayoutMode } from '@/features/about/shaders/bioTextShader'
 import { MeshFloor } from '@/features/about/scene/MeshFloor'
 import { MarbleCascade } from '@/features/about/scene/MarbleCascade'
 import { AboutGlitchField } from '@/features/about/scene/AboutGlitchField'
@@ -53,17 +54,36 @@ const AboutSceneContent: React.FC<{
   glitchDuration,
   glitchImageRate,
 }) => {
-  const { viewport } = useThree()
-  const isCompact = viewport.width < 4.5
-  const planeWidth = isCompact
-    ? Math.min(viewport.width * 0.9, 3.1)
-    : Math.min(viewport.width * 0.78, 5.4)
-  const planeHeight = isCompact
-    ? planeWidth * (1260 / 1152)
-    : planeWidth * (1080 / 1600)
-  const bioCenterY = isCompact ? 0.42 : 0.66
+  const { viewport, size } = useThree()
+  const cssWidth = size?.width ?? Math.round(viewport.width * 150)
+  const cssHeight = size?.height ?? Math.round(viewport.height * 150)
+  const isMobilePortrait = cssWidth < 640 && cssHeight >= cssWidth
+  const isMobileLandscape = cssHeight < 540 && cssWidth > cssHeight
+  const layoutMode: BioLayoutMode = isMobilePortrait
+    ? 'mobile-portrait'
+    : isMobileLandscape
+      ? 'mobile-landscape'
+      : 'desktop'
+
+  let planeWidth: number
+  let planeHeight: number
+  let bioCenterY: number
+  if (layoutMode === 'mobile-portrait') {
+    planeWidth = Math.min(viewport.width * 0.96, 3.2)
+    planeHeight = planeWidth * (1420 / 1080)
+    bioCenterY = 0.52
+  } else if (layoutMode === 'mobile-landscape') {
+    planeWidth = Math.min(viewport.width * 0.88, viewport.height * 1.65)
+    planeHeight = planeWidth * (820 / 1860)
+    bioCenterY = 0.62
+  } else {
+    planeWidth = Math.min(viewport.width * 0.80, 5.6)
+    planeHeight = planeWidth * (1080 / 1600)
+    bioCenterY = 0.66
+  }
+
   const bioZ = -0.4
-  const laneHalfWidth = isCompact ? Math.max(1.15, viewport.width * 0.45) : 2.7
+  const laneHalfWidth = isMobilePortrait ? Math.max(1.15, viewport.width * 0.45) : 2.7
 
   return (
     <>
@@ -96,7 +116,7 @@ const AboutSceneContent: React.FC<{
         positionZ={bioZ}
         planeWidth={planeWidth}
         planeHeight={planeHeight}
-        isCompact={isCompact}
+        layoutMode={layoutMode}
         params={aboutParams}
       />
     </>

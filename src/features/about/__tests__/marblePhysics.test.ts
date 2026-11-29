@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ABOUT_MARBLE_SPECS } from '../data/aboutData'
+import { ABOUT_MARBLE_SPECS, randomizeMarbleSpecs } from '../data/aboutData'
 import {
   ABOUT_FLOOR_Y,
   MARBLE_FRONT_STOP_Z,
@@ -139,5 +139,48 @@ describe('marblePhysics', () => {
 
     expect(bodies[0].x).toBeGreaterThan(0.1)
     expect(bodies[0].z).toBeLessThan(1.5)
+  })
+
+  it('keeps stacked and resting marbles completely settled with zero jitter across randomized mobile and desktop piles', () => {
+    for (const laneHalfWidth of [1.15, 2.7]) {
+      for (let run = 0; run < 8; run++) {
+        let seed = 1000 + run * 7919
+        const rng = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296
+          return seed / 4294967296
+        }
+
+        const bodies = createMarbleStates(
+          randomizeMarbleSpecs(ABOUT_MARBLE_SPECS, rng),
+          laneHalfWidth
+        )
+
+        // Settle for 12 seconds
+        for (let step = 0; step < 720; step++) {
+          stepMarblePhysics(bodies, 1 / 60, { floorY: ABOUT_FLOOR_Y, laneHalfWidth })
+        }
+
+        const settled = bodies.map((b) => ({ x: b.x, y: b.y, z: b.z }))
+
+        // Run another 5 seconds undisturbed — zero jitter or skipping allowed
+        let maxFrameDelta = 0
+        for (let step = 0; step < 300; step++) {
+          const prev = bodies.map((b) => ({ x: b.x, y: b.y, z: b.z }))
+          stepMarblePhysics(bodies, 1 / 60, { floorY: ABOUT_FLOOR_Y, laneHalfWidth })
+          bodies.forEach((b, idx) => {
+            const d = Math.hypot(b.x - prev[idx].x, b.y - prev[idx].y, b.z - prev[idx].z)
+            if (d > maxFrameDelta) maxFrameDelta = d
+          })
+        }
+
+        expect(maxFrameDelta).toBe(0)
+        bodies.forEach((b, idx) => {
+          expect(b.isSleeping).toBe(true)
+          expect(b.x).toBe(settled[idx].x)
+          expect(b.y).toBe(settled[idx].y)
+          expect(b.z).toBe(settled[idx].z)
+        })
+      }
+    }
   })
 })
