@@ -1,3 +1,5 @@
+export type GalleryWallGridMode = '5x12' | '6x12'
+
 export interface GalleryChamberParams {
   freeSpin: boolean
   introCollapse: boolean
@@ -7,6 +9,7 @@ export interface GalleryChamberParams {
   ambientFloat: boolean
   focusReticles: boolean
   motionBlur: boolean
+  wallGridMode: GalleryWallGridMode
   sphereRadius: number
   thumbnailScale: number
   arcDegrees: number
@@ -37,6 +40,7 @@ export const DEFAULT_GALLERY_CHAMBER_PARAMS: GalleryChamberParams = {
   ambientFloat: true,
   focusReticles: true,
   motionBlur: false,
+  wallGridMode: '5x12',
   panSensitivity: 1.0,
   dragMultiplier: 1.2,
   flingInertia: 1.9,
@@ -49,7 +53,7 @@ export const DEFAULT_GALLERY_CHAMBER_PARAMS: GalleryChamberParams = {
 export const DEFAULT_VIDEO_CHAMBER_PARAMS = DEFAULT_GALLERY_CHAMBER_PARAMS
 
 export const GALLERY_CHAMBER_PARAM_BOUNDS = {
-  sphereRadius: { min: 5.5, max: 15.0, step: 0.1 },
+  sphereRadius: { min: 3.5, max: 7.0, step: 0.1 },
   thumbnailScale: { min: 0.7, max: 1.4, step: 0.05 },
   arcDegrees: { min: 80, max: 360, step: 5 },
   rowSeparation: { min: 0.6, max: 2.5, step: 0.05 },

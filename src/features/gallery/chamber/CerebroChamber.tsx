@@ -15,11 +15,11 @@ import {
   GALLERY_DATA,
   computePanelSphericalAngles,
   computeSphericalPosition,
+  computeWallSlots,
 } from '@/features/gallery/data/galleryData'
 import {
   GalleryChamberParams,
   DEFAULT_GALLERY_CHAMBER_PARAMS,
-  GALLERY_CHAMBER_PARAM_BOUNDS,
 } from '@/features/gallery/data/galleryTunerConfig'
 import { useTheme } from '@/context/ThemeContext'
 import { triggerSelectionHaptic } from '@/utils/haptics'
@@ -36,7 +36,6 @@ export interface CerebroChamberProps {
   isGlitching?: boolean
   glitchDuration?: number
   glitchImageRate?: number
-  onSphereRadiusChange?: (radius: number) => void
   onSelectVideo?: (item: GalleryItem) => void
   onSelectItem?: (item: GalleryItem) => void
 }
@@ -53,7 +52,6 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   isGlitching = false,
   glitchDuration = 360,
   glitchImageRate = 1.0,
-  onSphereRadiusChange,
   onSelectVideo,
   onSelectItem,
 }) => {
@@ -66,29 +64,11 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
 
   const handleSelect = onSelectItem ?? onSelectVideo ?? (() => {})
   const containerRef = useRef<HTMLDivElement>(null)
-  const liveSphereRadiusRef = useRef<number>(params.sphereRadius)
+  const [isWallMode, setIsWallMode] = useState(false)
 
-  useEffect(() => {
-    liveSphereRadiusRef.current = params.sphereRadius
-  }, [params.sphereRadius])
-
-  const handlePinchRatio = useCallback((ratio: number) => {
-    const { min, max } = GALLERY_CHAMBER_PARAM_BOUNDS.sphereRadius
-    // Compensate for smaller fractional change when pinching fingers inward from wide separation
-    const effectiveRatio = ratio < 1 ? Math.pow(ratio, 1.85) : ratio
-    liveSphereRadiusRef.current = THREE.MathUtils.clamp(
-      liveSphereRadiusRef.current * effectiveRatio,
-      min,
-      max
-    )
+  const handlePinchZoomMode = useCallback((enterWallMode: boolean) => {
+    setIsWallMode(enterWallMode)
   }, [])
-
-  const handlePinchEnd = useCallback(() => {
-    const rounded = Math.round(liveSphereRadiusRef.current * 10) / 10
-    if (Math.abs(rounded - params.sphereRadius) >= 0.05) {
-      onSphereRadiusChange?.(rounded)
-    }
-  }, [onSphereRadiusChange, params.sphereRadius])
 
   const [centeredId, setCenteredId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -130,13 +110,31 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
     isDimmed,
     params,
     onClearHover: clearHover,
-    onPinchRatio: handlePinchRatio,
-    onPinchEnd: handlePinchEnd,
+    onPinchZoomMode: handlePinchZoomMode,
   })
+
+  const wallSlots = useMemo(
+    () =>
+      computeWallSlots(
+        items,
+        params.wallGridMode,
+        params.arcDegrees,
+        params.sphereRadius,
+        params.rowSeparation
+      ),
+    [items, params.wallGridMode, params.arcDegrees, params.sphereRadius, params.rowSeparation]
+  )
 
   const panelDirections = useMemo<PanelDirectionEntry[]>(
     () =>
-      items.map((item) => {
+      items.map((item, idx) => {
+        if (isWallMode && wallSlots.primarySlots[idx]) {
+          const slot = wallSlots.primarySlots[idx]
+          return {
+            id: item.id,
+            dir: computeSphericalPosition(1, slot.azimuthDeg, slot.elevationDeg),
+          }
+        }
         const { azimuthDeg, elevationDeg } = computePanelSphericalAngles(
           item,
           params.arcDegrees,
@@ -148,11 +146,18 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
           dir: computeSphericalPosition(1, azimuthDeg, elevationDeg),
         }
       }),
-    [items, params.arcDegrees, params.rowSeparation, params.sphereRadius]
+    [items, isWallMode, wallSlots, params.arcDegrees, params.rowSeparation, params.sphereRadius]
   )
 
   const selectedTarget = useMemo(() => {
     if (!currentSelected) return null
+    if (isWallMode) {
+      const idx = items.findIndex((it) => it.id === currentSelected.id)
+      const slot = idx >= 0 ? wallSlots.primarySlots[idx] : undefined
+      if (slot) {
+        return { id: currentSelected.id, azimuthDeg: slot.azimuthDeg, elevationDeg: slot.elevationDeg }
+      }
+    }
     const { azimuthDeg, elevationDeg } = computePanelSphericalAngles(
       currentSelected,
       params.arcDegrees,
@@ -160,7 +165,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
       params.rowSeparation
     )
     return { id: currentSelected.id, azimuthDeg, elevationDeg }
-  }, [currentSelected, params.arcDegrees, params.rowSeparation, params.sphereRadius])
+  }, [currentSelected, isWallMode, items, wallSlots, params.arcDegrees, params.rowSeparation, params.sphereRadius])
 
   // Page visibility 0% GPU sleep management
   const [isTabVisible, setIsTabVisible] = useState(true)
@@ -215,13 +220,13 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
 
         <CerebroSphereWall
           radius={params.sphereRadius + 0.3}
-          liveSphereRadiusRef={liveSphereRadiusRef}
+          wallGridMode={params.wallGridMode}
           isDimmed={isDimmed}
           isPaused={isPaused}
           particleCount={params.particleCount}
         />
 
-        {items.map((item) => (
+        {items.map((item, idx) => (
           <CurvedMediaPanel
             key={item.id}
             video={item}
@@ -239,21 +244,54 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
             thumbnailScale={params.thumbnailScale}
             transitSpeed={params.transitSpeed}
             sphereRadius={params.sphereRadius}
-            liveSphereRadiusRef={liveSphereRadiusRef}
             arcDegrees={params.arcDegrees}
             rowSeparation={params.rowSeparation}
+            isWallMode={isWallMode}
+            wallSlot={wallSlots.primarySlots[idx]}
             onSelect={handleSelect}
           />
         ))}
 
+        {params.wallGridMode === '6x12' &&
+          isWallMode &&
+          wallSlots.overflowSlots.map((slot) => {
+            const donorItem = items[slot.itemIndex]
+            if (!donorItem) return null
+            return (
+              <CurvedMediaPanel
+                key={`wall-fill-${slot.row}-${slot.col}`}
+                video={donorItem}
+                isDimmed={isDimmed}
+                isSelected={false}
+                isOverlayActive={isOverlayActive}
+                isPaused={isPaused}
+                isFocused={false}
+                onHoverChange={handleHoverChange}
+                introCollapse={false}
+                scatterOnSelect={params.scatterOnSelect}
+                ambientFloat={false}
+                focusReticles={false}
+                motionBlur={params.motionBlur}
+                thumbnailScale={params.thumbnailScale}
+                transitSpeed={params.transitSpeed}
+                sphereRadius={params.sphereRadius}
+                arcDegrees={params.arcDegrees}
+                rowSeparation={params.rowSeparation}
+                isWallMode={true}
+                wallSlot={slot}
+                onSelect={handleSelect}
+              />
+            )
+          })}
+
         <CerebroGlitchStorm
           isActive={isGlitching && !isDimmed}
           isPaused={isPaused}
+          isWallMode={isWallMode}
           duration={glitchDuration}
           primaryColor={currentTheme.primary}
           imageProbability={glitchImageRate}
           sphereRadius={params.sphereRadius}
-          liveSphereRadiusRef={liveSphereRadiusRef}
         />
       </Canvas>
       <div

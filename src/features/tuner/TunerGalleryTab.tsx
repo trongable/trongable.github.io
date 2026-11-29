@@ -1,9 +1,15 @@
 import React from 'react'
 import {
   GalleryChamberParams,
+  GalleryWallGridMode,
   GALLERY_CHAMBER_PARAM_BOUNDS,
 } from '@/features/gallery/data/galleryTunerConfig'
-import { TunerCheckbox, TunerSlider } from '@/features/tuner/TunerControls'
+import { TunerCheckbox, TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
+
+const WALL_GRID_OPTIONS: readonly { id: GalleryWallGridMode; label: string }[] = [
+  { id: '5x12', label: '5×12 Sym' },
+  { id: '6x12', label: '6×12 Eq' },
+]
 
 interface TunerGalleryTabProps {
   videoParams: GalleryChamberParams
@@ -113,6 +119,14 @@ export const TunerGalleryTab: React.FC<TunerGalleryTabProps> = ({
         ariaLabel="Free Spin (360°+)"
         checked={videoParams.freeSpin}
         onChange={(checked) => onVideoParamChange('freeSpin', checked)}
+      />
+
+      <TunerStyleGrid
+        label="Wall Grid"
+        options={WALL_GRID_OPTIONS}
+        activeValue={videoParams.wallGridMode}
+        onSelect={(mode) => onVideoParamChange('wallGridMode', mode)}
+        columns={2}
       />
 
       <div className="pt-1 border-t border-[var(--theme-primary)]/15">

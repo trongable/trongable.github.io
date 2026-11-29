@@ -8,6 +8,7 @@ import {
   computePanelSphericalAngles,
   computeSphericalPosition,
 } from '@/features/gallery/data/galleryData'
+import type { WallSlotSpec } from '@/features/gallery/data/galleryLayout'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
 import {
   SCREEN_VERTEX_SHADER,
@@ -35,9 +36,10 @@ export interface CurvedMediaPanelProps {
   thumbnailScale?: number
   transitSpeed?: number
   sphereRadius?: number
-  liveSphereRadiusRef?: React.MutableRefObject<number>
   arcDegrees?: number
   rowSeparation?: number
+  isWallMode?: boolean
+  wallSlot?: WallSlotSpec
   onSelect: (item: GalleryItem) => void
 }
 
@@ -59,9 +61,10 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
   thumbnailScale = DEFAULT_GALLERY_CHAMBER_PARAMS.thumbnailScale,
   transitSpeed = DEFAULT_GALLERY_CHAMBER_PARAMS.transitSpeed,
   sphereRadius = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius,
-  liveSphereRadiusRef,
   arcDegrees = DEFAULT_GALLERY_CHAMBER_PARAMS.arcDegrees,
   rowSeparation = DEFAULT_GALLERY_CHAMBER_PARAMS.rowSeparation,
+  isWallMode = false,
+  wallSlot,
   onSelect,
 }) => {
   const { currentTheme } = useTheme()
@@ -94,9 +97,20 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
       uOpacity: { value: 1.0 },
       uBrightness: { value: 1.0 },
       uBlurVec: { value: new THREE.Vector2(0, 0) },
+      uUvScale: { value: new THREE.Vector2(1, 1) },
+      uTvBlink: { value: 1.0 },
+      uThemePrimary: { value: new THREE.Color(themeColorHex) },
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
+
+  useEffect(() => {
+    screenUniforms.uThemePrimary.value.set(themeColorHex)
+    if (screenMatRef.current?.uniforms?.uThemePrimary) {
+      screenMatRef.current.uniforms.uThemePrimary.value.set(themeColorHex)
+    }
+  }, [themeColorHex, screenUniforms])
 
   const { panelWidth, panelHeight } = useMemo(() => {
     if (video.type === 'video') {
@@ -133,9 +147,41 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     rowSeparation,
   ])
 
+  const wallRadius = sphereRadius + 0.3
+  const { wallPosition, wallQuaternion, coverUvScale } = useMemo(() => {
+    if (!wallSlot) {
+      return {
+        wallPosition: initialPosition,
+        wallQuaternion: initialQuaternion,
+        coverUvScale: { x: 1, y: 1 },
+      }
+    }
+    const wPos = computeSphericalPosition(wallRadius, wallSlot.azimuthDeg, wallSlot.elevationDeg)
+    const dummy = new THREE.Object3D()
+    dummy.position.copy(wPos)
+    dummy.lookAt(0, 0, 0)
+
+    const phiRad = THREE.MathUtils.degToRad(wallSlot.elevationDeg)
+    const cellAspect = Math.max(
+      0.2,
+      (wallSlot.cellHalfAzimDeg * Math.cos(phiRad)) / Math.max(0.1, wallSlot.cellHalfElevDeg)
+    )
+    const mediaAspect = panelWidth / panelHeight
+    const uvScale =
+      mediaAspect < cellAspect
+        ? { x: 1.0, y: mediaAspect / cellAspect }
+        : { x: cellAspect / mediaAspect, y: 1.0 }
+
+    return {
+      wallPosition: wPos,
+      wallQuaternion: dummy.quaternion.clone(),
+      coverUvScale: uvScale,
+    }
+  }, [wallSlot, wallRadius, initialPosition, initialQuaternion, panelWidth, panelHeight])
+
   const panelGeos = useMemo(
-    () => buildCurvedPanelGeometries(panelWidth, panelHeight, Rh, video.type),
-    [panelWidth, panelHeight, Rh, video.type]
+    () => buildCurvedPanelGeometries(panelWidth, panelHeight, Rh, video.type, wallSlot, wallRadius),
+    [panelWidth, panelHeight, Rh, video.type, wallSlot, wallRadius]
   )
   const { screenGeo, borderGeo, reticleGeo, playRingGeo, playTriangleGeo } = panelGeos
 
@@ -271,7 +317,6 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     panelHeight,
     panelCurveRadius: Rh,
     sphereRadius,
-    liveSphereRadiusRef,
     initialPosition,
     initialQuaternion,
     panelGeos,
@@ -287,6 +332,12 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     motionBlur,
     thumbnailScale,
     transitSpeed,
+    isWallMode,
+    wallRow: wallSlot?.row ?? 0,
+    wallCol: wallSlot?.col ?? 0,
+    wallPosition,
+    wallQuaternion,
+    coverUvScale,
     themeColorHex,
     highlightColorHex,
     groupRef,

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useThree } from '@react-three/fiber'
 import {
   GlitchFrame,
   GlitchShape,
@@ -15,11 +15,11 @@ import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 export interface CerebroGlitchStormProps {
   isActive: boolean
   isPaused?: boolean
+  isWallMode?: boolean
   duration?: number
   primaryColor?: string
   imageProbability?: number
   sphereRadius: number
-  liveSphereRadiusRef?: React.MutableRefObject<number>
   glitchImages?: string[]
 }
 
@@ -231,11 +231,11 @@ function drawGlitchStormFrame(
 export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
   isActive,
   isPaused = false,
+  isWallMode = false,
   duration = 360,
   primaryColor = '#e2f872',
   imageProbability = 1.0,
   sphereRadius,
-  liveSphereRadiusRef,
   glitchImages = GLITCH_MEMORY_IMAGES,
 }) => {
   const { gl } = useThree()
@@ -243,8 +243,7 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
   const groupRef = useRef<THREE.Group>(null)
   const meshRefs = useRef<Array<THREE.Mesh | null>>([])
   const preloadedImagesRef = useRef<Record<string, HTMLCanvasElement | HTMLImageElement>>({})
-  const lastStormScaleRef = useRef(1.0)
-  const stormRadius = sphereRadius + 0.15
+  const stormRadius = sphereRadius + (isWallMode ? 0.4 : 0.15)
 
   const cells = useMemo<StormCellResources[]>(() => {
     return Array.from({ length: STORM_CELL_COUNT }, () => {
@@ -426,16 +425,6 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
   }, [isActive, isPaused, duration, primaryColor, imageProbability, glitchImages, cells, stormRadius])
 
   const stormVisible = isActive && !isPaused && !isReducedMotionEnabled()
-
-  useFrame(() => {
-    if (liveSphereRadiusRef && groupRef.current?.scale && stormRadius > 0.15) {
-      const nextScale = (liveSphereRadiusRef.current + 0.15) / stormRadius
-      if (Math.abs(nextScale - lastStormScaleRef.current) > 0.0005) {
-        lastStormScaleRef.current = nextScale
-        groupRef.current.scale.setScalar(nextScale)
-      }
-    }
-  })
 
   useEffect(() => {
     if (groupRef.current) {

@@ -154,7 +154,6 @@ export const GalleryPage: React.FC = () => {
           isGlitching={isGlitching}
           glitchDuration={glitchDuration}
           glitchImageRate={glitchImageRate}
-          onSphereRadiusChange={(radius) => handleGalleryParamChange('sphereRadius', radius)}
           onSelectItem={handleSelectItem}
         />
       </div>

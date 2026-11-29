@@ -8,8 +8,7 @@ interface UseChamberInputOptions {
   isDimmed: boolean
   params: GalleryChamberParams
   onClearHover: () => void
-  onPinchRatio?: (ratio: number) => void
-  onPinchEnd?: () => void
+  onPinchZoomMode?: (enterWallMode: boolean) => void
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -36,14 +35,14 @@ export function useChamberInput({
   isDimmed,
   params,
   onClearHover,
-  onPinchRatio,
-  onPinchEnd,
+  onPinchZoomMode,
 }: UseChamberInputOptions) {
   const isDraggingRef = useRef(false)
   const isPointerDownRef = useRef(false)
   const isPinchingRef = useRef(false)
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
-  const lastPinchDistRef = useRef<number | null>(null)
+  const pinchBaseDistRef = useRef<number | null>(null)
+  const wheelPinchAccumRef = useRef(0)
   const startPointerPos = useRef({ x: 0, y: 0 })
   const lastPointerPos = useRef({ x: 0, y: 0 })
   const dragDeltaRef = useRef({ x: 0, y: 0 })
@@ -61,13 +60,11 @@ export function useChamberInput({
   const isDimmedRef = useRef(isDimmed)
   const paramsRef = useRef(params)
   const onClearHoverRef = useRef(onClearHover)
-  const onPinchRatioRef = useRef(onPinchRatio)
-  const onPinchEndRef = useRef(onPinchEnd)
+  const onPinchZoomModeRef = useRef(onPinchZoomMode)
   isDimmedRef.current = isDimmed
   paramsRef.current = params
   onClearHoverRef.current = onClearHover
-  onPinchRatioRef.current = onPinchRatio
-  onPinchEndRef.current = onPinchEnd
+  onPinchZoomModeRef.current = onPinchZoomMode
 
   useEffect(() => {
     const updateSize = () => {
@@ -108,10 +105,18 @@ export function useChamberInput({
 
         if (!isDimmedRef.current) {
           const dist = getTwoPointerDistance(activePointers)
-          if (lastPinchDistRef.current && lastPinchDistRef.current > 0 && dist > 0) {
-            onPinchRatioRef.current?.(dist / lastPinchDistRef.current)
+          if (pinchBaseDistRef.current && pinchBaseDistRef.current > 0 && dist > 0) {
+            const scale = dist / pinchBaseDistRef.current
+            if (scale >= 1.12) {
+              onPinchZoomModeRef.current?.(true)
+              pinchBaseDistRef.current = dist
+            } else if (scale <= 0.88) {
+              onPinchZoomModeRef.current?.(false)
+              pinchBaseDistRef.current = dist
+            }
+          } else {
+            pinchBaseDistRef.current = dist
           }
-          lastPinchDistRef.current = dist
         }
         return
       }
@@ -169,7 +174,7 @@ export function useChamberInput({
       }
 
       if (activePointers.size < 2) {
-        lastPinchDistRef.current = null
+        pinchBaseDistRef.current = null
       }
 
       if (activePointers.size > 0) {
@@ -185,9 +190,6 @@ export function useChamberInput({
 
       const wasPinching = isPinchingRef.current
       isPinchingRef.current = false
-      if (wasPinching) {
-        onPinchEndRef.current?.()
-      }
 
       if (!isPointerDownRef.current) return
       if (isDraggingRef.current && !wasPinching) {
@@ -276,15 +278,21 @@ export function useChamberInput({
 
       if (e.ctrlKey) {
         const dy = e.deltaY * deltaModeMult
-        const ratio = Math.exp(-dy * 0.003)
-        onPinchRatioRef.current?.(ratio)
+        wheelPinchAccumRef.current += dy
+        if (wheelPinchAccumRef.current <= -35) {
+          onPinchZoomModeRef.current?.(true)
+          wheelPinchAccumRef.current = 0
+        } else if (wheelPinchAccumRef.current >= 35) {
+          onPinchZoomModeRef.current?.(false)
+          wheelPinchAccumRef.current = 0
+        }
         if (wheelPinchTimerRef.current !== null) {
           window.clearTimeout(wheelPinchTimerRef.current)
         }
         wheelPinchTimerRef.current = window.setTimeout(() => {
           wheelPinchTimerRef.current = null
-          onPinchEndRef.current?.()
-        }, 140)
+          wheelPinchAccumRef.current = 0
+        }, 180)
         return
       }
 
@@ -314,7 +322,7 @@ export function useChamberInput({
     if (activePointersRef.current.size >= 2) {
       isPinchingRef.current = true
       isDraggingRef.current = false
-      lastPinchDistRef.current = getTwoPointerDistance(activePointersRef.current)
+      pinchBaseDistRef.current = getTwoPointerDistance(activePointersRef.current)
       pointerVelocityRef.current = { vx: 0, vy: 0 }
       releaseVelocityRef.current = { vx: 0, vy: 0 }
       return

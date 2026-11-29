@@ -818,9 +818,12 @@ describe('Tuner Component', () => {
     expect(screen.getByLabelText('Corner Reticles')).toBeChecked()
     expect(screen.getByLabelText('Motion Blur')).not.toBeChecked()
 
-    // Toggle Free Spin and Chamber Effect checkboxes
+    // Toggle Free Spin, Wall Grid, and Chamber Effect checkboxes
     fireEvent.click(screen.getByLabelText('Free Spin (360°+)'))
     expect(onVideoParamChange).toHaveBeenCalledWith('freeSpin', false)
+    expect(screen.getByText('Wall Grid')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '6×12 Eq' }))
+    expect(onVideoParamChange).toHaveBeenCalledWith('wallGridMode', '6x12')
     fireEvent.click(screen.getByLabelText('Ambient Float'))
     expect(onVideoParamChange).toHaveBeenCalledWith('ambientFloat', false)
 

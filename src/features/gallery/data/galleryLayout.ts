@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { GalleryItem, TierKind, RAW_GALLERY_DATA } from '@/features/gallery/data/galleryCatalog'
-import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
+import {
+  DEFAULT_GALLERY_CHAMBER_PARAMS,
+  GalleryWallGridMode,
+} from '@/features/gallery/data/galleryTunerConfig'
 
 export const CHAMBER_FOV_DEG = 46
 
@@ -206,4 +209,155 @@ export function computeSphericalPosition(
     -radius * cosPhi * Math.cos(theta)
   )
   return target
+}
+
+export interface WallSlotSpec {
+  itemIndex: number
+  isOverflow: boolean
+  row: number
+  col: number
+  azimuthDeg: number
+  elevationDeg: number
+  cellHalfAzimDeg: number
+  cellHalfElevDeg: number
+}
+
+const WALL_ROW_ELEVATIONS: Record<GalleryWallGridMode, readonly number[]> = {
+  '5x12': [30, 15, 0, -15, -30],
+  '6x12': [37.5, 22.5, 7.5, -7.5, -22.5, -37.5],
+}
+
+const WALL_COLS = 12
+const WALL_HALF_AZIM_DEG = 15
+const WALL_HALF_ELEV_DEG = 7.5
+
+/**
+ * Assigns resting gallery items to symmetrical Cerebro wall grid cells sorted by
+ * elevation (top-to-bottom) and azimuth (left-to-right) so panels fly outward
+ * with minimal cross-over. For `'6x12'` (72 cells), fills unoccupied cells with
+ * staggered overflow duplicate references from antipodal rows/columns.
+ */
+export function computeWallSlots(
+  items: Pick<GalleryItem, 'tier' | 'index' | 'indexInTier' | 'totalInTier'>[],
+  wallGridMode: GalleryWallGridMode = '5x12',
+  arcDegrees: number = DEFAULT_GALLERY_CHAMBER_PARAMS.arcDegrees,
+  sphereRadius: number = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius,
+  rowSeparation: number = DEFAULT_GALLERY_CHAMBER_PARAMS.rowSeparation
+): { primarySlots: WallSlotSpec[]; overflowSlots: WallSlotSpec[] } {
+  const rowElevations = WALL_ROW_ELEVATIONS[wallGridMode]
+  const rowCount = rowElevations.length
+  const totalCells = rowCount * WALL_COLS
+  const primarySlots: WallSlotSpec[] = Array.from({ length: items.length })
+  const overflowSlots: WallSlotSpec[] = []
+
+  if (items.length === 0) {
+    return { primarySlots, overflowSlots }
+  }
+
+  const withAngles = items.map((item, idx) => {
+    const { azimuthDeg, elevationDeg } = computePanelSphericalAngles(
+      item,
+      arcDegrees,
+      sphereRadius,
+      rowSeparation
+    )
+    return { idx, azimuthDeg, elevationDeg }
+  })
+
+  // Sort top-to-bottom first, breaking ties left-to-right
+  withAngles.sort((a, b) => b.elevationDeg - a.elevationDeg || a.azimuthDeg - b.azimuthDeg)
+
+  const cappedPrimaryCount = Math.min(withAngles.length, totalCells)
+  const basePerRow = Math.floor(cappedPrimaryCount / rowCount)
+  const extraItems = cappedPrimaryCount % rowCount
+
+  // Track occupied (row, col) -> assigned itemIndex
+  const gridGrid: (number | null)[][] = Array.from({ length: rowCount }, () =>
+    Array<number | null>(WALL_COLS).fill(null)
+  )
+
+  let cursor = 0
+  for (let row = 0; row < rowCount; row++) {
+    const countForRow = basePerRow + (row < extraItems ? 1 : 0)
+    const rowSlice = withAngles.slice(cursor, cursor + countForRow)
+    cursor += countForRow
+    rowSlice.sort((a, b) => a.azimuthDeg - b.azimuthDeg)
+
+    // Choose evenly spaced, vertically staggered overflow columns when countForRow < 12
+    const emptyCount = WALL_COLS - countForRow
+    const overflowCols = new Set<number>()
+    if (emptyCount > 0 && countForRow > 0) {
+      const shift = (row * 2) % WALL_COLS
+      for (let e = 0; e < emptyCount; e++) {
+        overflowCols.add((shift + Math.floor((e * WALL_COLS) / emptyCount)) % WALL_COLS)
+      }
+    }
+
+    const activeCols: number[] = []
+    for (let col = 0; col < WALL_COLS; col++) {
+      if (!overflowCols.has(col)) activeCols.push(col)
+    }
+
+    for (let i = 0; i < rowSlice.length; i++) {
+      const col = activeCols[i]
+      const itemIdx = rowSlice[i].idx
+      gridGrid[row][col] = itemIdx
+      primarySlots[itemIdx] = {
+        itemIndex: itemIdx,
+        isOverflow: false,
+        row,
+        col,
+        azimuthDeg: -165 + col * 30,
+        elevationDeg: rowElevations[row],
+        cellHalfAzimDeg: WALL_HALF_AZIM_DEG,
+        cellHalfElevDeg: WALL_HALF_ELEV_DEG,
+      }
+    }
+  }
+
+  // Fallback for any items beyond totalCells (e.g., if catalog grows past 60/72)
+  for (let i = cappedPrimaryCount; i < withAngles.length; i++) {
+    const itemIdx = withAngles[i].idx
+    const cellIdx = i % totalCells
+    const row = Math.floor(cellIdx / WALL_COLS)
+    const col = cellIdx % WALL_COLS
+    primarySlots[itemIdx] = {
+      itemIndex: itemIdx,
+      isOverflow: false,
+      row,
+      col,
+      azimuthDeg: -165 + col * 30,
+      elevationDeg: rowElevations[row],
+      cellHalfAzimDeg: WALL_HALF_AZIM_DEG,
+      cellHalfElevDeg: WALL_HALF_ELEV_DEG,
+    }
+  }
+
+  // Fill unoccupied cells in 6x12 mode with antipodal duplicate items
+  if (wallGridMode === '6x12' && withAngles.length >= WALL_COLS) {
+    let overflowCounter = 0
+    for (let row = 0; row < rowCount; row++) {
+      for (let col = 0; col < WALL_COLS; col++) {
+        if (gridGrid[row][col] !== null) continue
+        const sourceRow = (row + Math.floor(rowCount / 2)) % rowCount
+        const sourceCol = (col + WALL_COLS / 2) % WALL_COLS
+        const donor =
+          gridGrid[sourceRow][sourceCol] ??
+          withAngles[(overflowCounter * 7) % withAngles.length].idx
+        overflowCounter++
+        overflowSlots.push({
+          itemIndex: donor,
+          isOverflow: true,
+          row,
+          col,
+          azimuthDeg: -165 + col * 30,
+          elevationDeg: rowElevations[row],
+          cellHalfAzimDeg: WALL_HALF_AZIM_DEG,
+          cellHalfElevDeg: WALL_HALF_ELEV_DEG,
+        })
+      }
+    }
+  }
+
+  return { primarySlots, overflowSlots }
 }

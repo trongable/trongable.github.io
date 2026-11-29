@@ -3,20 +3,25 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { useTheme } from '@/context/ThemeContext'
 import { CEREBRO_RADIUS } from '@/features/gallery/data/galleryData'
+import { GalleryWallGridMode } from '@/features/gallery/data/galleryTunerConfig'
 
 interface CerebroSphereWallProps {
   radius?: number
-  liveSphereRadiusRef?: React.MutableRefObject<number>
+  wallGridMode?: GalleryWallGridMode
   isDimmed?: boolean
   isPaused?: boolean
   particleCount?: number
 }
 
 const WALL_DIM_INTENSITY = 0.90
+const LATITUDE_RING_ELEVATIONS: Record<GalleryWallGridMode, readonly number[]> = {
+  '5x12': [-67.5, -52.5, -37.5, -22.5, -7.5, 7.5, 22.5, 37.5, 52.5, 67.5],
+  '6x12': [-60, -45, -30, -15, 0, 15, 30, 45, 60],
+}
 
 export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   radius = CEREBRO_RADIUS + 0.3,
-  liveSphereRadiusRef,
+  wallGridMode = '5x12',
   isDimmed = false,
   isPaused = false,
   particleCount = 120,
@@ -28,10 +33,9 @@ export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   const wallGroupRef = useRef<THREE.Group>(null)
   const particlesRef = useRef<THREE.Points>(null)
   const dimProgress = useRef(isDimmed ? 1.0 : 0.0)
-  const lastWallScaleRef = useRef(1.0)
 
   const latitudeGeometries = useMemo(() => {
-    const elevations = [-60, -45, -30, -15, 0, 15, 30, 45, 60]
+    const elevations = LATITUDE_RING_ELEVATIONS[wallGridMode]
     const segments = 64
 
     return elevations.map((deg) => {
@@ -46,7 +50,7 @@ export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
       }
       return new THREE.BufferGeometry().setFromPoints(points)
     })
-  }, [radius])
+  }, [radius, wallGridMode])
 
   const meridianGeometry = useMemo(() => {
     const meridianPoints: THREE.Vector3[] = []
@@ -121,13 +125,6 @@ export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   }, [latitudeGeometries, meridianGeometry, particleGeo, latMat, merMat, partMat])
 
   useFrame((_, delta) => {
-    if (liveSphereRadiusRef && wallGroupRef.current?.scale && radius > 0.3) {
-      const nextScale = (liveSphereRadiusRef.current + 0.3) / radius
-      if (Math.abs(nextScale - lastWallScaleRef.current) > 0.0005) {
-        lastWallScaleRef.current = nextScale
-        wallGroupRef.current.scale.setScalar(nextScale)
-      }
-    }
     if (isPaused) return
     dimProgress.current = THREE.MathUtils.damp(dimProgress.current, isDimmed ? 1.0 : 0.0, 7, delta)
     const dp = dimProgress.current

@@ -7,6 +7,7 @@ import {
   randomizeGallery,
   computeSphericalPosition,
   computePanelAzimuthDeg,
+  computeWallSlots,
   CEREBRO_RADIUS,
 } from '@/features/gallery/data/galleryData'
 
@@ -191,5 +192,24 @@ describe('galleryData module', () => {
         expect(item.thumbnailUrl).toContain('img.youtube.com/vi/')
       }
     })
+  })
+
+  it('computes 5x12 (60 unique cells) and 6x12 (72 cells with 12 staggered overflow) wall grid slots', () => {
+    const grid5 = computeWallSlots(GALLERY_DATA, '5x12')
+    expect(grid5.primarySlots).toHaveLength(60)
+    expect(grid5.overflowSlots).toHaveLength(0)
+    const keys5 = new Set(grid5.primarySlots.map((s) => `${s.row}:${s.col}`))
+    expect(keys5.size).toBe(60)
+    expect(grid5.primarySlots.every((s) => [30, 15, 0, -15, -30].includes(s.elevationDeg))).toBe(true)
+
+    const grid6 = computeWallSlots(GALLERY_DATA, '6x12')
+    expect(grid6.primarySlots).toHaveLength(60)
+    expect(grid6.overflowSlots).toHaveLength(12)
+    const all6 = [...grid6.primarySlots, ...grid6.overflowSlots]
+    const keys6 = new Set(all6.map((s) => `${s.row}:${s.col}`))
+    expect(keys6.size).toBe(72)
+    expect(all6.every((s) => [37.5, 22.5, 7.5, -7.5, -22.5, -37.5].includes(s.elevationDeg))).toBe(
+      true
+    )
   })
 })

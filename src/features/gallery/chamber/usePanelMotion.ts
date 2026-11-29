@@ -3,7 +3,7 @@ import { useRef, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import {
-  applyPanelCurvature,
+  applyPanelShape,
   computePanelSurfaceBlur,
   CurvedPanelGeometries,
 } from '@/features/gallery/chamber/panelShader'
@@ -11,6 +11,7 @@ import type { MediaKind } from '@/features/gallery/data/galleryData'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 
 const INTRO_DURATION_SEC = 0.40
+const TV_BLINK_DURATION_SEC = 0.44
 
 interface UsePanelMotionOptions {
   itemIndex: number
@@ -19,9 +20,14 @@ interface UsePanelMotionOptions {
   panelHeight: number
   panelCurveRadius: number
   sphereRadius: number
-  liveSphereRadiusRef?: React.MutableRefObject<number>
   initialPosition: THREE.Vector3
   initialQuaternion: THREE.Quaternion
+  isWallMode: boolean
+  wallRow: number
+  wallCol: number
+  wallPosition: THREE.Vector3
+  wallQuaternion: THREE.Quaternion
+  coverUvScale: { x: number; y: number }
   panelGeos: CurvedPanelGeometries
   isDimmed: boolean
   isSelected: boolean
@@ -53,13 +59,16 @@ interface UsePanelMotionOptions {
     uOpacity: { value: number }
     uBrightness: { value: number }
     uBlurVec: { value: THREE.Vector2 }
+    uUvScale: { value: THREE.Vector2 }
+    uTvBlink: { value: number }
   }
 }
 
 /**
  * Zero-allocation `useFrame` animation driver for `CurvedMediaPanel`:
  * handles snappy intro collapse, radial scatter fade-to-darkness, ambient float, focus zoom,
- * fly-to-center transit, seamless 3D-to-2D title flight, directional motion blur, and focus reticles.
+ * fly-to-center transit, seamless 3D-to-2D title flight, directional motion blur,
+ * Wall of Art spherical cell morphing + CRT TV blink-on, and focus reticles.
  */
 export function usePanelMotion({
   itemIndex,
@@ -68,9 +77,14 @@ export function usePanelMotion({
   panelHeight,
   panelCurveRadius,
   sphereRadius,
-  liveSphereRadiusRef,
   initialPosition,
   initialQuaternion,
+  isWallMode,
+  wallRow,
+  wallCol,
+  wallPosition,
+  wallQuaternion,
+  coverUvScale,
   panelGeos,
   isDimmed,
   isSelected,
@@ -98,8 +112,12 @@ export function usePanelMotion({
   screenUniforms,
 }: UsePanelMotionOptions): { mountPosition: THREE.Vector3 } {
   const flightProgress = useRef(0)
+  const wallProgress = useRef(0)
   const hoverScaleRef = useRef(1.0)
   const lastCurveFactorRef = useRef(1.0)
+  const lastWallFactorRef = useRef(0.0)
+  const tvBlinkClockRef = useRef(0)
+  const wasWallModeRef = useRef(false)
   const lastDepthWriteRef = useRef<boolean | null>(null)
   const lastTextCurveRef = useRef<number | null>(null)
   const lastTextVisibleRef = useRef<boolean | null>(null)
@@ -116,7 +134,9 @@ export function usePanelMotion({
 
   // Scratch vectors and colors (Zero-allocation in useFrame)
   const scratchCenterPos = useRef(new THREE.Vector3()).current
+  const scratchRestOrWallPos = useRef(new THREE.Vector3()).current
   const scratchScatterPos = useRef(new THREE.Vector3()).current
+  const scratchRestOrWallQuat = useRef(new THREE.Quaternion()).current
   const scratchLocalDir = useRef(new THREE.Vector3()).current
   const scratchPrevLocalDir = useRef(new THREE.Vector3()).current
   const scratchDeltaLocal = useRef(new THREE.Vector3()).current
@@ -128,6 +148,7 @@ export function usePanelMotion({
 
   useEffect(() => {
     lastCurveFactorRef.current = 1.0
+    lastWallFactorRef.current = 0.0
   }, [panelGeos])
 
   useFrame(({ camera, viewport }, delta) => {
@@ -143,11 +164,32 @@ export function usePanelMotion({
     }
     flightProgress.current = fp
 
-    // Flatten cylindrical curvature during fly-in (1.0 -> 0.0) and re-curve on fly-out
+    if (isWallMode && !wasWallModeRef.current) {
+      tvBlinkClockRef.current = 0
+    }
+    wasWallModeRef.current = isWallMode
+
+    const targetWall = isWallMode && !isSelected ? 1.0 : 0.0
+    let wp = reducedMotion
+      ? targetWall
+      : THREE.MathUtils.damp(wallProgress.current, targetWall, 14, delta)
+    if (targetWall >= 1.0 && wp > 0.995) {
+      wp = 1.0
+    } else if (targetWall <= 0.0 && wp < 0.001) {
+      wp = 0.0
+    }
+    wallProgress.current = wp
+
+    // Flatten cylindrical curvature during fly-in (1.0 -> 0.0), or morph to double-curved wall tile
     const curveFactor = fp <= 0.001 ? 1.0 : fp >= 0.992 ? 0.0 : Math.max(0.0, 1.0 - fp)
-    if (Math.abs(curveFactor - lastCurveFactorRef.current) > 0.0005) {
-      applyPanelCurvature(panelGeos, curveFactor)
+    const wallFactor = wp
+    if (
+      Math.abs(curveFactor - lastCurveFactorRef.current) > 0.0005 ||
+      Math.abs(wallFactor - lastWallFactorRef.current) > 0.0005
+    ) {
+      applyPanelShape(panelGeos, curveFactor, wallFactor)
       lastCurveFactorRef.current = curveFactor
+      lastWallFactorRef.current = wallFactor
     }
 
     // 1. Snappy time-based radial contraction (4.5x in deep space -> 1.0x resting sphere in 0.40s)
@@ -176,25 +218,26 @@ export function usePanelMotion({
       groupRef.current.visible = true
     }
 
-    // 4. Radial displacement (including live pinch-to-zoom radius scaling) + ambient float + fly-to-center
-    const liveRadiusMult =
-      liveSphereRadiusRef && sphereRadius > 0.1 ? liveSphereRadiusRef.current / sphereRadius : 1.0
-    const radialMult = (1.0 + ep * 3.5) * liveRadiusMult
-    scratchScatterPos.copy(initialPosition).multiplyScalar(radialMult)
+    // 4. Radial displacement + wall morph + ambient float + fly-to-center
+    scratchRestOrWallPos.lerpVectors(initialPosition, wallPosition, wallFactor)
+    const radialMult = 1.0 + ep * 3.5
+    scratchScatterPos.copy(scratchRestOrWallPos).multiplyScalar(radialMult)
 
-    if (ambientFloat && !isSelected && !reducedMotion && ep < 0.5) {
+    if (ambientFloat && !isSelected && !reducedMotion && ep < 0.5 && wallFactor < 0.5) {
       ambientClockRef.current += delta
-      scratchScatterPos.y += Math.sin(ambientClockRef.current * 1.1 + itemIndex * 0.7) * 0.015 * (1.0 - ep)
+      scratchScatterPos.y +=
+        Math.sin(ambientClockRef.current * 1.1 + itemIndex * 0.7) * 0.015 * (1.0 - ep) * (1.0 - wallFactor)
     }
 
     if (groupRef.current.position && groupRef.current.quaternion && groupRef.current.scale) {
+      scratchRestOrWallQuat.slerpQuaternions(initialQuaternion, wallQuaternion, wallFactor)
       if (fp > 0.001) {
         scratchCenterPos.set(0, 0, -2.15).applyMatrix4(camera.matrixWorld)
         groupRef.current.position.lerpVectors(scratchScatterPos, scratchCenterPos, fp)
-        groupRef.current.quaternion.slerpQuaternions(initialQuaternion, camera.quaternion, fp)
+        groupRef.current.quaternion.slerpQuaternions(scratchRestOrWallQuat, camera.quaternion, fp)
       } else {
         groupRef.current.position.copy(scratchScatterPos)
-        groupRef.current.quaternion.copy(initialQuaternion)
+        groupRef.current.quaternion.copy(scratchRestOrWallQuat)
       }
 
       const persCam = camera as THREE.PerspectiveCamera
@@ -216,11 +259,15 @@ export function usePanelMotion({
       const fullScreenScale = targetH / panelHeight
       hoverScaleRef.current = THREE.MathUtils.damp(
         hoverScaleRef.current,
-        effectiveFocused && !isDimmed ? 1.05 : 1.0,
+        effectiveFocused && !isDimmed && !isWallMode ? 1.05 : 1.0,
         10,
         delta
       )
-      const restingScale = hoverScaleRef.current * thumbnailScale
+      const restingScale = THREE.MathUtils.lerp(
+        hoverScaleRef.current * thumbnailScale,
+        1.0,
+        wallFactor
+      )
       const targetScale = THREE.MathUtils.lerp(restingScale, fullScreenScale, fp)
 
       if (fp > 0.001) {
@@ -277,10 +324,28 @@ export function usePanelMotion({
     const blurX = smoothBlurRef.current.x
     const blurY = smoothBlurRef.current.y
 
+    // 5b. Object-cover UVs and staggered old CRT TV blink-on transition in Wall of Art mode
+    let tvBlink = 1.0
+    if (isWallMode && !isSelected) {
+      if (reducedMotion) {
+        tvBlink = 1.0
+      } else {
+        tvBlinkClockRef.current += Math.min(delta, 0.05)
+        const staggerDelay = 0.06 + ((wallCol * 3 + wallRow * 5 + itemIndex) % 12) * 0.02
+        const rawT = (tvBlinkClockRef.current - staggerDelay) / TV_BLINK_DURATION_SEC
+        tvBlink = Math.max(0.0, Math.min(1.0, rawT))
+      }
+    }
+
+    const uvScaleX = THREE.MathUtils.lerp(1.0, coverUvScale.x, wallFactor)
+    const uvScaleY = THREE.MathUtils.lerp(1.0, coverUvScale.y, wallFactor)
+
     const nextDepthWrite = panelOpacity >= 0.98
     screenUniforms.uOpacity.value = panelOpacity
     screenUniforms.uBrightness.value = panelBrightness
     screenUniforms.uBlurVec.value.set(blurX, blurY)
+    screenUniforms.uUvScale.value.set(uvScaleX, uvScaleY)
+    screenUniforms.uTvBlink.value = tvBlink
     if (screenMatRef.current) {
       if (screenMatRef.current.uniforms) {
         if (screenMatRef.current.uniforms.uOpacity) {
@@ -291,6 +356,12 @@ export function usePanelMotion({
         }
         if (screenMatRef.current.uniforms.uBlurVec) {
           screenMatRef.current.uniforms.uBlurVec.value.set(blurX, blurY)
+        }
+        if (screenMatRef.current.uniforms.uUvScale) {
+          screenMatRef.current.uniforms.uUvScale.value.set(uvScaleX, uvScaleY)
+        }
+        if (screenMatRef.current.uniforms.uTvBlink) {
+          screenMatRef.current.uniforms.uTvBlink.value = tvBlink
         }
       }
       if (lastDepthWriteRef.current !== nextDepthWrite) {
@@ -316,8 +387,8 @@ export function usePanelMotion({
       borderMatRef.current.opacity = isSelected ? 0.50 : baseBorderOpacity * panelOpacity
     }
 
-    // 6. Orthogonal 90° corner reticle highlight opacity
-    const targetReticleOp = focusReticles && isHighlighted ? 0.95 * panelOpacity : 0.0
+    // 6. Orthogonal 90° corner reticle highlight opacity (disabled on flush Wall of Art tiles)
+    const targetReticleOp = focusReticles && isHighlighted && !isWallMode ? 0.95 * panelOpacity : 0.0
     reticleOpacity.current = THREE.MathUtils.damp(reticleOpacity.current, targetReticleOp, 14, delta)
     if (reticleMatRef.current) {
       scratchThemeColor.set(highlightColorHex)
@@ -326,7 +397,7 @@ export function usePanelMotion({
     }
 
     if (isVideo) {
-      const playIconFactor = Math.max(0, 1.0 - fp * 2)
+      const playIconFactor = Math.max(0, 1.0 - fp * 2) * tvBlink
       scratchThemeColor.set(isHighlighted ? highlightColorHex : themeColorHex)
       if (playRingMatRef.current) {
         playRingMatRef.current.color.copy(scratchThemeColor)
@@ -400,9 +471,10 @@ export function usePanelMotion({
       }
       if (typeof textRef.current.fillOpacity === 'number') {
         const textBaseOpacity = isHighlighted ? 1.0 : 0.75
+        const wallTitleFade = Math.max(0.0, 1.0 - wallFactor * 2.5)
         const nextOp = isSelected
           ? THREE.MathUtils.lerp(textBaseOpacity, 1.0, fp)
-          : textBaseOpacity * panelOpacity
+          : textBaseOpacity * panelOpacity * wallTitleFade
         if (Math.abs(nextOp - lastTextOpRef.current) > 0.002) {
           lastTextOpRef.current = nextOp
           textRef.current.fillOpacity = nextOp

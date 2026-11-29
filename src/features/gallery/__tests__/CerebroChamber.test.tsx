@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as THREE from 'three'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { CerebroChamber } from '@/features/gallery/chamber/CerebroChamber'
-import { VIDEOS_DATA } from '@/features/gallery/data/galleryData'
+import { VIDEOS_DATA, GALLERY_DATA } from '@/features/gallery/data/galleryData'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { clearFrameRegistry, runFrames, setMockThreeState, currentThreeState } from '@/testUtils/r3fTestUtils'
@@ -662,53 +662,60 @@ describe('CerebroChamber Component', () => {
     }
   })
 
-  it('expands sphereRadius on pinch-out and clamps default 5.5 as minimum on pinch-in', () => {
+  it('enters Wall of Art mode on pinch-out, renders 6x12 overflow tiles when toggled, and exits on pinch-in', () => {
     vi.useFakeTimers()
-    const onSphereRadiusChange = vi.fn()
 
-    render(
+    const { rerender } = render(
       <ThemeProvider>
         <CerebroChamber
           activeItem={null}
-          onSphereRadiusChange={onSphereRadiusChange}
+          isGlitching={true}
+          params={{ ...DEFAULT_GALLERY_CHAMBER_PARAMS, wallGridMode: '5x12' }}
           onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
 
     const container = screen.getByTestId('cerebro-chamber-container')
+    // Floating mode renders the 60 primary items
+    expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(GALLERY_DATA.length)
 
-    // Ctrl+wheel pinch out expands sphere radius well beyond 7.0 up to 15.0
-    for (let i = 0; i < 6; i++) {
-      fireEvent.wheel(container, { deltaY: -180, ctrlKey: true })
+    // Ctrl+wheel pinch out toggles Wall of Art mode
+    fireEvent.wheel(container, { deltaY: -60, ctrlKey: true })
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+
+    // In 5x12 Wall of Art mode, glitch storm moves behind wall tiles (r = sphereRadius + 0.4)
+    const expectedWallStormRadius = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius + 0.4
+    const wallCell0 = screen.getByTestId('cerebro-glitch-storm-cell-0') as unknown as THREE.Mesh
+    const wallPosAttr = wallCell0.geometry?.attributes?.position
+    if (wallPosAttr && typeof wallPosAttr.getX === 'function') {
+      const x = wallPosAttr.getX(0)
+      const y = wallPosAttr.getY(0)
+      const z = wallPosAttr.getZ(0)
+      expect(Math.hypot(x, y, z)).toBeCloseTo(expectedWallStormRadius, 2)
     }
-    act(() => {
-      vi.advanceTimersByTime(160)
-    })
-    expect(onSphereRadiusChange).toHaveBeenCalled()
-    const expandedRadius = onSphereRadiusChange.mock.calls[0][0]
-    expect(expandedRadius).toBeGreaterThan(7.0)
-    expect(expandedRadius).toBeLessThanOrEqual(15.0)
 
-    // Pinching in shrinks briskly back toward default minimum 5.5
-    onSphereRadiusChange.mockClear()
-    fireEvent.wheel(container, { deltaY: 80, ctrlKey: true })
-    act(() => {
-      vi.advanceTimersByTime(160)
-    })
-    expect(onSphereRadiusChange).toHaveBeenCalled()
-    expect(onSphereRadiusChange.mock.calls[0][0]).toBeLessThan(expandedRadius)
-    expect(onSphereRadiusChange.mock.calls[0][0]).toBeGreaterThanOrEqual(5.5)
+    // Switching Tuner wallGridMode to 6x12 mounts the 12 overflow fill tiles (72 total wall cells)
+    rerender(
+      <ThemeProvider>
+        <CerebroChamber
+          activeItem={null}
+          isGlitching={true}
+          params={{ ...DEFAULT_GALLERY_CHAMBER_PARAMS, wallGridMode: '6x12' }}
+          onSelectItem={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(72)
 
-    // Repeated pinch-in clamps at default minimum 5.5 (matching params.sphereRadius, so no further change)
-    onSphereRadiusChange.mockClear()
-    for (let i = 0; i < 6; i++) {
-      fireEvent.wheel(container, { deltaY: 240, ctrlKey: true })
-    }
+    // Ctrl+wheel pinch in exits Wall of Art mode back to 60 floating panels
+    fireEvent.wheel(container, { deltaY: 60, ctrlKey: true })
     act(() => {
-      vi.advanceTimersByTime(160)
+      vi.advanceTimersByTime(200)
     })
-    expect(onSphereRadiusChange).not.toHaveBeenCalled()
+    expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(GALLERY_DATA.length)
 
     vi.useRealTimers()
   })

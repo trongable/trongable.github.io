@@ -86,11 +86,11 @@ interface TunerStyleGridProps<T extends string> {
   options: readonly StyleOption<T>[]
   activeValue: T
   onSelect: (value: T) => void
-  columns?: 3 | 4
+  columns?: 2 | 3 | 4
 }
 
 /**
- * Reusable segmented style selector grid (3 or 4 columns).
+ * Reusable segmented style selector grid (2, 3, or 4 columns).
  */
 export function TunerStyleGrid<T extends string>({
   label,
@@ -99,10 +99,12 @@ export function TunerStyleGrid<T extends string>({
   onSelect,
   columns = 4,
 }: TunerStyleGridProps<T>) {
+  const gridClass =
+    columns === 2 ? 'grid-cols-2' : columns === 3 ? 'grid-cols-3' : 'grid-cols-4'
   return (
     <div>
       <span className="block text-[10px] uppercase tracking-wider opacity-70 mb-1">{label}</span>
-      <div className={`grid ${columns === 3 ? 'grid-cols-3' : 'grid-cols-4'} gap-1`}>
+      <div className={`grid ${gridClass} gap-1`}>
         {options.map((st) => (
           <button
             key={st.id}

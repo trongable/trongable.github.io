@@ -17,6 +17,8 @@ export {
   computePanelAzimuthDeg,
   computePanelSphericalAngles,
   computeFovMetrics,
+  computeWallSlots,
+  type WallSlotSpec,
   tierFactorForTier,
   getTierFactor,
 } from '@/features/gallery/data/galleryLayout'

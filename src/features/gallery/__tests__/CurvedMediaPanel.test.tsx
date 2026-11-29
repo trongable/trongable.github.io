@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as THREE from 'three'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { CurvedMediaPanel as CurvedVideoPanel } from '@/features/gallery/chamber/CurvedMediaPanel'
-import { VIDEOS_DATA, GALLERY_DATA, GalleryItem } from '@/features/gallery/data/galleryData'
-import { buildCurvedPanelGeometries, applyPanelCurvature, computePanelSurfaceBlur, SCREEN_FRAGMENT_SHADER } from '@/features/gallery/chamber/panelShader'
+import { VIDEOS_DATA, GALLERY_DATA, GalleryItem, computeSphericalPosition } from '@/features/gallery/data/galleryData'
+import { buildCurvedPanelGeometries, applyPanelCurvature, applyPanelShape, computePanelSurfaceBlur, SCREEN_FRAGMENT_SHADER } from '@/features/gallery/chamber/panelShader'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { runFrames, clearFrameRegistry, currentThreeState } from '@/testUtils/r3fTestUtils'
 import { isImageDecoded, clearImagePreloadCache } from '@/utils/imagePreload'
@@ -605,5 +605,161 @@ describe('CurvedVideoPanel Component', () => {
     })
     expect(panelGroup.position.distanceTo(posBeforePause)).toBeCloseTo(0, 6)
     expect(shaderMat.uniforms.uBrightness.value).toBeCloseTo(brightnessBeforePause, 6)
+  })
+
+  it('morphs to double-curved wall tile on r = sphereRadius + 0.3 with object-cover UVs, CRT tvBlink, and hidden titles', () => {
+    const wallSlot = {
+      itemIndex: 0,
+      isOverflow: false,
+      row: 2,
+      col: 5,
+      azimuthDeg: -15,
+      elevationDeg: 0,
+      cellHalfAzimDeg: 15,
+      cellHalfElevDeg: 7.5,
+    }
+    const portraitPhoto = {
+      ...mockVideo,
+      id: 'portrait-wall-test',
+      type: 'photo' as const,
+      aspectRatio: 0.75,
+    }
+
+    // Unit test double-curved spherical patch vertices lie directly on sphere Rwall = 5.8
+    const wallRadius = 5.8
+    const geos = buildCurvedPanelGeometries(0.9, 1.2, 5.5, 'photo', wallSlot, wallRadius)
+    applyPanelShape(geos, 1, 1)
+    const wallCenter = computeSphericalPosition(wallRadius, wallSlot.azimuthDeg, wallSlot.elevationDeg)
+    const dummy = new THREE.Object3D()
+    dummy.position.copy(wallCenter)
+    dummy.lookAt(0, 0, 0)
+
+    const posAttr = geos.screenGeo.attributes.position
+    const testWorldPt = new THREE.Vector3()
+    const wallCenterRadius = geos.screenGeo.boundingSphere?.radius ?? 0
+    expect(wallCenterRadius).toBeGreaterThan(geos.restBoundRadius * 1.5)
+    expect(geos.borderGeo.boundingSphere?.radius).toBeCloseTo(wallCenterRadius, 5)
+    for (let i = 0; i < posAttr.count; i++) {
+      testWorldPt.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i))
+      expect(testWorldPt.distanceTo(geos.screenGeo.boundingSphere!.center)).toBeLessThanOrEqual(
+        wallCenterRadius + 1e-4
+      )
+      testWorldPt.applyQuaternion(dummy.quaternion).add(wallCenter)
+      expect(testWorldPt.length()).toBeCloseTo(wallRadius, 4)
+    }
+
+    // Frustum test: tile spanning [-30°, 0°] with edge still inside FOV (camera right edge at -25°)
+    // must NOT be culled even though its center (-15°) is 1.01 units beyond the frustum plane.
+    const cam = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 1000)
+    const wallMesh = new THREE.Mesh(geos.screenGeo)
+    wallMesh.position.copy(wallCenter)
+    wallMesh.quaternion.copy(dummy.quaternion)
+    wallMesh.updateMatrixWorld()
+
+    cam.position.set(0, 0, 0)
+    cam.lookAt(computeSphericalPosition(wallRadius, -62, 0))
+    cam.updateMatrixWorld()
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+    )
+    expect(frustum.intersectsObject(wallMesh)).toBe(true)
+
+    // When fully off-screen (camera facing opposite side), Three.js still culls it cleanly
+    cam.lookAt(computeSphericalPosition(wallRadius, 120, 0))
+    cam.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+    )
+    expect(frustum.intersectsObject(wallMesh)).toBe(false)
+
+    geos.screenGeo.dispose()
+    geos.borderGeo.dispose()
+    geos.reticleGeo.dispose()
+
+    const { container, rerender } = render(
+      <ThemeProvider>
+        <CurvedVideoPanel
+          video={portraitPhoto}
+          introCollapse={false}
+          isWallMode={false}
+          wallSlot={wallSlot}
+          sphereRadius={5.5}
+          onSelect={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+
+    const shaderMat = container.querySelector('shadermaterial') as unknown as {
+      uniforms: {
+        uOpacity: { value: number }
+        uBrightness: { value: number }
+        uBlurVec: { value: THREE.Vector2 }
+        uUvScale: { value: THREE.Vector2 }
+        uTvBlink: { value: number }
+      }
+    }
+    shaderMat.uniforms = {
+      uOpacity: { value: 1.0 },
+      uBrightness: { value: 1.0 },
+      uBlurVec: { value: new THREE.Vector2(0, 0) },
+      uUvScale: { value: new THREE.Vector2(1, 1) },
+      uTvBlink: { value: 1.0 },
+    }
+    const panelGroup = screen.getByTestId(`curved-video-panel-${portraitPhoto.id}`) as unknown as THREE.Group
+    const titleEl = screen.getByTestId('badge-text') as unknown as { fillOpacity: number }
+
+    // Enter Wall of Art mode
+    clearFrameRegistry()
+    rerender(
+      <ThemeProvider>
+        <CurvedVideoPanel
+          video={portraitPhoto}
+          introCollapse={false}
+          isWallMode={true}
+          wallSlot={wallSlot}
+          sphereRadius={5.5}
+          onSelect={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+
+    // Mid-blink (early frames): CRT blink is partially open (< 1) and title fades out
+    act(() => {
+      runFrames(10, 0.016)
+    })
+    expect(shaderMat.uniforms.uTvBlink.value).toBeLessThan(1.0)
+    expect(shaderMat.uniforms.uUvScale.value.y).toBeLessThan(0.9)
+    expect(titleEl.fillOpacity).toBe(0)
+
+    // After blink completes (~0.8s total): CRT reaches 1.0, radius sits on sphereRadius + 0.3 = 5.8
+    act(() => {
+      runFrames(45, 0.016)
+    })
+    expect(shaderMat.uniforms.uTvBlink.value).toBe(1.0)
+    expect(shaderMat.uniforms.uUvScale.value.x).toBeCloseTo(1.0, 2)
+    expect(shaderMat.uniforms.uUvScale.value.y).toBeCloseTo(0.75 / 2.0, 2)
+    expect(panelGroup.position.length()).toBeCloseTo(5.8, 1)
+
+    // Exit Wall of Art mode: returns to sphereRadius (5.5), un-cropped UVs (1,1), and visible title
+    clearFrameRegistry()
+    rerender(
+      <ThemeProvider>
+        <CurvedVideoPanel
+          video={portraitPhoto}
+          introCollapse={false}
+          isWallMode={false}
+          wallSlot={wallSlot}
+          sphereRadius={5.5}
+          onSelect={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+    act(() => {
+      runFrames(50, 0.016)
+    })
+    expect(panelGroup.position.length()).toBeCloseTo(5.5, 1)
+    expect(shaderMat.uniforms.uUvScale.value.y).toBeCloseTo(1.0, 2)
+    expect(shaderMat.uniforms.uTvBlink.value).toBe(1.0)
+    expect(titleEl.fillOpacity).toBeGreaterThan(0.5)
   })
 })
