@@ -31,8 +31,21 @@ describe('AboutPage Component', () => {
     expect(screen.getByTestId('about-page')).toBeInTheDocument()
     expect(screen.getByTestId('about-scene-container')).toBeInTheDocument()
     expect(screen.getByTestId('r3f-canvas')).toBeInTheDocument()
-    expect(screen.getByTestId('about-glitch-field')).toBeInTheDocument()
+    expect(screen.queryByTestId('about-glitch-field')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('about-skatepark-arena')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('about')
+
+    // Wheel zoom-in / pinch-out spawns procedural skatepark arena with 4 cardinal center pads
+    fireEvent.wheel(screen.getByTestId('about-scene-container'), { deltaY: -60 })
+    expect(screen.getByTestId('about-skatepark-arena')).toBeInTheDocument()
+    expect(screen.getByTestId('pad-center-north')).toBeInTheDocument()
+    expect(screen.getByTestId('pad-center-south')).toBeInTheDocument()
+    expect(screen.getByTestId('pad-center-east')).toBeInTheDocument()
+    expect(screen.getByTestId('pad-center-west')).toBeInTheDocument()
+
+    // Wheel zoom-out / pinch-in restores bio text while keeping skatepark mayhem active below
+    fireEvent.wheel(screen.getByTestId('about-scene-container'), { deltaY: 60 })
+    expect(screen.getByTestId('about-skatepark-arena')).toBeInTheDocument()
 
     const { totalYears, proYears } = computeBioStats()
     const bioArticle = screen.getByRole('article', { name: 'Bio' })

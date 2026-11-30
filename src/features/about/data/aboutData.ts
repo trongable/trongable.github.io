@@ -195,9 +195,103 @@ export const ABOUT_MARBLE_SPECS: AboutMarbleSpec[] = [
     restitution: 0.5,
     swirlPhase: 5.4,
   },
+  {
+    id: 'marble-08',
+    imageUrl: '/images/about/marble-08.webp',
+    imageAspect: 768 / 1024,
+    radius: 0.28,
+    spawnX: -1.45,
+    spawnZ: -2.8,
+    spawnY: 8.7,
+    forwardSpeed: 1.8,
+    lateralDrift: 0.14,
+    restitution: 0.44,
+    swirlPhase: 0.6,
+  },
+  {
+    id: 'marble-09',
+    imageUrl: '/images/about/marble-09.webp',
+    imageAspect: 768 / 576,
+    radius: 0.34,
+    spawnX: -0.2,
+    spawnZ: -4.2,
+    spawnY: 9.2,
+    forwardSpeed: 1.6,
+    lateralDrift: 0.08,
+    restitution: 0.43,
+    swirlPhase: 1.5,
+  },
+  {
+    id: 'marble-10',
+    imageUrl: '/images/about/marble-10.webp',
+    imageAspect: 768 / 1024,
+    radius: 0.22,
+    spawnX: 0.95,
+    spawnZ: -2.1,
+    spawnY: 9.7,
+    forwardSpeed: 2.0,
+    lateralDrift: -0.15,
+    restitution: 0.49,
+    swirlPhase: 2.4,
+  },
+  {
+    id: 'marble-11',
+    imageUrl: '/images/about/marble-11.webp',
+    imageAspect: 768 / 1024,
+    radius: 0.25,
+    spawnX: 1.35,
+    spawnZ: -3.5,
+    spawnY: 10.3,
+    forwardSpeed: 1.88,
+    lateralDrift: -0.16,
+    restitution: 0.47,
+    swirlPhase: 4.0,
+  },
+  {
+    id: 'marble-12',
+    imageUrl: '/images/about/marble-12.webp',
+    imageAspect: 768 / 942,
+    radius: 0.31,
+    spawnX: -0.4,
+    spawnZ: -1.9,
+    spawnY: 10.9,
+    forwardSpeed: 1.72,
+    lateralDrift: 0.11,
+    restitution: 0.45,
+    swirlPhase: 4.9,
+  },
+  {
+    id: 'marble-13',
+    imageUrl: '/images/about/marble-13.webp',
+    imageAspect: 768 / 576,
+    radius: 0.33,
+    spawnX: -1.25,
+    spawnZ: -3.9,
+    spawnY: 11.5,
+    forwardSpeed: 1.66,
+    lateralDrift: 0.17,
+    restitution: 0.42,
+    swirlPhase: 0.9,
+  },
+  {
+    id: 'marble-14',
+    imageUrl: '/images/about/marble-14.webp',
+    imageAspect: 768 / 960,
+    radius: 0.27,
+    spawnX: 0.85,
+    spawnZ: -4.8,
+    spawnY: 12.1,
+    forwardSpeed: 1.82,
+    lateralDrift: -0.13,
+    restitution: 0.48,
+    swirlPhase: 2.2,
+  },
 ]
 
-const BASE_MARBLE_RADII = [0.21, 0.24, 0.27, 0.30, 0.33, 0.36, 0.39]
+const BASE_MARBLE_RADII = [
+  0.20, 0.21, 0.22, 0.23, 0.24, 0.25, 0.26,
+  0.27, 0.28, 0.29, 0.31, 0.33, 0.35, 0.37,
+]
 
 function shuffleArray<T>(items: T[], rng: () => number): T[] {
   const arr = [...items]
@@ -223,13 +317,16 @@ export function randomizeMarbleSpecs(
     rng
   )
   const shuffledRadii = shuffleArray(BASE_MARBLE_RADII, rng)
-  const laneOffsets = shuffleArray([-1.45, -0.95, -0.45, 0.0, 0.45, 0.95, 1.45], rng)
+  const laneOffsets = shuffleArray(
+    [-1.5, -1.27, -1.04, -0.81, -0.58, -0.35, -0.12, 0.12, 0.35, 0.58, 0.81, 1.04, 1.27, 1.5],
+    rng
+  )
 
   return shuffledMedia.map((media, idx) => {
     const baseR = shuffledRadii[idx % shuffledRadii.length]
-    const radius = Math.round((baseR + (rng() - 0.5) * 0.03) * 1000) / 1000
-    const spawnX = laneOffsets[idx % laneOffsets.length] + (rng() - 0.5) * 0.22
-    const spawnY = 3.5 + idx * 0.78 + rng() * 0.35
+    const radius = Math.round((baseR + (rng() - 0.5) * 0.024) * 1000) / 1000
+    const spawnX = laneOffsets[idx % laneOffsets.length] + (rng() - 0.5) * 0.18
+    const spawnY = 3.4 + idx * 0.52 + rng() * 0.28
     const spawnZ = -5.4 + rng() * 3.8
     const forwardSpeed = 1.52 + rng() * 0.52
     const lateralDrift = (rng() - 0.5) * 0.36

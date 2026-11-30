@@ -12,6 +12,7 @@ uniform float uSwellRadius;
 uniform float uMaxBulge;
 uniform float uRadialLensing;
 uniform float uAspect;
+uniform float uFlyProgress;
 
 varying vec2 vUv;
 varying float vSwell;
@@ -43,6 +44,14 @@ void main() {
     displaced.y += dir.y * radialLensing;
   }
 
+  // Radial scatter expansion when flying out of view
+  if (uFlyProgress > 0.0001) {
+    vec2 centerDelta = uv - vec2(0.5, 0.5);
+    displaced.x += centerDelta.x * uFlyProgress * 2.8 * uAspect;
+    displaced.y += centerDelta.y * uFlyProgress * 2.2;
+    displaced.z += uFlyProgress * 0.45;
+  }
+
   gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
 }
 `
@@ -62,6 +71,7 @@ uniform float uSwellRadius;
 uniform float uSwellRingOpacity;
 uniform float uSwellGlowOpacity;
 uniform float uTextSharpness;
+uniform float uGlobalOpacity;
 
 varying vec2 vUv;
 varying float vSwell;
@@ -111,6 +121,7 @@ void main() {
 
   float bgAlpha = eventRim + coreGlow;
   float finalAlpha = clamp(contentAlpha + bgAlpha * (1.0 - contentAlpha), 0.0, 1.0);
+  finalAlpha *= clamp(uGlobalOpacity, 0.0, 1.0);
 
   if (finalAlpha < 0.004) discard;
 

@@ -76,4 +76,9 @@ export interface TunerProps {
   ) => void
   onResetAboutParams?: () => void
   onRedropMarbles?: () => void
+  isSkateparkActive?: boolean
+  isTextDismissed?: boolean
+  onToggleSkatepark?: (active: boolean) => void
+  onToggleTextDismissed?: (dismissed: boolean) => void
+  onRegenerateSkatepark?: () => void
 }

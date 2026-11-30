@@ -15,6 +15,11 @@ interface TunerAboutTabProps {
   ) => void
   onResetAboutParams: () => void
   onRedropMarbles?: () => void
+  isSkateparkActive?: boolean
+  isTextDismissed?: boolean
+  onToggleSkatepark?: (active: boolean) => void
+  onToggleTextDismissed?: (dismissed: boolean) => void
+  onRegenerateSkatepark?: () => void
 }
 
 const WRAP_MODE_OPTIONS: readonly { id: MarbleWrapMode; label: string }[] = [
@@ -38,6 +43,11 @@ export const TunerAboutTab: React.FC<TunerAboutTabProps> = ({
   onAboutParamChange,
   onResetAboutParams,
   onRedropMarbles,
+  isSkateparkActive = false,
+  isTextDismissed = false,
+  onToggleSkatepark,
+  onToggleTextDismissed,
+  onRegenerateSkatepark,
 }) => {
   return (
     <div data-testid="about-scene-tuner-tab" className="space-y-2.5">
@@ -291,6 +301,31 @@ export const TunerAboutTab: React.FC<TunerAboutTabProps> = ({
       </div>
 
       <div className="pt-2 flex flex-col gap-1.5">
+        {onToggleSkatepark && (
+          <TunerCheckbox
+            label="Skatepark Mayhem"
+            ariaLabel="Skatepark Mayhem"
+            checked={isSkateparkActive}
+            onChange={onToggleSkatepark}
+          />
+        )}
+        {onToggleTextDismissed && (
+          <TunerCheckbox
+            label="Hide Bio Text (Zoomed Arena)"
+            ariaLabel="Hide Bio Text"
+            checked={isTextDismissed}
+            onChange={onToggleTextDismissed}
+          />
+        )}
+        {onRegenerateSkatepark && (
+          <button
+            type="button"
+            onClick={onRegenerateSkatepark}
+            className="w-full py-1.5 px-3 rounded border border-[var(--theme-primary)]/50 hover:bg-[var(--theme-primary)] hover:text-[#1c1b22] text-xs font-semibold cursor-pointer transition-all active:scale-[0.98] text-center"
+          >
+            ↻ New Skatepark Layout
+          </button>
+        )}
         {onRedropMarbles && (
           <button
             type="button"

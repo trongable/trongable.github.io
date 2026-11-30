@@ -39,22 +39,22 @@ describe('aboutData', () => {
     expect(p3).toContain('serving as a personal archive')
   })
 
-  it('provides all 3 required social links and 7 varied-size marble specs', () => {
+  it('provides all 3 required social links and 14 varied-size marble specs', () => {
     expect(ABOUT_SOCIAL_LINKS.map((l) => l.url)).toEqual([
       'https://github.com/trongable',
       'https://www.linkedin.com/in/trong-nguyen-77b60544/',
       'https://www.instagram.com/trongable/',
     ])
 
-    expect(ABOUT_MARBLE_SPECS).toHaveLength(7)
+    expect(ABOUT_MARBLE_SPECS).toHaveLength(14)
     const radii = new Set(ABOUT_MARBLE_SPECS.map((m) => m.radius))
-    expect(radii.size).toBe(7)
+    expect(radii.size).toBe(14)
     ABOUT_MARBLE_SPECS.forEach((m) => {
-      expect(m.imageUrl).toMatch(/^\/images\/about\/marble-0[1-7]\.webp$/)
+      expect(m.imageUrl).toMatch(/^\/images\/about\/marble-(0[1-9]|1[0-4])\.webp$/)
     })
   })
 
-  it('randomizes marble order, sizes, and initial arrangement while preserving all 7 unique images', () => {
+  it('randomizes marble order, sizes, and initial arrangement while preserving all 14 unique images', () => {
     let seed = 42
     const deterministicRng = () => {
       seed = (seed * 1664525 + 1013904223) % 4294967296
@@ -62,10 +62,10 @@ describe('aboutData', () => {
     }
 
     const randomized = randomizeMarbleSpecs(ABOUT_MARBLE_SPECS, deterministicRng)
-    expect(randomized).toHaveLength(7)
+    expect(randomized).toHaveLength(14)
 
     const urls = new Set(randomized.map((m) => m.imageUrl))
-    expect(urls.size).toBe(7)
+    expect(urls.size).toBe(14)
     expect(randomized.map((m) => m.imageUrl)).not.toEqual(
       ABOUT_MARBLE_SPECS.map((m) => m.imageUrl)
     )

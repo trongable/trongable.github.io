@@ -55,6 +55,13 @@ test.describe('About Page (/about)', () => {
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(canvas).toBeVisible()
 
+    // Zoom in (pinch-out via wheel) launches procedural skatepark mayhem, zoom out restores text
+    await page.mouse.move(420, 200)
+    await page.mouse.wheel(0, -120)
+    await page.waitForTimeout(200)
+    await page.mouse.wheel(0, 120)
+    await page.waitForTimeout(200)
+
     expect(errors).toEqual([])
   })
 

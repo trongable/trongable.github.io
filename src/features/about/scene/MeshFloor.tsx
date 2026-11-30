@@ -16,6 +16,7 @@ export interface MeshFloorProps {
   floorY?: number
   floorCursorRef?: React.RefObject<FloorCursorState>
   params?: AboutSceneParams
+  skateparkActive?: boolean
 }
 
 const FLOOR_VERTEX_SHADER = `
@@ -43,10 +44,14 @@ void main() {
 
 const FLOOR_FRAGMENT_SHADER = `
 uniform vec3 uColor;
+uniform float uFadeExpansion;
 varying vec3 vWorldPos;
 void main() {
-  float dist = length(vWorldPos.xz - vec2(0.0, 1.0));
-  float fade = 1.0 - smoothstep(4.5, 13.5, dist);
+  vec2 center = mix(vec2(0.0, 1.0), vec2(0.0, -2.3), uFadeExpansion);
+  float inner = mix(4.5, 9.2, uFadeExpansion);
+  float outer = mix(13.5, 19.0, uFadeExpansion);
+  float dist = length(vWorldPos.xz - center);
+  float fade = 1.0 - smoothstep(inner, outer, dist);
   if (fade < 0.01) discard;
   gl_FragColor = vec4(uColor, fade * 0.34);
   #include <colorspace_fragment>
@@ -58,6 +63,7 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
   floorY = ABOUT_FLOOR_Y,
   floorCursorRef,
   params = DEFAULT_ABOUT_PARAMS,
+  skateparkActive = false,
 }) => {
   const gridMatRef = useRef<THREE.ShaderMaterial>(null)
   const backingMatRef = useRef<THREE.MeshBasicMaterial>(null)
@@ -66,6 +72,7 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
   const uniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(theme.primary) },
+      uFadeExpansion: { value: skateparkActive ? 1.0 : 0.0 },
       uCursorXZ: { value: new THREE.Vector2(0, 0) },
       uCursorActive: { value: 0 },
       uLensStrength: { value: params.floorLensStrength },
@@ -77,10 +84,10 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
   )
 
   const { gridGeo, backingGeo } = useMemo(() => {
-    const halfW = 14
-    const minZ = -16
-    const maxZ = 8
-    const step = 0.7
+    const halfW = 16
+    const minZ = -18
+    const maxZ = 10
+    const step = 0.75
 
     const points: THREE.Vector3[] = []
     for (let x = -halfW; x <= halfW + 0.001; x += step) {
@@ -147,6 +154,12 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
     )
 
     if (gridMatRef.current?.uniforms) {
+      gridMatRef.current.uniforms.uFadeExpansion.value = THREE.MathUtils.damp(
+        gridMatRef.current.uniforms.uFadeExpansion.value,
+        skateparkActive ? 1.0 : 0.0,
+        5,
+        dt
+      )
       gridMatRef.current.uniforms.uCursorActive.value = cursorActiveRef.current
       if (cursor && isActive) {
         gridMatRef.current.uniforms.uCursorXZ.value.set(cursor.x, cursor.z)

@@ -1,22 +1,29 @@
 """Convert uploaded personal photos into calibrated sRGB WebP marble textures.
 
 Usage:
-    python scripts/generate-about-marbles.py [source_dir]
+    python scripts/generate-about-marbles.py [source_dir] [--start-index N] [--glob PATTERN]
 """
 
 from __future__ import annotations
 
+import argparse
 import io
-import sys
 from pathlib import Path
 from PIL import Image, ImageCms, ImageOps
+
+try:
+    import pillow_heif
+
+    pillow_heif.register_heif_opener()
+except ImportError:
+    pass
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO_ROOT / "public" / "images" / "about"
 DEFAULT_SOURCE_DIR = Path(
     r"C:\Users\trong\.gemini\antigravity\brain\ab332ff3-0f2c-485c-9182-d371edfb11e8\.user_uploaded"
 )
-SUPPORTED_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+SUPPORTED_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heif", ".heic"}
 MAX_SIZE = (768, 1024)
 
 
@@ -43,20 +50,26 @@ def convert_to_srgb(im: Image.Image) -> tuple[Image.Image, str]:
 
 
 def main() -> None:
-    source_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_SOURCE_DIR
+    parser = argparse.ArgumentParser(description="Generate sRGB WebP marble textures.")
+    parser.add_argument("source_dir", nargs="?", default=str(DEFAULT_SOURCE_DIR))
+    parser.add_argument("--start-index", type=int, default=1)
+    parser.add_argument("--glob", dest="pattern", default="*")
+    args = parser.parse_args()
+
+    source_dir = Path(args.source_dir)
     if not source_dir.exists():
         raise FileNotFoundError(f"Source directory not found: {source_dir}")
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     files = sorted(
         p
-        for p in source_dir.iterdir()
+        for p in source_dir.glob(args.pattern)
         if p.is_file() and p.suffix.lower() in SUPPORTED_EXTS
     )
     if not files:
         raise RuntimeError(f"No supported images found in {source_dir}")
 
-    for idx, src_path in enumerate(files, start=1):
+    for idx, src_path in enumerate(files, start=args.start_index):
         with Image.open(src_path) as raw_im:
             im, color_note = convert_to_srgb(raw_im)
             im.thumbnail(MAX_SIZE, Image.Resampling.LANCZOS)

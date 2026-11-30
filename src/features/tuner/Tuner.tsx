@@ -81,6 +81,11 @@ export const Tuner: React.FC<TunerProps> = ({
   onAboutParamChange = () => {},
   onResetAboutParams = () => {},
   onRedropMarbles,
+  isSkateparkActive,
+  isTextDismissed,
+  onToggleSkatepark,
+  onToggleTextDismissed,
+  onRegenerateSkatepark,
 }) => {
   const isEffectiveGallery = Boolean(isGalleryPage)
   const isEffectiveAbout = Boolean(isAboutPage)
@@ -299,6 +304,11 @@ export const Tuner: React.FC<TunerProps> = ({
               onAboutParamChange={onAboutParamChange}
               onResetAboutParams={onResetAboutParams}
               onRedropMarbles={onRedropMarbles}
+              isSkateparkActive={isSkateparkActive}
+              isTextDismissed={isTextDismissed}
+              onToggleSkatepark={onToggleSkatepark}
+              onToggleTextDismissed={onToggleTextDismissed}
+              onRegenerateSkatepark={onRegenerateSkatepark}
             />
           )}
 

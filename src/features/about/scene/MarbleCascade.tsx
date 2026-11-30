@@ -11,12 +11,16 @@ import {
 import {
   ABOUT_FLOOR_Y,
   createMarbleStates,
+  kickMarblesForMayhem,
   knockMarble,
   MARBLE_LANE_HALF_WIDTH,
   MarbleBodyState,
   stepMarblePhysics,
 } from '@/features/about/math/marblePhysics'
+import type { AcceleratorPadSpec, RampSpec } from '@/features/about/math/marbleSkatepark'
 import { useMarbleTiltSensor } from '@/features/about/hooks/useMarbleTiltSensor'
+import { GLITCH_MEMORY_IMAGES } from '@/features/effects/GpuGlitchOverlay'
+import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import {
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
@@ -28,15 +32,43 @@ export interface MarbleCascadeProps {
   dropTrigger?: number
   isPaused?: boolean
   isGlitching?: boolean
+  glitchImageRate?: number
   floorY?: number
   laneHalfWidth?: number
   params?: AboutSceneParams
   floorCursorRef?: React.RefObject<{ x: number; z: number; active: boolean }>
+  mayhemMode?: boolean
+  ramps?: RampSpec[]
+  acceleratorPads?: AcceleratorPadSpec[]
 }
 
 const CYAN_GLITCH = '#00f0ff'
 const MAGENTA_GLITCH = '#ff0055'
 const WHITE_GLITCH = '#ffffff'
+
+/**
+ * Picks 1 to 4 distinct marble indices to receive full-sphere glitch corruption
+ * during a single burst.
+ */
+export function pickGlitchingMarbleIndices(
+  totalCount: number,
+  rng: () => number = Math.random
+): number[] {
+  if (totalCount <= 0) return []
+  const maxPick = Math.min(4, totalCount)
+  const count = 1 + Math.floor(rng() * maxPick)
+  const pool: number[] = []
+  for (let i = 0; i < totalCount; i++) {
+    pool.push(i)
+  }
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    const tmp = pool[i]
+    pool[i] = pool[j]
+    pool[j] = tmp
+  }
+  return pool.slice(0, count)
+}
 
 interface MarbleMeshSlotProps {
   spec: AboutMarbleSpec
@@ -77,6 +109,10 @@ const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = ({
       uGlitchOffset: { value: new THREE.Vector2(0, 0) },
       uGlitchIntensity: { value: 0 },
       uGlitchTint: { value: new THREE.Color(WHITE_GLITCH) },
+      uGlitchSecondaryTint: { value: new THREE.Color(CYAN_GLITCH) },
+      uGlitchSeed: { value: 0 },
+      uGlitchMap: { value: null as THREE.Texture | null },
+      uHasGlitchMap: { value: false },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [spec.imageAspect, spec.swirlPhase]
@@ -177,10 +213,14 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
   dropTrigger = 0,
   isPaused = false,
   isGlitching = false,
+  glitchImageRate = 1.0,
   floorY = ABOUT_FLOOR_Y,
   laneHalfWidth = MARBLE_LANE_HALF_WIDTH,
   params = DEFAULT_ABOUT_PARAMS,
   floorCursorRef,
+  mayhemMode = false,
+  ramps,
+  acceleratorPads,
 }) => {
   const { gl } = useThree()
   const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
@@ -190,14 +230,91 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
   const matRefs = useRef<(THREE.ShaderMaterial | null)[]>([])
   const bodiesRef = useRef<MarbleBodyState[]>(createMarbleStates(specs, laneHalfWidth))
   const lastDropTriggerRef = useRef<number>(dropTrigger)
+  const prevMayhemRef = useRef<boolean>(mayhemMode)
+  const glitchTexturesRef = useRef<THREE.Texture[]>([])
+  const activeGlitchMaskRef = useRef<boolean[]>([])
+  const activeGlitchHasImageRef = useRef<boolean[]>([])
+  const activeGlitchImageIdxRef = useRef<number[]>([])
+  const prevGlitchingRef = useRef<boolean>(false)
+  const glitchFrameElapsedRef = useRef<number>(0)
   const tiltRef = useMarbleTiltSensor(!isPaused)
+
+  useEffect(() => {
+    if (typeof Image === 'undefined') return
+    let active = true
+    const loader = new THREE.TextureLoader()
+    loader.setCrossOrigin('anonymous')
+
+    GLITCH_MEMORY_IMAGES.forEach((src) => {
+      loader.load(
+        src,
+        (tex) => {
+          if (!active) {
+            tex.dispose()
+            return
+          }
+          tex.colorSpace = THREE.NoColorSpace
+          tex.wrapS = THREE.RepeatWrapping
+          tex.wrapT = THREE.RepeatWrapping
+          glitchTexturesRef.current.push(tex)
+        },
+        undefined,
+        () => {}
+      )
+    })
+
+    return () => {
+      active = false
+      glitchTexturesRef.current.forEach((tex) => tex.dispose())
+      glitchTexturesRef.current = []
+    }
+  }, [])
 
   useEffect(() => {
     if (lastDropTriggerRef.current !== dropTrigger || bodiesRef.current.length !== specs.length) {
       lastDropTriggerRef.current = dropTrigger
       bodiesRef.current = createMarbleStates(specs, laneHalfWidth)
+      if (mayhemMode) {
+        kickMarblesForMayhem(bodiesRef.current)
+      }
     }
-  }, [specs, dropTrigger, laneHalfWidth])
+  }, [specs, dropTrigger, laneHalfWidth, mayhemMode])
+
+  useEffect(() => {
+    if (mayhemMode && !prevMayhemRef.current) {
+      kickMarblesForMayhem(bodiesRef.current)
+    }
+    prevMayhemRef.current = mayhemMode
+  }, [mayhemMode])
+
+  useEffect(() => {
+    const activeBurst = isGlitching && !isPaused && !isReducedMotionEnabled()
+    if (activeBurst && !prevGlitchingRef.current) {
+      const chosen = pickGlitchingMarbleIndices(specs.length)
+      activeGlitchMaskRef.current.length = specs.length
+      activeGlitchHasImageRef.current.length = specs.length
+      activeGlitchImageIdxRef.current.length = specs.length
+      for (let i = 0; i < specs.length; i++) {
+        activeGlitchMaskRef.current[i] = false
+        activeGlitchHasImageRef.current[i] = false
+        activeGlitchImageIdxRef.current[i] = 0
+      }
+      const texCount = glitchTexturesRef.current.length
+      chosen.forEach((idx) => {
+        activeGlitchMaskRef.current[idx] = true
+        if (texCount > 0 && Math.random() < glitchImageRate) {
+          activeGlitchHasImageRef.current[idx] = true
+          activeGlitchImageIdxRef.current[idx] = Math.floor(Math.random() * texCount)
+        }
+      })
+      glitchFrameElapsedRef.current = 1.0
+    } else if (!activeBurst) {
+      for (let i = 0; i < activeGlitchMaskRef.current.length; i++) {
+        activeGlitchMaskRef.current[i] = false
+      }
+    }
+    prevGlitchingRef.current = activeBurst
+  }, [isGlitching, isPaused, specs.length, glitchImageRate])
 
   useEffect(() => {
     return () => {
@@ -231,11 +348,19 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
         gravityWellStrength: params.floorGravityWellStrength,
         gravityWellRadius: params.floorLensRadius,
         gravityWellSign: params.floorLensMode === 'concave' ? 1 : -1,
+        mayhemMode,
+        ramps,
+        acceleratorPads,
       })
     }
 
-    const chromaticStrength = params.marbleChromaticAberration
-    const aberrationActive = isGlitching && !isPaused && chromaticStrength > 0.0005
+    const glitchBurstActive = isGlitching && !isPaused && !isReducedMotionEnabled()
+    const chromaticStrength = Math.max(0.025, params.marbleChromaticAberration)
+    glitchFrameElapsedRef.current += delta
+    const shouldStepGlitchFrame = glitchBurstActive && glitchFrameElapsedRef.current >= 0.065
+    if (shouldStepGlitchFrame) {
+      glitchFrameElapsedRef.current = 0
+    }
 
     for (let i = 0; i < bodies.length; i++) {
       const mesh = meshRefs.current[i]
@@ -249,20 +374,33 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
       }
 
       if (mat?.uniforms) {
-        if (aberrationActive) {
-          mat.uniforms.uGlitchIntensity.value = 1.0
-          mat.uniforms.uGlitchOffset.value.set(
-            THREE.MathUtils.randFloatSpread(chromaticStrength * 2),
-            THREE.MathUtils.randFloatSpread(chromaticStrength * 0.8)
-          )
-          const roll = Math.random()
-          mat.uniforms.uGlitchTint.value.set(
-            roll < 0.38 ? CYAN_GLITCH : roll < 0.76 ? MAGENTA_GLITCH : WHITE_GLITCH
-          )
+        const isMarbleGlitching = glitchBurstActive && Boolean(activeGlitchMaskRef.current[i])
+        if (isMarbleGlitching) {
+          if (shouldStepGlitchFrame || mat.uniforms.uGlitchIntensity.value === 0) {
+            mat.uniforms.uGlitchIntensity.value = 1.0
+            mat.uniforms.uGlitchSeed.value = Math.random() * 100.0
+            mat.uniforms.uGlitchOffset.value.set(
+              THREE.MathUtils.randFloatSpread(chromaticStrength * 2.2),
+              THREE.MathUtils.randFloatSpread(chromaticStrength * 0.9)
+            )
+            const roll = Math.random()
+            mat.uniforms.uGlitchTint.value.set(
+              roll < 0.34 ? CYAN_GLITCH : roll < 0.68 ? MAGENTA_GLITCH : theme.primary
+            )
+            mat.uniforms.uGlitchSecondaryTint.value.set(
+              roll < 0.5 ? MAGENTA_GLITCH : CYAN_GLITCH
+            )
+            const hasImg = activeGlitchHasImageRef.current[i]
+            const imgIdx = activeGlitchImageIdxRef.current[i]
+            const memTex = hasImg ? glitchTexturesRef.current[imgIdx] ?? null : null
+            mat.uniforms.uGlitchMap.value = memTex
+            mat.uniforms.uHasGlitchMap.value = memTex !== null
+          }
         } else if (mat.uniforms.uGlitchIntensity.value !== 0) {
           mat.uniforms.uGlitchIntensity.value = 0
           mat.uniforms.uGlitchOffset.value.set(0, 0)
           mat.uniforms.uGlitchTint.value.set(WHITE_GLITCH)
+          mat.uniforms.uHasGlitchMap.value = false
         }
       }
     }

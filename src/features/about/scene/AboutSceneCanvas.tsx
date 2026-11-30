@@ -1,5 +1,5 @@
-import React, { Suspense, useRef } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import React, { Suspense, useMemo, useRef } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import type { AboutMarbleSpec } from '@/features/about/data/aboutData'
@@ -10,8 +10,10 @@ import { GravitationalBioText } from '@/features/about/scene/GravitationalBioTex
 import type { BioLayoutMode } from '@/features/about/shaders/bioTextShader'
 import { FloorCursorState, MeshFloor } from '@/features/about/scene/MeshFloor'
 import { MarbleCascade } from '@/features/about/scene/MarbleCascade'
-import { AboutGlitchField } from '@/features/about/scene/AboutGlitchField'
+import { SkateparkArena } from '@/features/about/scene/SkateparkArena'
 import { ABOUT_FLOOR_Y } from '@/features/about/math/marblePhysics'
+import { generateSkateparkLayout } from '@/features/about/math/marbleSkatepark'
+import { useAboutPinchGesture } from '@/features/about/hooks/useAboutPinchGesture'
 
 export interface AboutSceneCanvasProps {
   theme: ThemeColor
@@ -23,15 +25,69 @@ export interface AboutSceneCanvasProps {
   isSleeping?: boolean
   isPaused?: boolean
   isGlitching?: boolean
-  glitchDuration?: number
   glitchImageRate?: number
+  isTextDismissed?: boolean
+  isSkateparkActive?: boolean
+  skateparkSeed?: number
+  onPinchOut?: () => void
+  onPinchIn?: () => void
 }
 
-const AboutCameraRig: React.FC = () => {
+const NORMAL_CAM_POS = new THREE.Vector3(0, 0.35, 6.2)
+const NORMAL_LOOK_AT = new THREE.Vector3(0, -0.32, -0.4)
+const ARENA_LOOK_AT = new THREE.Vector3(0, -1.65, -2.3)
+const REF_VIEWPORT_HEIGHT = 2 * Math.tan((46 * Math.PI) / 360) * 6.2
+
+const AboutCameraRig: React.FC<{
+  isTextDismissed: boolean
+  isPaused: boolean
+  aspect: number
+}> = ({ isTextDismissed, isPaused, aspect }) => {
   const { camera } = useThree()
+  const lookAtRef = useRef(new THREE.Vector3(0, -0.32, -0.4))
+  const targetPosRef = useRef(new THREE.Vector3(0, 0.35, 6.2))
+  const dismissDelayRef = useRef(0)
+  const prevDismissedRef = useRef(isTextDismissed)
+
   React.useEffect(() => {
-    camera.lookAt(0, -0.32, -0.4)
+    camera.lookAt(lookAtRef.current)
   }, [camera])
+
+  useFrame((_, delta) => {
+    if (isPaused) return
+    const dt = Math.min(delta, 0.05)
+
+    if (isTextDismissed !== prevDismissedRef.current) {
+      dismissDelayRef.current = isTextDismissed ? 0.18 : 0
+      prevDismissedRef.current = isTextDismissed
+    }
+
+    if (dismissDelayRef.current > 0) {
+      dismissDelayRef.current = Math.max(0, dismissDelayRef.current - dt)
+      return
+    }
+
+    if (isTextDismissed) {
+      const portraitExtra = aspect < 1 ? (1 - aspect) * 6.8 : 0
+      targetPosRef.current.set(0, 6.2 + portraitExtra * 0.55, 15.6 + portraitExtra)
+    } else {
+      targetPosRef.current.copy(NORMAL_CAM_POS)
+    }
+
+    const targetLook = isTextDismissed ? ARENA_LOOK_AT : NORMAL_LOOK_AT
+    const dampSpeed = isTextDismissed ? 4.2 : 5.4
+
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPosRef.current.x, dampSpeed, dt)
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPosRef.current.y, dampSpeed, dt)
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPosRef.current.z, dampSpeed, dt)
+
+    lookAtRef.current.x = THREE.MathUtils.damp(lookAtRef.current.x, targetLook.x, dampSpeed, dt)
+    lookAtRef.current.y = THREE.MathUtils.damp(lookAtRef.current.y, targetLook.y, dampSpeed, dt)
+    lookAtRef.current.z = THREE.MathUtils.damp(lookAtRef.current.z, targetLook.z, dampSpeed, dt)
+
+    camera.lookAt(lookAtRef.current)
+  })
+
   return null
 }
 
@@ -42,8 +98,10 @@ const AboutSceneContent: React.FC<{
   aboutParams: AboutSceneParams
   isPaused: boolean
   isGlitching: boolean
-  glitchDuration: number
   glitchImageRate: number
+  isTextDismissed: boolean
+  isSkateparkActive: boolean
+  skateparkSeed: number
 }> = ({
   theme,
   marbleSpecs,
@@ -51,12 +109,17 @@ const AboutSceneContent: React.FC<{
   aboutParams,
   isPaused,
   isGlitching,
-  glitchDuration,
   glitchImageRate,
+  isTextDismissed,
+  isSkateparkActive,
+  skateparkSeed,
 }) => {
-  const { viewport, size } = useThree()
-  const cssWidth = size?.width ?? Math.round(viewport.width * 150)
-  const cssHeight = size?.height ?? Math.round(viewport.height * 150)
+  const { size } = useThree()
+  const cssWidth = size?.width || 1280
+  const cssHeight = size?.height || 800
+  const aspect = cssWidth / Math.max(1, cssHeight)
+  const refViewportWidth = REF_VIEWPORT_HEIGHT * aspect
+
   const isMobilePortrait = cssWidth < 640 && cssHeight >= cssWidth
   const isMobileLandscape = cssHeight < 540 && cssWidth > cssHeight
   const layoutMode: BioLayoutMode = isMobilePortrait
@@ -69,32 +132,42 @@ const AboutSceneContent: React.FC<{
   let planeHeight: number
   let bioCenterY: number
   if (layoutMode === 'mobile-portrait') {
-    planeWidth = Math.min(viewport.width * 0.96, 3.2)
+    planeWidth = Math.min(refViewportWidth * 0.96, 3.2)
     planeHeight = planeWidth * (1420 / 1080)
     bioCenterY = 0.52
   } else if (layoutMode === 'mobile-landscape') {
-    planeWidth = Math.min(viewport.width * 0.88, viewport.height * 1.65)
+    planeWidth = Math.min(refViewportWidth * 0.88, REF_VIEWPORT_HEIGHT * 1.65)
     planeHeight = planeWidth * (820 / 1860)
     bioCenterY = 0.62
   } else {
-    planeWidth = Math.min(viewport.width * 0.80, 5.6)
+    planeWidth = Math.min(refViewportWidth * 0.8, 5.6)
     planeHeight = planeWidth * (1080 / 1600)
     bioCenterY = 0.66
   }
 
   const bioZ = -0.4
-  const laneHalfWidth = isMobilePortrait ? Math.max(1.15, viewport.width * 0.45) : 2.7
+  const laneHalfWidth = isMobilePortrait ? Math.max(1.15, refViewportWidth * 0.45) : 2.7
   const floorCursorRef = useRef<FloorCursorState>({ x: 0, z: 0, active: false })
+
+  const skateparkLayout = useMemo(
+    () => (isSkateparkActive ? generateSkateparkLayout(skateparkSeed) : null),
+    [isSkateparkActive, skateparkSeed]
+  )
 
   return (
     <>
-      <AboutCameraRig />
+      <AboutCameraRig
+        isTextDismissed={isTextDismissed}
+        isPaused={isPaused}
+        aspect={aspect}
+      />
       <ParticleField count={420} theme={theme} isPaused={isPaused} />
       <MeshFloor
         theme={theme}
         floorY={ABOUT_FLOOR_Y}
         floorCursorRef={floorCursorRef}
         params={aboutParams}
+        skateparkActive={isSkateparkActive}
       />
       <mesh
         position={[0, ABOUT_FLOOR_Y, -4]}
@@ -109,32 +182,36 @@ const AboutSceneContent: React.FC<{
           floorCursorRef.current.active = false
         }}
       >
-        <planeGeometry args={[28, 24]} />
+        <planeGeometry args={[32, 28]} />
         <meshBasicMaterial transparent={true} opacity={0} depthWrite={false} />
       </mesh>
-      <AboutGlitchField
-        isActive={isGlitching}
-        isPaused={isPaused}
-        duration={glitchDuration}
-        primaryColor={theme.primary}
-        imageProbability={glitchImageRate}
-        bioZ={bioZ}
-        floorY={ABOUT_FLOOR_Y}
-      />
+      {skateparkLayout && (
+        <SkateparkArena
+          layout={skateparkLayout}
+          theme={theme}
+          floorY={ABOUT_FLOOR_Y}
+          isPaused={isPaused}
+        />
+      )}
       <MarbleCascade
         theme={theme}
         specs={marbleSpecs}
         dropTrigger={dropTrigger}
         isPaused={isPaused}
         isGlitching={isGlitching}
+        glitchImageRate={glitchImageRate}
         floorY={ABOUT_FLOOR_Y}
         laneHalfWidth={laneHalfWidth}
         params={aboutParams}
         floorCursorRef={floorCursorRef}
+        mayhemMode={isSkateparkActive}
+        ramps={skateparkLayout?.ramps}
+        acceleratorPads={skateparkLayout?.pads}
       />
       <GravitationalBioText
         theme={theme}
         isPaused={isPaused}
+        isDismissed={isTextDismissed}
         positionY={bioCenterY}
         positionZ={bioZ}
         planeWidth={planeWidth}
@@ -156,17 +233,30 @@ export const AboutSceneCanvas: React.FC<AboutSceneCanvasProps> = ({
   isSleeping = false,
   isPaused = false,
   isGlitching = false,
-  glitchDuration = 360,
   glitchImageRate = 1.0,
+  isTextDismissed = false,
+  isSkateparkActive = false,
+  skateparkSeed = 1337,
+  onPinchOut,
+  onPinchIn,
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null)
   const frameloopMode = isSleeping
     ? 'never'
     : isPaused || targetFps !== null
       ? 'demand'
       : 'always'
 
+  useAboutPinchGesture({
+    containerRef,
+    isPaused,
+    onPinchOut: () => onPinchOut?.(),
+    onPinchIn: () => onPinchIn?.(),
+  })
+
   return (
     <div
+      ref={containerRef}
       data-testid="about-scene-container"
       className="relative w-full h-full overflow-hidden overscroll-none touch-none select-none bg-[#1c1b22]"
     >
@@ -190,8 +280,10 @@ export const AboutSceneCanvas: React.FC<AboutSceneCanvasProps> = ({
             aboutParams={aboutParams}
             isPaused={isPaused}
             isGlitching={isGlitching}
-            glitchDuration={glitchDuration}
             glitchImageRate={glitchImageRate}
+            isTextDismissed={isTextDismissed}
+            isSkateparkActive={isSkateparkActive}
+            skateparkSeed={skateparkSeed}
           />
         </Suspense>
       </Canvas>

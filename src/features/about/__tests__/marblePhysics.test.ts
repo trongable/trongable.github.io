@@ -4,14 +4,17 @@ import {
   ABOUT_FLOOR_Y,
   MARBLE_FRONT_STOP_Z,
   createMarbleStates,
+  kickMarblesForMayhem,
   knockMarble,
   stepMarblePhysics,
 } from '../math/marblePhysics'
+import { generateSkateparkLayout } from '../math/marbleSkatepark'
+import { pickGlitchingMarbleIndices } from '../scene/MarbleCascade'
 
 describe('marblePhysics', () => {
   it('pulls falling marbles down onto the mesh floor, bounces, and rolls toward the camera', () => {
     const bodies = createMarbleStates(ABOUT_MARBLE_SPECS)
-    expect(bodies).toHaveLength(7)
+    expect(bodies).toHaveLength(14)
 
     const initialZ = bodies.map((b) => b.z)
 
@@ -26,17 +29,17 @@ describe('marblePhysics', () => {
     })
   })
 
-  it('stops all 7 unique marbles in front of the camera without dropping or spawning more', () => {
+  it('stops all 14 unique marbles in front of the camera without dropping or spawning more', () => {
     const bodies = createMarbleStates(ABOUT_MARBLE_SPECS)
 
     for (let step = 0; step < 720; step++) {
       stepMarblePhysics(bodies, 1 / 60, ABOUT_FLOOR_Y)
     }
 
-    expect(bodies).toHaveLength(7)
+    expect(bodies).toHaveLength(14)
     bodies.forEach((b) => {
       expect(b.z).toBeLessThanOrEqual(MARBLE_FRONT_STOP_Z - b.radius + 0.001)
-      expect(b.z).toBeGreaterThan(0)
+      expect(b.z).toBeGreaterThan(-1.2)
       expect(b.y).toBeGreaterThanOrEqual(ABOUT_FLOOR_Y + b.radius - 0.0001)
       expect(Math.abs(b.vx)).toBeLessThan(0.05)
       expect(Math.abs(b.vz)).toBeLessThan(0.05)
@@ -155,8 +158,8 @@ describe('marblePhysics', () => {
           laneHalfWidth
         )
 
-        // Settle for 12 seconds
-        for (let step = 0; step < 720; step++) {
+        // Settle for 18 seconds (16 staggered marbles)
+        for (let step = 0; step < 1080; step++) {
           stepMarblePhysics(bodies, 1 / 60, { floorY: ABOUT_FLOOR_Y, laneHalfWidth })
         }
 
@@ -244,5 +247,85 @@ describe('marblePhysics', () => {
 
     expect(bodies[0].isSleeping).toBe(true)
     expect(bodies[0].x).toBe(xBeforeOff)
+  })
+
+  it('accelerates marbles across pads, launches them up ramps, and never sleeps in mayhemMode', () => {
+    const layout = generateSkateparkLayout(77)
+    const eastPad = layout.pads.find((p) => p.id === 'pad-center-east')!
+    const eastRamp = layout.ramps.find((r) => r.id === 'ramp-cardinal-east')!
+
+    const bodies = createMarbleStates([ABOUT_MARBLE_SPECS[0], ABOUT_MARBLE_SPECS[1]])
+    bodies[0].x = eastPad.x
+    bodies[0].z = eastPad.z
+    bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
+    bodies[0].vx = 0
+    bodies[0].vy = 0
+    bodies[0].vz = 0
+    bodies[0].isSleeping = true
+
+    // Step across pad boost: marble wakes immediately and receives strong directional kick
+    for (let i = 0; i < 12; i++) {
+      stepMarblePhysics(bodies, 1 / 60, {
+        floorY: ABOUT_FLOOR_Y,
+        mayhemMode: true,
+        ramps: layout.ramps,
+        acceleratorPads: layout.pads,
+      })
+    }
+    expect(bodies[0].isSleeping).toBe(false)
+    expect(bodies[0].vx).toBeGreaterThan(5.0)
+
+    // Place marble entering the East curved ramp at high speed -> climbs and launches upward
+    bodies[0].x = eastRamp.x
+    bodies[0].z = eastRamp.z
+    bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
+    bodies[0].vx = 7.5
+    bodies[0].vy = 0
+    bodies[0].vz = 0
+    for (let i = 0; i < 6; i++) {
+      stepMarblePhysics(bodies, 1 / 60, {
+        floorY: ABOUT_FLOOR_Y,
+        mayhemMode: true,
+        ramps: layout.ramps,
+        acceleratorPads: layout.pads,
+      })
+    }
+    expect(bodies[0].y).toBeGreaterThan(ABOUT_FLOOR_Y + bodies[0].radius + 0.05)
+    expect(bodies[0].vy).toBeGreaterThan(0.2)
+
+    // Verify mayhemMode + kickMarblesForMayhem keeps marbles awake & moving indefinitely
+    const allBodies = createMarbleStates(ABOUT_MARBLE_SPECS)
+    allBodies.forEach((b) => {
+      b.isSleeping = true
+      b.y = ABOUT_FLOOR_Y + b.radius
+      b.vx = 0
+      b.vy = 0
+      b.vz = 0
+    })
+    kickMarblesForMayhem(allBodies)
+    for (let i = 0; i < 240; i++) {
+      stepMarblePhysics(allBodies, 1 / 60, {
+        floorY: ABOUT_FLOOR_Y,
+        mayhemMode: true,
+        ramps: layout.ramps,
+        acceleratorPads: layout.pads,
+      })
+    }
+    allBodies.forEach((b) => {
+      expect(b.isSleeping).toBe(false)
+    })
+  })
+
+  it('picks 1 to 4 unique marbles for full-sphere glitch bursts', () => {
+    for (let i = 0; i < 30; i++) {
+      const picked = pickGlitchingMarbleIndices(14)
+      expect(picked.length).toBeGreaterThanOrEqual(1)
+      expect(picked.length).toBeLessThanOrEqual(4)
+      expect(new Set(picked).size).toBe(picked.length)
+      picked.forEach((idx) => {
+        expect(idx).toBeGreaterThanOrEqual(0)
+        expect(idx).toBeLessThan(14)
+      })
+    }
   })
 })

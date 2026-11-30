@@ -53,10 +53,14 @@ export const AboutPage: React.FC = () => {
     return randomizeMarbleSpecs(ABOUT_MARBLE_SPECS)
   })
   const [dropTrigger, setDropTrigger] = useState(0)
+  const [isTextDismissed, setIsTextDismissed] = useState(false)
+  const [isSkateparkActive, setIsSkateparkActive] = useState(false)
+  const [skateparkSeed, setSkateparkSeed] = useState<number>(() =>
+    Math.max(1, Math.floor(Math.random() * 100000))
+  )
 
   const {
     isGlitching,
-    glitchDuration,
     glitchInterval,
     setGlitchInterval,
     glitchImageRate,
@@ -78,11 +82,27 @@ export const AboutPage: React.FC = () => {
 
   const handleResetAboutParams = useCallback(() => {
     setAboutParams(DEFAULT_ABOUT_PARAMS)
+    setIsTextDismissed(false)
+    setIsSkateparkActive(false)
   }, [])
 
   const handleRedropMarbles = useCallback(() => {
     setMarbleSpecs(randomizeMarbleSpecs(ABOUT_MARBLE_SPECS))
     setDropTrigger((prev) => prev + 1)
+  }, [])
+
+  const handlePinchOut = useCallback(() => {
+    setIsTextDismissed(true)
+    setIsSkateparkActive(true)
+  }, [])
+
+  const handlePinchIn = useCallback(() => {
+    setIsTextDismissed(false)
+  }, [])
+
+  const handleRegenerateSkatepark = useCallback(() => {
+    setIsSkateparkActive(true)
+    setSkateparkSeed((prev) => (prev * 1103515245 + 12345) >>> 0 || 1337)
   }, [])
 
   const bioParagraphs = useMemo(() => buildBioParagraphs(), [])
@@ -115,8 +135,12 @@ export const AboutPage: React.FC = () => {
           isSleeping={isSleeping}
           isPaused={isAnimationPaused}
           isGlitching={isGlitching && !isAnimationPaused}
-          glitchDuration={glitchDuration}
           glitchImageRate={glitchImageRate}
+          isTextDismissed={isTextDismissed}
+          isSkateparkActive={isSkateparkActive}
+          skateparkSeed={skateparkSeed}
+          onPinchOut={handlePinchOut}
+          onPinchIn={handlePinchIn}
         />
       </div>
 
@@ -166,6 +190,11 @@ export const AboutPage: React.FC = () => {
           onAboutParamChange={handleAboutParamChange}
           onResetAboutParams={handleResetAboutParams}
           onRedropMarbles={handleRedropMarbles}
+          isSkateparkActive={isSkateparkActive}
+          isTextDismissed={isTextDismissed}
+          onToggleSkatepark={(active) => setIsSkateparkActive(active)}
+          onToggleTextDismissed={(dismissed) => setIsTextDismissed(dismissed)}
+          onRegenerateSkatepark={handleRegenerateSkatepark}
           onClose={() => setIsTunerVisible(false)}
           currentThemeId={currentTheme.id}
           currentThemePrimary={currentTheme.primary}

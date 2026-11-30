@@ -1,4 +1,15 @@
 import type { AboutMarbleSpec } from '@/features/about/data/aboutData'
+import {
+  AcceleratorPadSpec,
+  evaluateRampHeight,
+  evaluateRampSlope,
+  RampSpec,
+  SKATEPARK_ARENA_HALF_X,
+  SKATEPARK_ARENA_MAX_Z,
+  SKATEPARK_ARENA_MIN_Z,
+  SKATEPARK_CENTER_X,
+  SKATEPARK_CENTER_Z,
+} from '@/features/about/math/marbleSkatepark'
 
 export const ABOUT_FLOOR_Y = -1.75
 export const MARBLE_GRAVITY = -9.8
@@ -6,7 +17,7 @@ export const MARBLE_FRONT_STOP_Z = 2.28
 export const MARBLE_BACK_STOP_Z = -6.5
 export const MARBLE_PILE_START_Z = 1.15
 export const MARBLE_LANE_HALF_WIDTH = 2.6
-export const MARBLE_PILE_HALF_WIDTH = 1.45
+export const MARBLE_PILE_HALF_WIDTH = 1.65
 const FLOOR_BOUNCE_THRESHOLD = 0.55
 const SPHERE_RESTITUTION_THRESHOLD = 0.75
 const SLEEP_SETTLE_SECONDS = 0.35
@@ -46,6 +57,9 @@ export interface MarblePhysicsOptions {
   gravityWellStrength?: number
   gravityWellRadius?: number
   gravityWellSign?: number // +1 attract (concave), -1 repel (convex)
+  mayhemMode?: boolean
+  ramps?: RampSpec[]
+  acceleratorPads?: AcceleratorPadSpec[]
 }
 
 /**
@@ -81,6 +95,22 @@ export function createMarbleStates(
 function wakeBody(body: MarbleBodyState): void {
   body.isSleeping = false
   body.sleepTimer = 0
+}
+
+/**
+ * Wakes every marble and imparts an immediate skatepark kick so settled piles
+ * scatter cleanly into perpetual ramp-and-pad mayhem.
+ */
+export function kickMarblesForMayhem(bodies: MarbleBodyState[]): void {
+  for (let i = 0; i < bodies.length; i++) {
+    const b = bodies[i]
+    wakeBody(b)
+    b.hasJoinedPile = true
+    const angle = (i / Math.max(1, bodies.length)) * Math.PI * 2 + 0.35
+    b.vx += Math.cos(angle) * 2.8
+    b.vz += Math.sin(angle) * 2.8 - 1.1
+    b.vy = Math.max(b.vy, 1.45 + (i % 3) * 0.45)
+  }
 }
 
 /**
@@ -141,14 +171,24 @@ export function stepMarblePhysics(
   const gravityWellSign = opts?.gravityWellSign ?? -1
   const hasActiveWell = cursorActive && gravityWellStrength > 0.01
 
+  const mayhemMode = opts?.mayhemMode ?? false
+  const ramps = opts?.ramps
+  const acceleratorPads = opts?.acceleratorPads
+  const effectiveFrontStopZ = mayhemMode ? SKATEPARK_ARENA_MAX_Z : frontStopZ
+  const effectiveBackStopZ = mayhemMode ? SKATEPARK_ARENA_MIN_Z : MARBLE_BACK_STOP_Z
+
   const dt = Math.min(Math.max(delta, 0), 0.05)
   if (dt <= 0) return
 
   const len = bodies.length
-  const pileHalfWidth = Math.min(MARBLE_PILE_HALF_WIDTH, Math.max(0.65, laneHalfWidth * 0.65))
+  const pileHalfWidth = Math.min(MARBLE_PILE_HALF_WIDTH, Math.max(0.85, laneHalfWidth * 0.78))
 
   for (let i = 0; i < len; i++) {
     const b = bodies[i]
+
+    if (mayhemMode) {
+      wakeBody(b)
+    }
 
     if (shakeImpulseY > 0.01) {
       wakeBody(b)
@@ -201,13 +241,48 @@ export function stepMarblePhysics(
     if (b.y <= minY) {
       b.y = minY
       if (b.vy < -FLOOR_BOUNCE_THRESHOLD) {
-        const effectiveRestitution = Math.min(0.88, b.restitution * restitutionRatio)
+        const effectiveRestitution = mayhemMode
+          ? Math.min(0.88, Math.max(0.62, b.restitution * restitutionRatio * 1.15))
+          : Math.min(0.88, b.restitution * restitutionRatio)
         b.vy = -b.vy * effectiveRestitution
       } else {
         b.vy = 0
       }
 
-      if (hasActiveTilt) {
+      if (mayhemMode) {
+        // Low skatepark floor rolling drag so marbles carry speed across pads and ramps
+        const parkDamp = Math.exp(-dt * 0.35)
+        b.vx *= parkDamp
+        b.vz *= parkDamp
+
+        // Gentle anti-stall pull toward the nearest pad (or center square) when moving slowly
+        const horizSpeed = Math.hypot(b.vx, b.vz)
+        if (horizSpeed < 1.35 && !hasActiveTilt) {
+          let targetX = SKATEPARK_CENTER_X
+          let targetZ = SKATEPARK_CENTER_Z
+          if (acceleratorPads && acceleratorPads.length > 0) {
+            let bestDistSq = Infinity
+            for (let p = 0; p < acceleratorPads.length; p++) {
+              const pad = acceleratorPads[p]
+              const pdx = pad.x - b.x
+              const pdz = pad.z - b.z
+              const dSq = pdx * pdx + pdz * pdz
+              if (dSq < bestDistSq) {
+                bestDistSq = dSq
+                targetX = pad.x
+                targetZ = pad.z
+              }
+            }
+          }
+          const pullDx = targetX - b.x
+          const pullDz = targetZ - b.z
+          const pullDist = Math.hypot(pullDx, pullDz)
+          if (pullDist > 0.05) {
+            b.vx += (pullDx / pullDist) * 3.8 * dt
+            b.vz += (pullDz / pullDist) * 3.8 * dt
+          }
+        }
+      } else if (hasActiveTilt) {
         const tiltDamp = Math.exp(-dt * 1.1)
         b.vx *= tiltDamp
         b.vz *= tiltDamp
@@ -223,34 +298,148 @@ export function stepMarblePhysics(
       }
     }
 
-    // Soft lateral boundary guide keeping piled marbles centered inside viewport
-    const activeHalfW = b.hasJoinedPile || b.z >= pileStartZ ? pileHalfWidth : laneHalfWidth
+    // Accelerator pads inject strong directional launch speed, immediate entry kick & lane align
+    if (mayhemMode && acceleratorPads && b.y <= minY + 0.32) {
+      for (let p = 0; p < acceleratorPads.length; p++) {
+        const pad = acceleratorPads[p]
+        const dx = b.x - pad.x
+        const dz = b.z - pad.z
+        const along = dx * pad.dirX + dz * pad.dirZ
+        const across = -dx * pad.dirZ + dz * pad.dirX
+        if (
+          Math.abs(along) <= pad.length * 0.5 + b.radius * 0.5 &&
+          Math.abs(across) <= pad.width * 0.5 + b.radius * 0.5
+        ) {
+          const vAlong = b.vx * pad.dirX + b.vz * pad.dirZ
+          const vAcross = -b.vx * pad.dirZ + b.vz * pad.dirX
+
+          // Immediate floor boost + strong continuous thrust along pad arrow direction
+          const minEntryBoost = Math.max(vAlong, 4.6) - vAlong
+          const accelDv =
+            vAlong < pad.targetSpeed
+              ? Math.min(pad.boostAccel * dt, pad.targetSpeed - vAlong)
+              : 0
+          const dvAlong = Math.max(minEntryBoost, accelDv)
+
+          // Snap perpendicular velocity strongly toward the pad axis so marbles launch straight
+          const perpDamped = vAcross * Math.exp(-dt * 9.0) - across * 4.5 * dt
+          const newAlong = vAlong + dvAlong
+          b.vx = pad.dirX * newAlong - pad.dirZ * perpDamped
+          b.vz = pad.dirZ * newAlong + pad.dirX * perpDamped
+        }
+      }
+    }
+
+    // Curved 3D ramp surface collisions, integrated ramp booster thrust & airborne lip launches
+    if (mayhemMode && ramps && ramps.length > 0) {
+      for (let rIdx = 0; rIdx < ramps.length; rIdx++) {
+        const ramp = ramps[rIdx]
+        const dx = b.x - ramp.x
+        const dz = b.z - ramp.z
+        const halfLen = ramp.length * 0.5
+        const along = dx * ramp.dirX + dz * ramp.dirZ
+        const across = -dx * ramp.dirZ + dz * ramp.dirX
+        const halfW = ramp.width * 0.5 + b.radius * 0.35
+
+        if (Math.abs(across) > halfW) continue
+
+        const u = (along + halfLen) / Math.max(0.2, ramp.length)
+        if (u >= -0.02 && u <= 1.02) {
+          const clampedU = Math.max(0, Math.min(1, u))
+          const rampH = evaluateRampHeight(ramp, clampedU)
+          const targetY = floorY + rampH + b.radius
+
+          if (b.y <= targetY + 0.04 && b.y >= floorY + rampH * 0.35) {
+            b.y = targetY
+            const slope = evaluateRampSlope(ramp, clampedU)
+            const invN = 1 / Math.sqrt(slope * slope + 1)
+            const nx = -ramp.dirX * slope * invN
+            const ny = invN
+            const nz = -ramp.dirZ * slope * invN
+            const vDotN = b.vx * nx + b.vy * ny + b.vz * nz
+            if (vDotN < 0) {
+              const bounceScale = vDotN < -2.4 ? 1.25 : 1.0
+              b.vx -= bounceScale * vDotN * nx
+              b.vy -= bounceScale * vDotN * ny
+              b.vz -= bounceScale * vDotN * nz
+            }
+
+            // Ramp-mounted accelerator strip drives the marble strongly up the slope
+            const vHorizAlong = b.vx * ramp.dirX + b.vz * ramp.dirZ
+            const rampAccel = ramp.boostAccel ?? 64
+            const rampTarget = ramp.targetSpeed ?? 13.5
+            if (vHorizAlong >= -0.4 && vHorizAlong < rampTarget) {
+              const stepDv = Math.min(rampAccel * dt, rampTarget - vHorizAlong)
+              b.vx += ramp.dirX * stepDv
+              b.vz += ramp.dirZ * stepDv
+              b.vy = Math.max(b.vy, (vHorizAlong + stepDv) * slope)
+            }
+          }
+        } else if (
+          u > 1.02 &&
+          along <= halfLen + b.radius + 0.06 &&
+          b.y - b.radius < floorY + ramp.height - 0.06
+        ) {
+          // Bounce cleanly off the vertical back wall of the ramp
+          const push = halfLen + b.radius + 0.06 - along
+          b.x += ramp.dirX * push
+          b.z += ramp.dirZ * push
+          const vAlong = b.vx * ramp.dirX + b.vz * ramp.dirZ
+          if (vAlong < 0) {
+            const vRebound = Math.max(-vAlong * 0.78, 1.4) - vAlong
+            b.vx += ramp.dirX * vRebound
+            b.vz += ramp.dirZ * vRebound
+          }
+        }
+      }
+    }
+
+    // Soft lateral boundary guide (tight pile lane in bio mode, full skatepark arena in mayhem mode)
+    const activeHalfW = mayhemMode
+      ? SKATEPARK_ARENA_HALF_X
+      : b.hasJoinedPile || b.z >= pileStartZ
+        ? pileHalfWidth
+        : laneHalfWidth
     const maxLaneX = Math.max(0.45, activeHalfW - b.radius)
     if (b.x > maxLaneX) {
       b.x = maxLaneX
-      b.vx = Math.abs(b.vx) > 0.4 ? -Math.abs(b.vx) * 0.35 : 0
+      if (mayhemMode) {
+        b.vx = -Math.max(Math.abs(b.vx) * 0.78, 0.9)
+      } else {
+        b.vx = Math.abs(b.vx) > 0.4 ? -Math.abs(b.vx) * 0.35 : 0
+      }
     } else if (b.x < -maxLaneX) {
       b.x = -maxLaneX
-      b.vx = Math.abs(b.vx) > 0.4 ? Math.abs(b.vx) * 0.35 : 0
+      if (mayhemMode) {
+        b.vx = Math.max(Math.abs(b.vx) * 0.78, 0.9)
+      } else {
+        b.vx = Math.abs(b.vx) > 0.4 ? Math.abs(b.vx) * 0.35 : 0
+      }
     }
 
-    // Invisible front & back barriers keeping marbles on the visible mesh floor
-    const maxZ = frontStopZ - b.radius
+    // Front & back barriers keeping marbles inside the mesh floor / skatepark perimeter
+    const maxZ = effectiveFrontStopZ - b.radius
     if (b.z > maxZ) {
       b.z = maxZ
       b.hasJoinedPile = true
-      if (b.vz > 0.35) {
-        b.vz = -b.vz * 0.22
+      if (mayhemMode) {
+        b.vz = -Math.max(Math.abs(b.vz) * 0.78, 0.9)
       } else {
-        b.vz = 0
+        if (b.vz > 0.35) {
+          b.vz = -b.vz * 0.22
+        } else {
+          b.vz = 0
+        }
+        b.vx *= 0.72
       }
-      b.vx *= 0.72
     }
 
-    const minZ = MARBLE_BACK_STOP_Z + b.radius
+    const minZ = effectiveBackStopZ + b.radius
     if (b.z < minZ) {
       b.z = minZ
-      if (b.vz < -0.35) {
+      if (mayhemMode) {
+        b.vz = Math.max(Math.abs(b.vz) * 0.78, 0.9)
+      } else if (b.vz < -0.35) {
         b.vz = Math.abs(b.vz) * 0.3
       } else {
         b.vz = 0
@@ -289,7 +478,7 @@ export function stepMarblePhysics(
           const nz = dz / dist
 
           // Propagate pile membership backward when colliding with a marble already in the pile
-          if ((a.hasJoinedPile || b.hasJoinedPile) && (a.z > -0.2 || b.z > -0.2)) {
+          if (a.hasJoinedPile || b.hasJoinedPile) {
             a.hasJoinedPile = true
             b.hasJoinedPile = true
           }
@@ -332,8 +521,8 @@ export function stepMarblePhysics(
             if (!a.isSleeping) a.y = Math.max(minYA, a.y + deficit)
           }
 
-          const maxZA = frontStopZ - a.radius
-          const maxZB = frontStopZ - b.radius
+          const maxZA = effectiveFrontStopZ - a.radius
+          const maxZB = effectiveFrontStopZ - b.radius
           if (!a.isSleeping && a.z > maxZA) {
             const excess = a.z - maxZA
             a.z = maxZA
@@ -365,12 +554,14 @@ export function stepMarblePhysics(
 
               if (isRestingContact) {
                 if (!a.isSleeping) {
-                  a.vx *= 0.88
-                  a.vz *= 0.88
+                  a.vx *= 0.72
+                  a.vy *= 0.85
+                  a.vz *= 0.72
                 }
                 if (!b.isSleeping) {
-                  b.vx *= 0.88
-                  b.vz *= 0.88
+                  b.vx *= 0.72
+                  b.vy *= 0.85
+                  b.vz *= 0.72
                 }
               }
 
@@ -384,14 +575,15 @@ export function stepMarblePhysics(
   }
 
   // Sleep latch: once a marble in the pile stays calm for SLEEP_SETTLE_SECONDS, lock it still
-  if (!hasActiveTilt) {
+  // Disabled in mayhemMode so marbles never rest
+  if (!hasActiveTilt && !mayhemMode) {
     for (let i = 0; i < len; i++) {
       const b = bodies[i]
       if (b.isSleeping) continue
 
       if (b.hasJoinedPile) {
         const horizSpeed = Math.hypot(b.vx, b.vz)
-        if (horizSpeed < 0.06 && Math.abs(b.vy) < 0.24) {
+        if (horizSpeed < 0.14 && Math.abs(b.vy) < 0.30) {
           b.vx *= 0.75
           b.vz *= 0.75
           b.sleepTimer += dt

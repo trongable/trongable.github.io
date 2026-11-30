@@ -30,10 +30,14 @@ uniform float uFisheye;
 uniform float uSwirlIntensity;
 uniform float uGloss;
 
-// Glitch chromatic aberration & flicker uniforms
+// Glitch full-sphere chromatic aberration, scanlines, and corruption uniforms
 uniform vec2 uGlitchOffset;
 uniform float uGlitchIntensity;
 uniform vec3 uGlitchTint;
+uniform vec3 uGlitchSecondaryTint;
+uniform float uGlitchSeed;
+uniform sampler2D uGlitchMap;
+uniform bool uHasGlitchMap;
 
 varying vec3 vWorldNormal;
 varying vec3 vViewNormal;
@@ -41,6 +45,10 @@ varying vec3 vViewDir;
 varying vec3 vLocalPos;
 
 const float PI = 3.14159265359;
+
+float glitchHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7)) + uGlitchSeed * 19.37) * 43758.5453123);
+}
 
 vec2 mirrorRepeatUv(vec2 uv) {
   return abs(mod(uv - 1.0, 2.0) - 1.0);
@@ -107,7 +115,21 @@ void main() {
   vec3 V = normalize(vViewDir);
   vec3 lp = normalize(vLocalPos);
 
+  float sphereLon = atan(lp.x, lp.z);
+  float sphereLat = asin(clamp(lp.y, -1.0, 1.0));
+  vec2 sphereUv = vec2(sphereLon / (2.0 * PI) + 0.5, sphereLat / PI + 0.5);
+
   vec2 photoUv = computeWrappedUv(N, Nv, V, lp);
+  float sliceShift = 0.0;
+  float bandIdx = floor(sphereUv.y * 16.0);
+  if (uGlitchIntensity > 0.001) {
+    float bandRoll = glitchHash(vec2(bandIdx, floor(uGlitchSeed * 10.0)));
+    if (bandRoll > 0.52) {
+      sliceShift = (bandRoll - 0.72) * 0.65 * uGlitchIntensity;
+      photoUv = mirrorRepeatUv(photoUv + vec2(sliceShift, 0.0));
+    }
+  }
+
   vec3 reflectedPhoto = samplePhotoWithAberration(photoUv);
 
   float ndotv = max(dot(N, V), 0.0);
@@ -140,7 +162,28 @@ void main() {
   vec3 finalColor = baseOrnament + vec3(specPrimary) + rimColor * (specSecondary + fresnel * 0.52 * uGloss);
 
   if (uGlitchIntensity > 0.001) {
-    finalColor = mix(finalColor, finalColor * uGlitchTint, clamp(uGlitchIntensity * 0.65, 0.0, 0.75));
+    // Full-sphere cyber glitch wrap across all 360 deg of longitude and latitude
+    vec2 tileCoord = vec2(mod(floor(sphereUv.x * 12.0 + sliceShift * 4.0), 12.0), floor(sphereUv.y * 8.0));
+    float tileRoll = glitchHash(tileCoord);
+    float scanline = step(0.55, fract(sphereUv.y * 42.0 + uGlitchSeed * 3.0));
+
+    if (uHasGlitchMap) {
+      vec2 memUv = mirrorRepeatUv(vec2(sphereUv.x * 2.0 + sliceShift, sphereUv.y * 1.4));
+      vec3 mem = texture2D(uGlitchMap, memUv).rgb;
+      float memLuma = dot(mem, vec3(0.299, 0.587, 0.114));
+      float memContrast = clamp((memLuma - 0.5) * 1.65 + 0.5, 0.0, 1.0);
+      finalColor = mix(finalColor, vec3(memContrast) * uGlitchTint, 0.52 * uGlitchIntensity);
+    }
+
+    if (tileRoll > 0.78) {
+      finalColor = mix(finalColor, uGlitchTint * 1.15, 0.75 * uGlitchIntensity);
+    } else if (tileRoll > 0.56) {
+      finalColor = mix(finalColor, 1.0 - finalColor, 0.8 * uGlitchIntensity);
+    } else if (tileRoll > 0.38) {
+      finalColor = mix(finalColor, finalColor * uGlitchSecondaryTint, 0.65 * uGlitchIntensity);
+    }
+
+    finalColor = mix(finalColor, finalColor * (0.65 + 0.55 * uGlitchTint), scanline * 0.35 * uGlitchIntensity);
   }
 
   gl_FragColor = vec4(clamp(finalColor, 0.0, 1.0), 1.0);
