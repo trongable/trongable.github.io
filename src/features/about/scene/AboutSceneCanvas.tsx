@@ -102,6 +102,7 @@ const AboutSceneContent: React.FC<{
   isTextDismissed: boolean
   isSkateparkActive: boolean
   skateparkSeed: number
+  onTriggerMayhem?: () => void
 }> = ({
   theme,
   marbleSpecs,
@@ -113,6 +114,7 @@ const AboutSceneContent: React.FC<{
   isTextDismissed,
   isSkateparkActive,
   skateparkSeed,
+  onTriggerMayhem,
 }) => {
   const { size } = useThree()
   const cssWidth = size?.width || 1280
@@ -207,11 +209,13 @@ const AboutSceneContent: React.FC<{
         mayhemMode={isSkateparkActive}
         ramps={skateparkLayout?.ramps}
         acceleratorPads={skateparkLayout?.pads}
+        onTriggerMayhem={onTriggerMayhem}
       />
       <GravitationalBioText
         theme={theme}
         isPaused={isPaused}
         isDismissed={isTextDismissed}
+        backdropActive={isSkateparkActive}
         positionY={bioCenterY}
         positionZ={bioZ}
         planeWidth={planeWidth}
@@ -284,6 +288,7 @@ export const AboutSceneCanvas: React.FC<AboutSceneCanvasProps> = ({
             isTextDismissed={isTextDismissed}
             isSkateparkActive={isSkateparkActive}
             skateparkSeed={skateparkSeed}
+            onTriggerMayhem={onPinchOut}
           />
         </Suspense>
       </Canvas>

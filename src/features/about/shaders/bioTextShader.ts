@@ -72,6 +72,9 @@ uniform float uSwellRingOpacity;
 uniform float uSwellGlowOpacity;
 uniform float uTextSharpness;
 uniform float uGlobalOpacity;
+uniform float uAspect;
+uniform vec4 uContentUvRect; // (uMin, vMin, uMax, vMax)
+uniform float uBackdropStrength;
 
 varying vec2 vUv;
 varying float vSwell;
@@ -118,15 +121,42 @@ void main() {
   float ringDist = abs(vDist - uSwellRadius * 0.78);
   float eventRim = exp(-(ringDist * ringDist) / (2.0 * 0.045 * 0.045)) * uSwellStrength * uSwellRingOpacity;
   float coreGlow = clamp(vSwell, 0.0, 1.0) * uSwellGlowOpacity;
+  float glowAlpha = clamp(eventRim + coreGlow, 0.0, 1.0);
 
-  float bgAlpha = eventRim + coreGlow;
-  float finalAlpha = clamp(contentAlpha + bgAlpha * (1.0 - contentAlpha), 0.0, 1.0);
-  finalAlpha *= clamp(uGlobalOpacity, 0.0, 1.0);
+  // Feathered translucent dark backdrop behind text & social icons (deforms with radial lensing via vUv)
+  float backdropAlpha = 0.0;
+  if (uBackdropStrength > 0.001 && uContentUvRect.z > uContentUvRect.x) {
+    vec2 rectCenter = 0.5 * (uContentUvRect.xy + uContentUvRect.zw);
+    vec2 rectHalf = 0.5 * (uContentUvRect.zw - uContentUvRect.xy);
+    vec2 p = vec2((vUv.x - rectCenter.x) * uAspect, vUv.y - rectCenter.y);
+    vec2 b = vec2(rectHalf.x * uAspect, rectHalf.y) + vec2(0.005, 0.005);
+    vec2 q = abs(p) - b;
+    float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.08;
+    float linearFeather = 1.0 - smoothstep(-0.07, 0.25, sdf);
+    float feather = pow(linearFeather, 1.55);
+    float edgeGuard =
+      smoothstep(0.0, 0.07, vUv.x) *
+      smoothstep(1.0, 0.93, vUv.x) *
+      smoothstep(0.0, 0.07, vUv.y) *
+      smoothstep(1.0, 0.93, vUv.y);
+    backdropAlpha = feather * edgeGuard * 0.76 * clamp(uBackdropStrength, 0.0, 1.0);
+  }
+
+  vec3 bgColor = mix(uPrimaryColor, uHighlightColor, 0.5) * 0.75;
+  vec3 darkColor = vec3(0.011, 0.010, 0.015);
+  float underAlpha = clamp(glowAlpha + backdropAlpha * (1.0 - glowAlpha), 0.0, 1.0);
+  vec3 underRgb = underAlpha > 0.0001
+    ? (bgColor * glowAlpha + darkColor * backdropAlpha * (1.0 - glowAlpha)) / underAlpha
+    : darkColor;
+
+  float outAlpha = clamp(contentAlpha + underAlpha * (1.0 - contentAlpha), 0.0, 1.0);
+  float finalAlpha = outAlpha * clamp(uGlobalOpacity, 0.0, 1.0);
 
   if (finalAlpha < 0.004) discard;
 
-  vec3 bgColor = mix(uPrimaryColor, uHighlightColor, 0.5) * 0.75;
-  vec3 finalRgb = mix(bgColor, crestColor, clamp(contentAlpha / max(finalAlpha, 0.001), 0.0, 1.0));
+  vec3 finalRgb = outAlpha > 0.0001
+    ? (crestColor * contentAlpha + underRgb * underAlpha * (1.0 - contentAlpha)) / outAlpha
+    : crestColor;
 
   gl_FragColor = vec4(finalRgb, finalAlpha);
   #include <colorspace_fragment>
@@ -142,6 +172,7 @@ export interface SocialUvRegion {
 export interface BioTextureLayout {
   texture: THREE.CanvasTexture | null
   linkUvRect: [number, number, number, number]
+  contentUvRect: [number, number, number, number]
   socialRegions: SocialUvRegion[]
   aspect: number
 }
@@ -314,7 +345,13 @@ export function buildBioCanvasTexture(
   }))
 
   if (typeof document === 'undefined') {
-    return { texture: null, linkUvRect: fallbackRect, socialRegions: fallbackSocials, aspect }
+    return {
+      texture: null,
+      linkUvRect: fallbackRect,
+      contentUvRect: fallbackRect,
+      socialRegions: fallbackSocials,
+      aspect,
+    }
   }
 
   const canvas = document.createElement('canvas')
@@ -322,7 +359,13 @@ export function buildBioCanvasTexture(
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) {
-    return { texture: null, linkUvRect: fallbackRect, socialRegions: fallbackSocials, aspect }
+    return {
+      texture: null,
+      linkUvRect: fallbackRect,
+      contentUvRect: fallbackRect,
+      socialRegions: fallbackSocials,
+      aspect,
+    }
   }
 
   ctx.clearRect(0, 0, width, height)
@@ -420,6 +463,11 @@ export function buildBioCanvasTexture(
   let linkMinY = Infinity
   let linkMaxY = -Infinity
 
+  let contentMinX = Infinity
+  let contentMaxX = -Infinity
+  let contentMinY = Infinity
+  let contentMaxY = -Infinity
+
   ctx.fillStyle = '#ffffff'
   ctx.strokeStyle = '#ffffff'
   ctx.lineWidth = Math.max(2, 2.2 * scale)
@@ -428,6 +476,11 @@ export function buildBioCanvasTexture(
     const baselineY = topOffset + line.y
     for (const word of line.words) {
       ctx.fillText(word.text, word.x, baselineY)
+
+      contentMinX = Math.min(contentMinX, word.x)
+      contentMaxX = Math.max(contentMaxX, word.x + word.width)
+      contentMinY = Math.min(contentMinY, baselineY - fontSize * 0.9)
+      contentMaxY = Math.max(contentMaxY, baselineY + fontSize * 0.3)
 
       if (word.isLink) {
         const underlineY = baselineY + Math.round(7 * scale)
@@ -454,6 +507,11 @@ export function buildBioCanvasTexture(
     const centerX = width * 0.5 + (idx - (ABOUT_SOCIAL_LINKS.length - 1) * 0.5) * iconSpacing
     drawSocialGlyphAt(ctx, link.id, centerX, iconCenterY, iconSize)
 
+    contentMinX = Math.min(contentMinX, centerX - iconSize * 0.5)
+    contentMaxX = Math.max(contentMaxX, centerX + iconSize * 0.5)
+    contentMinY = Math.min(contentMinY, iconCenterY - iconSize * 0.5)
+    contentMaxY = Math.max(contentMaxY, iconCenterY + iconSize * 0.5)
+
     const halfBox = iconSize * 0.5 + iconHitPad
     const uMin = THREE.MathUtils.clamp((centerX - halfBox) / width, 0, 1)
     const uMax = THREE.MathUtils.clamp((centerX + halfBox) / width, 0, 1)
@@ -476,6 +534,16 @@ export function buildBioCanvasTexture(
     linkUvRect = [uMin, vMin, uMax, vMax]
   }
 
+  let contentUvRect: [number, number, number, number] = fallbackRect
+  if (Number.isFinite(contentMinX)) {
+    contentUvRect = [
+      THREE.MathUtils.clamp(contentMinX / width, 0, 1),
+      THREE.MathUtils.clamp(1 - contentMaxY / height, 0, 1),
+      THREE.MathUtils.clamp(contentMaxX / width, 0, 1),
+      THREE.MathUtils.clamp(1 - contentMinY / height, 0, 1),
+    ]
+  }
+
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.NoColorSpace
   texture.generateMipmaps = true
@@ -483,5 +551,5 @@ export function buildBioCanvasTexture(
   texture.magFilter = THREE.LinearFilter
   texture.needsUpdate = true
 
-  return { texture, linkUvRect, socialRegions, aspect }
+  return { texture, linkUvRect, contentUvRect, socialRegions, aspect }
 }

@@ -66,7 +66,7 @@ export function buildBioParagraphs(referenceDate: Date = new Date()): BioParagra
   return [
     [
       {
-        text: `i'm trong nguyen. i'm a software engineer and have been programming for ${totalYears} years total, ${proYears} by trade.`,
+        text: `i'm trong nguyen. i'm a software engineer programming for ${totalYears} years total and ${proYears} years by trade.`,
       },
     ],
     [
@@ -83,7 +83,7 @@ export function buildBioParagraphs(referenceDate: Date = new Date()): BioParagra
     ],
     [
       {
-        text: "after years of professionally building usable software, this website isn't meant to be that. it's made purely as a form of self expression, showcasing my interests as well as serving as a personal archive while drawing inspiration from those interests.",
+        text: "after years of professionally building usable software, this website isn't meant to be that. it's made as a form of self expression, showcasing my interests, drawing inspiration from them, and serving as a personal archive.",
       },
     ],
   ]

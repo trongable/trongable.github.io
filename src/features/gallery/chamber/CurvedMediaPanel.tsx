@@ -3,22 +3,22 @@ import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import { Text } from '@react-three/drei'
 import { useTheme } from '@/context/ThemeContext'
-import {
-  GalleryItem,
-  computePanelSphericalAngles,
-  computeSphericalPosition,
-} from '@/features/gallery/data/galleryData'
+import { GalleryItem } from '@/features/gallery/data/galleryData'
 import type { WallSlotSpec } from '@/features/gallery/data/galleryLayout'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
 import {
   SCREEN_VERTEX_SHADER,
   SCREEN_FRAGMENT_SHADER,
   buildCurvedPanelGeometries,
-  createFallbackPanelTexture,
 } from '@/features/gallery/chamber/panelShader'
+import {
+  computePanelDimensions,
+  computePanelSphereAnchor,
+  computeWallSlotTransform,
+} from '@/features/gallery/chamber/panelLayoutMath'
+import { usePanelTexture } from '@/features/gallery/chamber/usePanelTexture'
+import { usePanelTitleScramble } from '@/features/gallery/chamber/usePanelTitleScramble'
 import { usePanelMotion } from '@/features/gallery/chamber/usePanelMotion'
-import { scrambleGlyphs } from '@/utils/glyphUtils'
-import { preloadAndDecodeImage } from '@/utils/imagePreload'
 
 export interface CurvedMediaPanelProps {
   video: GalleryItem
@@ -87,8 +87,6 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
 
   const [isHovered, setIsHovered] = useState(false)
   const effectiveFocused = typeof isFocused === 'boolean' ? isFocused : isHovered
-  const [displayTitle, setDisplayTitle] = useState(video.title.toLowerCase())
-  const scrambleTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const screenUniforms = useMemo(
     () => ({
@@ -112,72 +110,29 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     }
   }, [themeColorHex, screenUniforms])
 
-  const { panelWidth, panelHeight } = useMemo(() => {
-    if (video.type === 'video') {
-      return { panelWidth: 1.60, panelHeight: 0.90 }
-    }
-    const h = video.aspectRatio >= 1 ? 1.08 : 1.20
-    const w = Math.round(h * video.aspectRatio * 100) / 100
-    return { panelWidth: w, panelHeight: h }
-  }, [video.type, video.aspectRatio])
+  const { panelWidth, panelHeight } = useMemo(
+    () => computePanelDimensions(video.type, video.aspectRatio),
+    [video.type, video.aspectRatio]
+  )
 
-  const { initialPosition, initialQuaternion, Rh } = useMemo(() => {
-    const { azimuthDeg, elevationDeg } = computePanelSphericalAngles(
-      video,
-      arcDegrees,
-      sphereRadius,
-      rowSeparation
-    )
-    const phiRad = THREE.MathUtils.degToRad(elevationDeg)
-    const horizRadius = sphereRadius * Math.cos(phiRad)
-
-    const pos = computeSphericalPosition(sphereRadius, azimuthDeg, elevationDeg)
-    const dummy = new THREE.Object3D()
-    dummy.position.copy(pos)
-    dummy.lookAt(0, 0, 0)
-    return {
-      initialPosition: pos,
-      initialQuaternion: dummy.quaternion.clone(),
-      Rh: horizRadius,
-    }
-  }, [
-    video,
-    sphereRadius,
-    arcDegrees,
-    rowSeparation,
-  ])
+  const { initialPosition, initialQuaternion, Rh } = useMemo(
+    () => computePanelSphereAnchor(video, arcDegrees, sphereRadius, rowSeparation),
+    [video, sphereRadius, arcDegrees, rowSeparation]
+  )
 
   const wallRadius = sphereRadius + 0.3
-  const { wallPosition, wallQuaternion, coverUvScale } = useMemo(() => {
-    if (!wallSlot) {
-      return {
-        wallPosition: initialPosition,
-        wallQuaternion: initialQuaternion,
-        coverUvScale: { x: 1, y: 1 },
-      }
-    }
-    const wPos = computeSphericalPosition(wallRadius, wallSlot.azimuthDeg, wallSlot.elevationDeg)
-    const dummy = new THREE.Object3D()
-    dummy.position.copy(wPos)
-    dummy.lookAt(0, 0, 0)
-
-    const phiRad = THREE.MathUtils.degToRad(wallSlot.elevationDeg)
-    const cellAspect = Math.max(
-      0.2,
-      (wallSlot.cellHalfAzimDeg * Math.cos(phiRad)) / Math.max(0.1, wallSlot.cellHalfElevDeg)
-    )
-    const mediaAspect = panelWidth / panelHeight
-    const uvScale =
-      mediaAspect < cellAspect
-        ? { x: 1.0, y: mediaAspect / cellAspect }
-        : { x: cellAspect / mediaAspect, y: 1.0 }
-
-    return {
-      wallPosition: wPos,
-      wallQuaternion: dummy.quaternion.clone(),
-      coverUvScale: uvScale,
-    }
-  }, [wallSlot, wallRadius, initialPosition, initialQuaternion, panelWidth, panelHeight])
+  const { wallPosition, wallQuaternion, coverUvScale } = useMemo(
+    () =>
+      computeWallSlotTransform(
+        wallSlot,
+        wallRadius,
+        initialPosition,
+        initialQuaternion,
+        panelWidth,
+        panelHeight
+      ),
+    [wallSlot, wallRadius, initialPosition, initialQuaternion, panelWidth, panelHeight]
+  )
 
   const panelGeos = useMemo(
     () => buildCurvedPanelGeometries(panelWidth, panelHeight, Rh, video.type, wallSlot, wallRadius),
@@ -185,50 +140,13 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
   )
   const { screenGeo, borderGeo, reticleGeo, playRingGeo, playTriangleGeo } = panelGeos
 
-  const [texture, setTexture] = useState<THREE.Texture | null>(null)
-
-  useEffect(() => {
-    let active = true
-    const fallbackTex = createFallbackPanelTexture()
-    if (fallbackTex && active) setTexture(fallbackTex)
-
-    if (typeof Image !== 'undefined') {
-      const loader = new THREE.TextureLoader()
-      loader.setCrossOrigin('anonymous')
-      const targetUrl = video.thumbnailUrl || video.imageUrl
-      loader.load(
-        targetUrl,
-        (loadedTex) => {
-          if (!active) {
-            loadedTex.dispose()
-            return
-          }
-          // Keep NoColorSpace (GL_RGBA8) so GPU mipmaps average in sRGB space without linear-light shadow lifting
-          loadedTex.colorSpace = THREE.NoColorSpace
-          loadedTex.generateMipmaps = true
-          loadedTex.minFilter = THREE.LinearMipmapLinearFilter
-          loadedTex.magFilter = THREE.LinearFilter
-          loadedTex.anisotropy = maxAnisotropy
-          setTexture(loadedTex)
-        },
-        undefined,
-        () => {}
-      )
-    }
-
-    return () => {
-      active = false
-    }
-  }, [video.thumbnailUrl, video.imageUrl, maxAnisotropy])
-
-  useEffect(() => {
-    screenUniforms.uMap.value = texture
-    screenUniforms.uHasMap.value = Boolean(texture)
-    if (screenMatRef.current?.uniforms) {
-      screenMatRef.current.uniforms.uMap.value = texture
-      screenMatRef.current.uniforms.uHasMap.value = Boolean(texture)
-    }
-  }, [texture, screenUniforms])
+  const texture = usePanelTexture({
+    thumbnailUrl: video.thumbnailUrl,
+    imageUrl: video.imageUrl,
+    maxAnisotropy,
+    screenUniforms,
+    screenMatRef,
+  })
 
   // Explicit WebGL resource disposal & cursor reset on unmount
   useEffect(() => {
@@ -245,48 +163,20 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
       reticleMatRef.current?.dispose()
       playRingMatRef.current?.dispose()
       playTriMatRef.current?.dispose()
-      if (scrambleTimerRef.current) clearInterval(scrambleTimerRef.current)
       if (typeof document !== 'undefined') {
         document.body.style.cursor = 'default'
       }
     }
   }, [screenGeo, borderGeo, reticleGeo, playRingGeo, playTriangleGeo, texture])
 
-  // Trigger glyph scramble + photo pre-decode whenever focus activates
-  useEffect(() => {
-    if (scrambleTimerRef.current) {
-      clearInterval(scrambleTimerRef.current)
-      scrambleTimerRef.current = null
-    }
-
-    if (!effectiveFocused || isDimmed) {
-      setDisplayTitle(video.title.toLowerCase())
-      return
-    }
-
-    if (video.type === 'photo') {
-      preloadAndDecodeImage(video.hqImageUrl || video.imageUrl)
-    }
-
-    let iter = 0
-    scrambleTimerRef.current = setInterval(() => {
-      iter++
-      const progress = iter / 8
-      setDisplayTitle(scrambleGlyphs(video.title.toLowerCase(), progress).toLowerCase())
-      if (iter >= 8 && scrambleTimerRef.current) {
-        clearInterval(scrambleTimerRef.current)
-        scrambleTimerRef.current = null
-        setDisplayTitle(video.title.toLowerCase())
-      }
-    }, 40)
-
-    return () => {
-      if (scrambleTimerRef.current) {
-        clearInterval(scrambleTimerRef.current)
-        scrambleTimerRef.current = null
-      }
-    }
-  }, [effectiveFocused, isDimmed, video.title, video.type, video.hqImageUrl, video.imageUrl])
+  const displayTitle = usePanelTitleScramble({
+    title: video.title,
+    type: video.type,
+    hqImageUrl: video.hqImageUrl,
+    imageUrl: video.imageUrl,
+    effectiveFocused,
+    isDimmed,
+  })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handlePointerEnter = (e: any) => {

@@ -26,6 +26,7 @@ describe('marblePhysics', () => {
       expect(b.y).toBeGreaterThanOrEqual(ABOUT_FLOOR_Y + b.radius - 0.0001)
       expect(b.z).toBeGreaterThan(initialZ[idx])
       expect(b.rotX).toBeGreaterThan(0)
+      expect(Math.hypot(b.qx, b.qy, b.qz, b.qw)).toBeCloseTo(1, 5)
     })
   })
 
@@ -314,6 +315,73 @@ describe('marblePhysics', () => {
     allBodies.forEach((b) => {
       expect(b.isSleeping).toBe(false)
     })
+  })
+
+  it('rolls accurately without sliding at very slow sub-millimeter-per-frame speeds', () => {
+    const spec = { ...ABOUT_MARBLE_SPECS[0], swirlPhase: 1.35, radius: 0.25 }
+    const bodies = createMarbleStates([spec])
+    const b = bodies[0]
+    b.x = 0
+    b.y = ABOUT_FLOOR_Y + b.radius
+    b.z = 1.5
+    b.vx = 0.015
+    b.vy = 0
+    b.vz = 0.015
+    b.hasJoinedPile = true
+    b.isSleeping = false
+
+    const startQx = b.qx
+    const startQy = b.qy
+    const startQz = b.qz
+    const startQw = b.qw
+    const startX = b.x
+    const startZ = b.z
+
+    // Step at 120Hz so per-frame displacement (~0.00018) is well below the old 0.0005 deadzone
+    for (let i = 0; i < 10; i++) {
+      stepMarblePhysics(bodies, 1 / 120, { floorY: ABOUT_FLOOR_Y })
+    }
+
+    const totalDist = Math.hypot(b.x - startX, b.z - startZ)
+    expect(totalDist).toBeGreaterThan(0.0004)
+    expect(totalDist).toBeLessThan(0.01)
+
+    const dot = Math.abs(startQx * b.qx + startQy * b.qy + startQz * b.qz + startQw * b.qw)
+    const rotatedAngle = 2 * Math.acos(Math.min(1, dot))
+    expect(rotatedAngle).toBeCloseTo(totalDist / b.radius, 3)
+  })
+
+  it('rotates strictly around the world perpendicular axis regardless of initial swirlPhase', () => {
+    const spec = { ...ABOUT_MARBLE_SPECS[0], swirlPhase: Math.PI * 0.7, radius: 0.3 }
+    const bodies = createMarbleStates([spec])
+    const b = bodies[0]
+    b.x = 0
+    b.y = ABOUT_FLOOR_Y + b.radius
+    b.z = 1.5
+    b.vx = 1.8
+    b.vy = 0
+    b.vz = 0
+    b.forwardSpeed = 0
+    b.hasJoinedPile = true
+    b.isSleeping = false
+
+    const startX = b.x
+    const startQ = { x: b.qx, y: b.qy, z: b.qz, w: b.qw }
+
+    stepMarblePhysics(bodies, 1 / 60, { floorY: ABOUT_FLOOR_Y })
+
+    const dx = b.x - startX
+    expect(dx).toBeGreaterThan(0.01)
+    // Pure +X motion rolls strictly around world -Z: deltaQ = b.q * inv(startQ)
+    const dqX = b.qx * startQ.w - b.qw * startQ.x - b.qy * startQ.z + b.qz * startQ.y
+    const dqY = b.qy * startQ.w - b.qw * startQ.y - b.qz * startQ.x + b.qx * startQ.z
+    const dqZ = b.qz * startQ.w - b.qw * startQ.z - b.qx * startQ.y + b.qy * startQ.x
+    const dqW = b.qw * startQ.w + b.qx * startQ.x + b.qy * startQ.y + b.qz * startQ.z
+    const expectedAngle = dx / b.radius
+    expect(Math.abs(dqX)).toBeLessThan(1e-4)
+    expect(Math.abs(dqY)).toBeLessThan(1e-4)
+    expect(dqZ).toBeLessThan(0)
+    expect(2 * Math.atan2(Math.abs(dqZ), dqW)).toBeCloseTo(expectedAngle, 4)
   })
 
   it('picks 1 to 4 unique marbles for full-sphere glitch bursts', () => {

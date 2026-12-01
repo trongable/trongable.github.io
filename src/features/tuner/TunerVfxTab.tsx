@@ -2,6 +2,7 @@ import React from 'react'
 import { ThemeId, THEME_PALETTES, THEME_IDS } from '@/context/ThemeContext'
 import type { PowerMode } from '@/hooks/usePowerManager'
 import { isValidHex, normalizeHex } from '@/utils/colorUtils'
+import { TunerCheckbox, TunerSlider } from '@/features/tuner/TunerControls'
 
 interface TunerVfxTabProps {
   currentThemeId: ThemeId
@@ -145,60 +146,43 @@ export const TunerVfxTab: React.FC<TunerVfxTabProps> = ({
 
         {/* Lock Theme Toggle */}
         {onToggleThemeLock && (
-          <label className="flex items-center gap-2 cursor-pointer pt-2 text-[10px] opacity-80 hover:opacity-100">
-            <input
-              type="checkbox"
-              checked={isThemeLocked}
-              onChange={(e) => onToggleThemeLock(e.target.checked)}
-              className="accent-[var(--theme-primary)]"
-              aria-label="Lock Theme"
-            />
-            <span>Lock theme (prevent glitch mutations)</span>
-          </label>
+          <TunerCheckbox
+            label="Lock theme (prevent glitch mutations)"
+            ariaLabel="Lock Theme"
+            checked={isThemeLocked}
+            onChange={onToggleThemeLock}
+            className="flex items-center gap-2 cursor-pointer pt-2 text-[10px] opacity-80 hover:opacity-100"
+          />
         )}
       </div>
 
-      {/* Glitch Frequency / Interval */}
-      <div>
-        <div className="flex justify-between mb-1 text-[11px]">
-          <span>Glitch Interval</span>
-          <span>{glitchInterval}s</span>
-        </div>
-        <input
-          type="range"
-          min="2"
-          max="20"
-          step="1"
-          value={glitchInterval}
-          onChange={(e) => onGlitchIntervalChange?.(parseInt(e.target.value, 10))}
-          className="w-full accent-[var(--theme-primary)] cursor-pointer"
-          aria-label="Glitch Interval"
-        />
-        <span className="text-[9px] opacity-60 block mt-0.5">
-          Interval between periodic glitches (2s–20s)
-        </span>
-      </div>
+      <TunerSlider
+        label="Glitch Interval"
+        ariaLabel="Glitch Interval"
+        valueDisplay={`${glitchInterval}s`}
+        valueClassName=""
+        min="2"
+        max="20"
+        step="1"
+        value={glitchInterval}
+        onChange={(v) => onGlitchIntervalChange?.(v)}
+        integer
+        description="Interval between periodic glitches (2s–20s)"
+      />
 
-      {/* Memory Picture Rate */}
-      <div>
-        <div className="flex justify-between mb-1 text-[11px]">
-          <span>Memory Picture Rate</span>
-          <span>{Math.round(imageRate * 100)}%</span>
-        </div>
-        <input
-          type="range"
-          min="0"
-          max="100"
-          step="5"
-          value={Math.round(imageRate * 100)}
-          onChange={(e) => onImageRateChange?.(parseInt(e.target.value, 10) / 100)}
-          className="w-full accent-[var(--theme-primary)] cursor-pointer"
-          aria-label="Memory Picture Rate"
-        />
-        <span className="text-[9px] opacity-60 block mt-0.5">
-          Chance of distorted memory photo during glitches
-        </span>
-      </div>
+      <TunerSlider
+        label="Memory Picture Rate"
+        ariaLabel="Memory Picture Rate"
+        valueDisplay={`${Math.round(imageRate * 100)}%`}
+        valueClassName=""
+        min="0"
+        max="100"
+        step="5"
+        value={Math.round(imageRate * 100)}
+        onChange={(v) => onImageRateChange?.(v / 100)}
+        integer
+        description="Chance of distorted memory photo during glitches"
+      />
 
       {/* Power & Performance Manager */}
       <div className="pt-2 border-t border-[var(--theme-primary)]/20">

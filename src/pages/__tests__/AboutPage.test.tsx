@@ -49,7 +49,7 @@ describe('AboutPage Component', () => {
 
     const { totalYears, proYears } = computeBioStats()
     const bioArticle = screen.getByRole('article', { name: 'Bio' })
-    expect(bioArticle.textContent).toContain(`${totalYears} years total, ${proYears} by trade`)
+    expect(bioArticle.textContent).toContain(`${totalYears} years total and ${proYears} years by trade`)
     expect(bioArticle.textContent).toContain('professionally building usable software')
 
     const dchcLink = screen.getByRole('link', { name: 'dc-hardcore.com' })
@@ -115,5 +115,34 @@ describe('AboutPage Component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /hide tuner menu/i }))
     expect(screen.queryByTestId('geometry-tuner')).not.toBeInTheDocument()
+  })
+
+  it('starts Marble Mayhem after clicking any 3 marbles and keeps skatepark active when pinching back in', () => {
+    window.location.hash = '#/about'
+
+    render(
+      <RouterProvider>
+        <ThemeProvider>
+          <AboutPage />
+        </ThemeProvider>
+      </RouterProvider>
+    )
+
+    expect(screen.queryByTestId('about-skatepark-arena')).not.toBeInTheDocument()
+
+    const marble1 = screen.getByTestId('about-marble-marble-01')
+    const marble2 = screen.getByTestId('about-marble-marble-02')
+
+    fireEvent.pointerDown(marble1)
+    fireEvent.pointerDown(marble1)
+    expect(screen.queryByTestId('about-skatepark-arena')).not.toBeInTheDocument()
+
+    fireEvent.pointerDown(marble2)
+    expect(screen.getByTestId('about-skatepark-arena')).toBeInTheDocument()
+
+    // Pinch back in restores text while keeping skatepark active behind the feathered backdrop
+    fireEvent.wheel(screen.getByTestId('about-scene-container'), { deltaY: 60 })
+    expect(screen.getByTestId('about-skatepark-arena')).toBeInTheDocument()
+    expect(screen.getByTestId('gravitational-bio-text')).toBeInTheDocument()
   })
 })

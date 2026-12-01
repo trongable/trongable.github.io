@@ -11,7 +11,9 @@ interface TunerSliderProps {
   ariaLabel?: string
   integer?: boolean
   labelClassName?: string
+  valueClassName?: string
   inputClassName?: string
+  description?: string
 }
 
 /**
@@ -28,12 +30,14 @@ export const TunerSlider: React.FC<TunerSliderProps> = ({
   ariaLabel,
   integer = false,
   labelClassName = 'opacity-100',
+  valueClassName = 'font-semibold',
   inputClassName = 'w-full accent-[var(--theme-primary)] cursor-pointer',
+  description,
 }) => (
   <div>
     <div className="flex justify-between mb-1 text-[11px]">
       <span className={labelClassName}>{label}</span>
-      <span className="font-semibold">{valueDisplay}</span>
+      <span className={valueClassName}>{valueDisplay}</span>
     </div>
     <input
       type="range"
@@ -45,6 +49,7 @@ export const TunerSlider: React.FC<TunerSliderProps> = ({
       onChange={(e) => onChange(integer ? parseInt(e.target.value, 10) : parseFloat(e.target.value))}
       className={inputClassName}
     />
+    {description && <span className="text-[9px] opacity-60 block mt-0.5">{description}</span>}
   </div>
 )
 
@@ -53,6 +58,7 @@ interface TunerCheckboxProps {
   checked: boolean
   onChange: (checked: boolean) => void
   ariaLabel?: string
+  className?: string
 }
 
 /**
@@ -63,8 +69,9 @@ export const TunerCheckbox: React.FC<TunerCheckboxProps> = ({
   checked,
   onChange,
   ariaLabel,
+  className = 'flex items-center gap-2 cursor-pointer pt-1',
 }) => (
-  <label className="flex items-center gap-2 cursor-pointer pt-1">
+  <label className={className}>
     <input
       type="checkbox"
       checked={checked}

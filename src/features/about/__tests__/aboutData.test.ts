@@ -26,7 +26,7 @@ describe('aboutData', () => {
     expect(paragraphs).toHaveLength(3)
 
     const p1 = paragraphs[0].map((s) => s.text).join('')
-    expect(p1).toContain('20 years total, 12 by trade')
+    expect(p1).toContain('20 years total and 12 years by trade')
 
     const dchcSegment = paragraphs[1].find((s) => s.href === DCHC_LINK.url)
     expect(dchcSegment).toEqual({

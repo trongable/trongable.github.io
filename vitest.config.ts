@@ -22,6 +22,7 @@ export default defineConfig({
       ['src/features/topologies/__tests__/geometryMath.test.ts', 'node'],
       ['src/features/topologies/__tests__/geometryConfig.test.ts', 'node'],
       ['src/features/gallery/__tests__/galleryData.test.ts', 'node'],
+      ['src/features/gallery/__tests__/panelLayoutMath.test.ts', 'node'],
     ],
     pool: 'vmThreads',
     globals: true,

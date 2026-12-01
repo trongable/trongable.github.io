@@ -16,6 +16,7 @@ export interface GravitationalBioTextProps {
   theme: ThemeColor
   isPaused?: boolean
   isDismissed?: boolean
+  backdropActive?: boolean
   positionY: number
   positionZ: number
   planeWidth: number
@@ -34,6 +35,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   theme,
   isPaused = false,
   isDismissed = false,
+  backdropActive = false,
   positionY,
   positionZ,
   planeWidth,
@@ -49,6 +51,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   const matRef = useRef<THREE.ShaderMaterial>(null)
   const hitMeshRef = useRef<THREE.Mesh>(null)
   const flyProgressRef = useRef(0)
+  const backdropStrengthRef = useRef(backdropActive ? 1 : 0)
 
   const isHoveringRef = useRef(false)
   const targetSwellUvRef = useRef(new THREE.Vector2(0.5, 0.5))
@@ -79,6 +82,8 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       uGlobalOpacity: { value: 1 },
       uAspect: { value: planeWidth / Math.max(0.1, planeHeight) },
       uLinkUvRect: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uContentUvRect: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uBackdropStrength: { value: backdropActive ? 1 : 0 },
       uSocialUvRect0: { value: new THREE.Vector4(0, 0, 0, 0) },
       uSocialUvRect1: { value: new THREE.Vector4(0, 0, 0, 0) },
       uSocialUvRect2: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -127,6 +132,12 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
           built.linkUvRect[1],
           built.linkUvRect[2],
           built.linkUvRect[3]
+        )
+        targetUniforms.uContentUvRect.value.set(
+          built.contentUvRect[0],
+          built.contentUvRect[1],
+          built.contentUvRect[2],
+          built.contentUvRect[3]
         )
         const r0 = built.socialRegions[0]?.uvRect ?? [0, 0, 0, 0]
         const r1 = built.socialRegions[1]?.uvRect ?? [0, 0, 0, 0]
@@ -214,7 +225,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       groupRef.current.visible = flyP < 0.992
     }
 
-    const activeHover = !isDismissed && flyP < 0.05 && isHoveringRef.current
+    const activeHover = !isDismissed && flyP < 0.25 && isHoveringRef.current
     const targetStrength = params.swellEnabled && activeHover ? 1.0 : 0.0
     swellStrengthRef.current = THREE.MathUtils.damp(
       swellStrengthRef.current,
@@ -239,12 +250,20 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
     }
 
     const linkTarget = !isDismissed && linkHoveredRef.current ? 1.0 : 0.0
+    backdropStrengthRef.current = THREE.MathUtils.damp(
+      backdropStrengthRef.current,
+      backdropActive ? 1.0 : 0.0,
+      7.5,
+      dt
+    )
+    uniforms.uBackdropStrength.value = backdropStrengthRef.current
     if (matRef.current?.uniforms) {
       matRef.current.uniforms.uSwellCenter.value.copy(currentSwellUvRef.current)
       matRef.current.uniforms.uSwellStrength.value = swellStrengthRef.current
       matRef.current.uniforms.uFlyProgress.value = flyP
       matRef.current.uniforms.uGlobalOpacity.value =
         1.0 - THREE.MathUtils.smoothstep(flyP, 0.12, 0.88)
+      matRef.current.uniforms.uBackdropStrength.value = backdropStrengthRef.current
       matRef.current.uniforms.uLinkHovered.value = THREE.MathUtils.damp(
         matRef.current.uniforms.uLinkHovered.value,
         linkTarget,
@@ -282,7 +301,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   }
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
-    if (isDismissed || flyProgressRef.current > 0.05) return
+    if (isDismissed || flyProgressRef.current > 0.25) return
     e.stopPropagation()
     if (!e.uv) return
     if (!isHoveringRef.current) {
@@ -309,7 +328,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   }
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
-    if (isDismissed || flyProgressRef.current > 0.05) return
+    if (isDismissed || flyProgressRef.current > 0.25) return
     if (!e.uv) return
     const { overDchc, socialIdx } = findHoveredTarget(e.uv.x, e.uv.y)
     if (overDchc) {
@@ -327,7 +346,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       position={[0, positionY, positionZ]}
       data-testid="gravitational-bio-text"
     >
-      <mesh geometry={textGeometry} renderOrder={4}>
+      <mesh geometry={textGeometry} renderOrder={5}>
         <shaderMaterial
           ref={matRef}
           vertexShader={BIO_TEXT_VERTEX_SHADER}
@@ -344,7 +363,8 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
         ref={hitMeshRef}
         geometry={hitGeometry}
         position={[0, 0, 0.02]}
-        raycast={isDismissed ? NULL_RAYCAST : undefined}
+        data-testid="gravitational-bio-hit"
+        raycast={isDismissed ? NULL_RAYCAST : THREE.Mesh.prototype.raycast}
         onPointerMove={handlePointerMove}
         onPointerOver={handlePointerMove}
         onPointerOut={handlePointerOut}

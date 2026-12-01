@@ -6,188 +6,19 @@ import { ABOUT_FLOOR_Y } from '@/features/about/math/marblePhysics'
 import {
   AcceleratorPadSpec,
   RampSpec,
-  SKATEPARK_ARENA_HALF_X,
-  SKATEPARK_ARENA_MAX_Z,
-  SKATEPARK_ARENA_MIN_Z,
   SkateparkLayout,
-  evaluateRampHeight,
 } from '@/features/about/math/marbleSkatepark'
+import {
+  buildArenaBorderAndHubGeometry,
+  buildRampGeometries,
+} from '@/features/about/math/skateparkGeometry'
+import { createPadMaterial } from '@/features/about/shaders/skateparkShaders'
 
 export interface SkateparkArenaProps {
   layout: SkateparkLayout
   theme: ThemeColor
   floorY?: number
   isPaused?: boolean
-}
-
-const PAD_VERTEX_SHADER = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`
-
-const PAD_FRAGMENT_SHADER = `
-uniform vec3 uPrimaryColor;
-uniform vec3 uHighlightColor;
-uniform float uTime;
-uniform float uRepeatX;
-varying vec2 vUv;
-
-void main() {
-  // vUv.y runs 0 (tail) -> 1 (boost arrow tip). +centeredX shifts sides backward so ^ points +vUv.y
-  float localX = fract(vUv.x * max(1.0, uRepeatX));
-  float centeredX = abs(localX - 0.5) * 2.0;
-  float borderDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-  float border = 1.0 - smoothstep(0.025, 0.065, borderDist);
-
-  float chevronCoord = vUv.y * 3.0 + centeredX * 1.15 - uTime * 3.6;
-  float chevronBand = abs(fract(chevronCoord) - 0.5) * 2.0;
-  float chevron =
-    (1.0 - smoothstep(0.22, 0.40, chevronBand)) *
-    (1.0 - smoothstep(0.68, 0.94, centeredX));
-
-  vec3 baseCol = mix(uPrimaryColor, uHighlightColor, chevron * 0.85 + border * 0.55);
-  float alpha = clamp(0.22 + border * 0.65 + chevron * 0.78, 0.0, 0.96);
-
-  gl_FragColor = vec4(baseCol, alpha);
-  #include <colorspace_fragment>
-}
-`
-
-function buildRampGeometries(ramp: RampSpec): {
-  deckGeo: THREE.BufferGeometry
-  boostStripGeo: THREE.BufferGeometry
-  sideWallsGeo: THREE.BufferGeometry
-  backWallGeo: THREE.BufferGeometry
-  wireGeo: THREE.BufferGeometry
-  lipGeo: THREE.BufferGeometry
-} {
-  const segs = 12
-  const hw = ramp.width * 0.5
-  const hl = ramp.length * 0.5
-
-  const deckPositions: number[] = []
-  const deckIndices: number[] = []
-  const stripPositions: number[] = []
-  const stripUvs: number[] = []
-  const stripIndices: number[] = []
-  const sidePositions: number[] = []
-  const wirePoints: THREE.Vector3[] = []
-
-  const stripHalfW = hw * 0.64
-
-  for (let i = 0; i <= segs; i++) {
-    const u = i / segs
-    const z = -hl + u * ramp.length
-    const y = evaluateRampHeight(ramp, u)
-    deckPositions.push(-hw, y, z, hw, y, z)
-
-    const stripY = y + 0.012
-    const stripV = Math.max(0, Math.min(1, (u - 0.04) / 0.92))
-    stripPositions.push(-stripHalfW, stripY, z, stripHalfW, stripY, z)
-    stripUvs.push(0, stripV, 1, stripV)
-  }
-
-  for (let i = 0; i < segs; i++) {
-    const a = i * 2
-    const b = i * 2 + 1
-    const c = (i + 1) * 2
-    const d = (i + 1) * 2 + 1
-    deckIndices.push(a, c, b, b, c, d)
-    stripIndices.push(a, c, b, b, c, d)
-
-    const u0 = i / segs
-    const u1 = (i + 1) / segs
-    const z0 = -hl + u0 * ramp.length
-    const z1 = -hl + u1 * ramp.length
-    const y0 = evaluateRampHeight(ramp, u0)
-    const y1 = evaluateRampHeight(ramp, u1)
-
-    // Left solid side wall quad (-hw)
-    sidePositions.push(
-      -hw, 0, z0,
-      -hw, y0, z0,
-      -hw, y1, z1,
-      -hw, 0, z0,
-      -hw, y1, z1,
-      -hw, 0, z1
-    )
-
-    // Right solid side wall quad (+hw)
-    sidePositions.push(
-      hw, 0, z0,
-      hw, y1, z1,
-      hw, y0, z0,
-      hw, 0, z0,
-      hw, 0, z1,
-      hw, y1, z1
-    )
-
-    // Structural wire edges along ramp curve
-    wirePoints.push(
-      new THREE.Vector3(-hw, y0, z0),
-      new THREE.Vector3(-hw, y1, z1),
-      new THREE.Vector3(hw, y0, z0),
-      new THREE.Vector3(hw, y1, z1)
-    )
-    if (i % 3 === 0) {
-      wirePoints.push(new THREE.Vector3(-hw, y0, z0), new THREE.Vector3(hw, y0, z0))
-    }
-  }
-
-  // Solid opaque back wall at z = +hl
-  const backPositions = new Float32Array([
-    -hw, 0, hl,
-    -hw, ramp.height, hl,
-    hw, ramp.height, hl,
-    -hw, 0, hl,
-    hw, ramp.height, hl,
-    hw, 0, hl,
-  ])
-
-  // Bottom and vertical back outline wires
-  wirePoints.push(
-    new THREE.Vector3(-hw, 0, -hl),
-    new THREE.Vector3(-hw, 0, hl),
-    new THREE.Vector3(hw, 0, -hl),
-    new THREE.Vector3(hw, 0, hl),
-    new THREE.Vector3(-hw, 0, hl),
-    new THREE.Vector3(hw, 0, hl),
-    new THREE.Vector3(-hw, 0, hl),
-    new THREE.Vector3(-hw, ramp.height, hl),
-    new THREE.Vector3(hw, 0, hl),
-    new THREE.Vector3(hw, ramp.height, hl),
-    new THREE.Vector3(-hw, 0, -hl),
-    new THREE.Vector3(hw, 0, -hl)
-  )
-
-  const deckGeo = new THREE.BufferGeometry()
-  deckGeo.setAttribute('position', new THREE.Float32BufferAttribute(deckPositions, 3))
-  deckGeo.setIndex(deckIndices)
-  deckGeo.computeVertexNormals()
-
-  const boostStripGeo = new THREE.BufferGeometry()
-  boostStripGeo.setAttribute('position', new THREE.Float32BufferAttribute(stripPositions, 3))
-  boostStripGeo.setAttribute('uv', new THREE.Float32BufferAttribute(stripUvs, 2))
-  boostStripGeo.setIndex(stripIndices)
-
-  const sideWallsGeo = new THREE.BufferGeometry()
-  sideWallsGeo.setAttribute('position', new THREE.Float32BufferAttribute(sidePositions, 3))
-  sideWallsGeo.computeVertexNormals()
-
-  const backWallGeo = new THREE.BufferGeometry()
-  backWallGeo.setAttribute('position', new THREE.BufferAttribute(backPositions, 3))
-  backWallGeo.computeVertexNormals()
-
-  const wireGeo = new THREE.BufferGeometry().setFromPoints(wirePoints)
-  const lipGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-hw, ramp.height, hl),
-    new THREE.Vector3(hw, ramp.height, hl),
-  ])
-
-  return { deckGeo, boostStripGeo, sideWallsGeo, backWallGeo, wireGeo, lipGeo }
 }
 
 const RampMesh: React.FC<{
@@ -249,23 +80,6 @@ const AcceleratorPadMesh: React.FC<{
   )
 }
 
-function createPadMaterial(theme: ThemeColor, repeatX: number): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    vertexShader: PAD_VERTEX_SHADER,
-    fragmentShader: PAD_FRAGMENT_SHADER,
-    uniforms: {
-      uPrimaryColor: { value: new THREE.Color(theme.primary) },
-      uHighlightColor: { value: new THREE.Color(theme.highlight) },
-      uTime: { value: 0 },
-      uRepeatX: { value: repeatX },
-    },
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  })
-}
-
 /**
  * Renders the spacious orthogonal procedural skatepark ramps (solid themed side/back walls
  * + integrated curved deck booster chevrons) and accelerator pads (center 4-cardinal hub,
@@ -318,35 +132,10 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = ({
     []
   )
 
-  const borderAndHubGeo = useMemo(() => {
-    const cx = layout.centerX
-    const cz = layout.centerZ
-    const s = 1.82
-    const hx = SKATEPARK_ARENA_HALF_X
-    const minZ = SKATEPARK_ARENA_MIN_Z
-    const maxZ = SKATEPARK_ARENA_MAX_Z
-
-    return new THREE.BufferGeometry().setFromPoints([
-      // Center cardinal hub square frame
-      new THREE.Vector3(cx - s, 0.025, cz - s),
-      new THREE.Vector3(cx + s, 0.025, cz - s),
-      new THREE.Vector3(cx + s, 0.025, cz - s),
-      new THREE.Vector3(cx + s, 0.025, cz + s),
-      new THREE.Vector3(cx + s, 0.025, cz + s),
-      new THREE.Vector3(cx - s, 0.025, cz + s),
-      new THREE.Vector3(cx - s, 0.025, cz + s),
-      new THREE.Vector3(cx - s, 0.025, cz - s),
-      // Outer physical arena boundary rails
-      new THREE.Vector3(-hx, 0.03, minZ),
-      new THREE.Vector3(hx, 0.03, minZ),
-      new THREE.Vector3(hx, 0.03, minZ),
-      new THREE.Vector3(hx, 0.03, maxZ),
-      new THREE.Vector3(hx, 0.03, maxZ),
-      new THREE.Vector3(-hx, 0.03, maxZ),
-      new THREE.Vector3(-hx, 0.03, maxZ),
-      new THREE.Vector3(-hx, 0.03, minZ),
-    ])
-  }, [layout.centerX, layout.centerZ])
+  const borderAndHubGeo = useMemo(
+    () => buildArenaBorderAndHubGeometry(layout.centerX, layout.centerZ),
+    [layout.centerX, layout.centerZ]
+  )
 
   useEffect(() => {
     padMat.uniforms.uPrimaryColor.value.set(theme.primary)
