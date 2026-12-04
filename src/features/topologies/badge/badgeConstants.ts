@@ -31,6 +31,7 @@ export const ANGEL_FRAMES: string[] = [
 export interface MenuItemBadgeProps {
   label: string
   path: string
+  kind?: 'text' | 'image' | 'marble'
   imageUrl?: string
   imageFrames?: string[]
   containerStyle?: AngelContainerStyle
@@ -41,6 +42,7 @@ export interface MenuItemBadgeProps {
   isHovered: boolean
   isExpanded: boolean
   isGlitching?: boolean
+  isPaused?: boolean
   theme?: ThemeColor
   showDistance?: boolean
   distanceMetric?: DistanceMetric

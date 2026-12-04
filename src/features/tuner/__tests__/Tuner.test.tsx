@@ -110,6 +110,10 @@ describe('Tuner Component', () => {
     const tealBtn = screen.getByRole('button', { name: /Teal/i })
     fireEvent.click(tealBtn)
     expect(onThemeChange).toHaveBeenCalledWith('teal')
+
+    const pinkBtn = screen.getByRole('button', { name: /Muted Pink/i })
+    fireEvent.click(pinkBtn)
+    expect(onThemeChange).toHaveBeenCalledWith('pink')
   })
 
   it('invokes onGlitchIntervalChange when adjusting the glitch interval slider', () => {

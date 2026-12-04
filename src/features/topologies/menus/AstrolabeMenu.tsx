@@ -19,6 +19,7 @@ export interface AstrolabeMenuProps {
 export interface AstrolabeItem {
   label: string
   path: string
+  kind?: 'text' | 'image' | 'marble'
   imageUrl?: string
   baseRadius: number
   speedMult: number
@@ -27,6 +28,7 @@ export interface AstrolabeItem {
 
 export const ASTROLABE_ITEMS: AstrolabeItem[] = [
   { label: 'about', path: '/about', baseRadius: 2.1, speedMult: 0.85, tilt: [35, 10, 20] },
+  { label: 'marbles', path: '/marbles', kind: 'marble', baseRadius: 1.48, speedMult: 1.25, tilt: [-25, -40, 30] },
   { label: 'gallery', path: '/gallery', baseRadius: 1.85, speedMult: 1.05, tilt: [20, -25, 15] },
   { label: 'more', path: '/more', baseRadius: 1.65, speedMult: -1.15, tilt: [-40, 45, -15] },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', baseRadius: 1.30, speedMult: -1.35, tilt: [15, -60, -25] },
@@ -137,11 +139,13 @@ export const AstrolabeMenu: React.FC<AstrolabeMenuProps> = ({
               <MenuItemBadge
                 label={item.label}
                 path={item.path}
+                kind={item.kind}
                 imageUrl={item.imageUrl}
                 opacity={currentOpacity}
                 isHovered={hoveredIdx === index}
                 isExpanded={isExpanded}
                 isGlitching={isGlitching}
+                isPaused={isPaused}
                 theme={theme}
                 onSelect={onSelect}
                 onHover={(hover) => setHoveredIdx(hover ? index : null)}

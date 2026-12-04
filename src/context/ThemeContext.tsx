@@ -9,7 +9,7 @@ import React, {
 } from 'react'
 import { computeHighlightColor, normalizeHex, isValidHex } from '@/utils/colorUtils'
 
-export type ThemePresetId = 'yellow' | 'purple' | 'teal'
+export type ThemePresetId = 'yellow' | 'purple' | 'teal' | 'pink'
 export type ThemeId = ThemePresetId | 'custom'
 
 export interface ThemeColor {
@@ -38,15 +38,22 @@ export const THEME_PALETTES: Record<ThemePresetId, ThemeColor> = {
     primary: '#83d4d4',
     highlight: '#afe5e5',
   },
+  pink: {
+    id: 'pink',
+    name: 'Muted Pink',
+    primary: '#f2c7d7',
+    highlight: '#f8dde7',
+  },
 }
 
-export const THEME_IDS: ThemePresetId[] = ['yellow', 'purple', 'teal']
+export const THEME_IDS: ThemePresetId[] = ['yellow', 'purple', 'teal', 'pink']
 
 export const DEFAULT_THEME: ThemeColor = THEME_PALETTES.yellow
 
 export interface ThemeContextValue {
   currentTheme: ThemeColor
   randomizeTheme: () => void
+  initializeRandomHomeTheme: () => void
   setTheme: (id: ThemeId | 'green') => void
   setCustomColor: (primaryHex: string, highlightHex?: string) => void
   isThemeLocked: boolean
@@ -56,6 +63,7 @@ export interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue>({
   currentTheme: DEFAULT_THEME,
   randomizeTheme: () => {},
+  initializeRandomHomeTheme: () => {},
   setTheme: () => {},
   setCustomColor: () => {},
   isThemeLocked: false,
@@ -67,10 +75,12 @@ export const ThemeProvider: React.FC<{
   initialTheme?: ThemeId | 'green'
 }> = ({
   children,
-  initialTheme = 'yellow',
+  initialTheme,
 }) => {
+  const hasExplicitInitialTheme = initialTheme !== undefined
   const [currentTheme, setCurrentTheme] = useState<ThemeColor>(() => {
-    const canonical = (initialTheme === 'green' ? 'teal' : initialTheme) as ThemeId
+    const resolved = initialTheme ?? 'yellow'
+    const canonical = (resolved === 'green' ? 'teal' : resolved) as ThemeId
     if (canonical !== 'custom' && THEME_PALETTES[canonical]) {
       return THEME_PALETTES[canonical]
     }
@@ -79,10 +89,13 @@ export const ThemeProvider: React.FC<{
   const [isThemeLocked, setIsThemeLocked] = useState(false)
   const isThemeLockedRef = useRef(isThemeLocked)
   isThemeLockedRef.current = isThemeLocked
+  const hasInitializedHomeThemeRef = useRef(hasExplicitInitialTheme)
+  const hasExplicitSelectionRef = useRef(hasExplicitInitialTheme)
 
   const setTheme = useCallback((id: ThemeId | 'green') => {
     const canonical = (id === 'green' ? 'teal' : id) as ThemeId
     if (canonical !== 'custom' && THEME_PALETTES[canonical]) {
+      hasExplicitSelectionRef.current = true
       setCurrentTheme(THEME_PALETTES[canonical])
     }
   }, [])
@@ -95,6 +108,7 @@ export const ThemeProvider: React.FC<{
         ? normalizeHex(highlightHex)!
         : computeHighlightColor(cleanPrimary)
 
+    hasExplicitSelectionRef.current = true
     setCurrentTheme({
       id: 'custom',
       name: 'Custom',
@@ -113,6 +127,20 @@ export const ThemeProvider: React.FC<{
     })
   }, [])
 
+  // Randomly pick an initial preset theme once on home page load (unless explicitly set or locked)
+  const initializeRandomHomeTheme = useCallback(() => {
+    if (
+      hasInitializedHomeThemeRef.current ||
+      hasExplicitSelectionRef.current ||
+      isThemeLockedRef.current
+    ) {
+      return
+    }
+    hasInitializedHomeThemeRef.current = true
+    const nextId = THEME_IDS[Math.floor(Math.random() * THEME_IDS.length)]
+    setCurrentTheme(THEME_PALETTES[nextId])
+  }, [])
+
   // Propagate custom CSS variables to document root
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -125,12 +153,13 @@ export const ThemeProvider: React.FC<{
     () => ({
       currentTheme,
       randomizeTheme,
+      initializeRandomHomeTheme,
       setTheme,
       setCustomColor,
       isThemeLocked,
       setIsThemeLocked,
     }),
-    [currentTheme, randomizeTheme, setTheme, setCustomColor, isThemeLocked]
+    [currentTheme, randomizeTheme, initializeRandomHomeTheme, setTheme, setCustomColor, isThemeLocked]
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import React from 'react'
 import {
@@ -9,6 +9,10 @@ import {
 } from '../ThemeContext'
 
 describe('ThemeContext', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <ThemeProvider>{children}</ThemeProvider>
   )
@@ -50,6 +54,55 @@ describe('ThemeContext', () => {
     })
     expect(result.current.currentTheme.id).toBe('teal')
     expect(result.current.currentTheme.primary).toBe('#83d4d4')
+
+    // Muted Pink preset
+    act(() => {
+      result.current.setTheme('pink')
+    })
+    expect(result.current.currentTheme.id).toBe('pink')
+    expect(result.current.currentTheme.primary).toBe('#f2c7d7')
+    expect(result.current.currentTheme.highlight).toBe('#f8dde7')
+    expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#f2c7d7')
+  })
+
+  it('includes pink in randomizeTheme candidates', () => {
+    const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const { result } = renderHook(() => useTheme(), { wrapper })
+
+    act(() => {
+      result.current.randomizeTheme()
+    })
+
+    expect(result.current.currentTheme.id).toBe('pink')
+    expect(result.current.currentTheme.primary).toBe('#f2c7d7')
+    mathSpy.mockRestore()
+  })
+
+  it('initializes a random home theme once per provider and respects explicit/locked selections', () => {
+    const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const { result } = renderHook(() => useTheme(), { wrapper })
+
+    act(() => {
+      result.current.initializeRandomHomeTheme()
+    })
+    expect(result.current.currentTheme.id).toBe('pink')
+
+    // Subsequent home mounts in the same session do not overwrite current theme
+    mathSpy.mockReturnValue(0.0)
+    act(() => {
+      result.current.initializeRandomHomeTheme()
+    })
+    expect(result.current.currentTheme.id).toBe('pink')
+
+    // Explicit initialTheme skips random initialization
+    const explicitWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+      <ThemeProvider initialTheme="purple">{children}</ThemeProvider>
+    )
+    const { result: explicitResult } = renderHook(() => useTheme(), { wrapper: explicitWrapper })
+    act(() => {
+      explicitResult.current.initializeRandomHomeTheme()
+    })
+    expect(explicitResult.current.currentTheme.id).toBe('purple')
   })
 
   it('randomizes to a different color when randomizeTheme is called', () => {

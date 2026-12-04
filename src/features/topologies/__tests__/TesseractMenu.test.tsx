@@ -15,7 +15,7 @@ describe('TesseractMenu Component', () => {
   })
 
   describe('Initialization & Mounting', () => {
-    it('should render all 4 Clifford quad navigation badges when mounted', () => {
+    it('should render all Clifford quad navigation badges when mounted', () => {
       // Given: default tesseract params
       const params = DEFAULT_GEOMETRY_PARAMS.tesseract
 
@@ -30,10 +30,11 @@ describe('TesseractMenu Component', () => {
 
       // Then: navigation labels are in the document
       TESSERACT_ITEMS.forEach((item) => {
-        if (!item.imageUrl) {
+        if (!item.imageUrl && item.kind !== 'marble') {
           expect(screen.getByText(item.label)).toBeInTheDocument()
         }
       })
+      expect(screen.getByTestId('marble-badge-mesh')).toBeInTheDocument()
     })
 
     it('should render lineSegments when showWireframe is true and wireStyle is solid', () => {
@@ -201,10 +202,11 @@ describe('TesseractMenu Component', () => {
 
       // Then: distance badges render with respective 4D vertex tags
       const distanceBadges = screen.getAllByTestId('distance-badge')
-      expect(distanceBadges.length).toBe(5)
+      expect(distanceBadges.length).toBe(6)
 
       const badgeTexts = distanceBadges.map((badge) => badge.textContent)
       expect(badgeTexts.some((txt) => txt?.includes('[V13 outer]'))).toBe(true)
+      expect(badgeTexts.some((txt) => txt?.includes('[V3 inner]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V7 inner]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V10 outer]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V0 inner]'))).toBe(true)

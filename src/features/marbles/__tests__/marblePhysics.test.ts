@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ABOUT_MARBLE_SPECS, randomizeMarbleSpecs } from '../data/aboutData'
+import { MARBLE_SPECS, randomizeMarbleSpecs } from '../data/marblesData'
 import {
   ABOUT_FLOOR_Y,
   MARBLE_FRONT_STOP_Z,
@@ -13,7 +13,7 @@ import { pickGlitchingMarbleIndices } from '../scene/MarbleCascade'
 
 describe('marblePhysics', () => {
   it('pulls falling marbles down onto the mesh floor, bounces, and rolls toward the camera', () => {
-    const bodies = createMarbleStates(ABOUT_MARBLE_SPECS)
+    const bodies = createMarbleStates(MARBLE_SPECS)
     expect(bodies).toHaveLength(14)
 
     const initialZ = bodies.map((b) => b.z)
@@ -31,7 +31,7 @@ describe('marblePhysics', () => {
   })
 
   it('stops all 14 unique marbles in front of the camera without dropping or spawning more', () => {
-    const bodies = createMarbleStates(ABOUT_MARBLE_SPECS)
+    const bodies = createMarbleStates(MARBLE_SPECS)
 
     for (let step = 0; step < 720; step++) {
       stepMarblePhysics(bodies, 1 / 60, ABOUT_FLOOR_Y)
@@ -58,7 +58,7 @@ describe('marblePhysics', () => {
   })
 
   it('separates overlapping marbles via pairwise elastic collisions', () => {
-    const bodies = createMarbleStates(ABOUT_MARBLE_SPECS.slice(0, 2))
+    const bodies = createMarbleStates(MARBLE_SPECS.slice(0, 2))
     bodies[0].x = 0
     bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
     bodies[0].z = 0
@@ -77,8 +77,7 @@ describe('marblePhysics', () => {
   })
 
   it('knocks a tapped marble backward and transfers momentum to neighboring marbles', () => {
-    // 1. Unobstructed knock-back moves the tapped marble backward and pops it upward
-    const single = createMarbleStates([ABOUT_MARBLE_SPECS[0]])
+    const single = createMarbleStates([MARBLE_SPECS[0]])
     single[0].x = 0
     single[0].y = ABOUT_FLOOR_Y + single[0].radius
     single[0].z = 1.6
@@ -94,8 +93,7 @@ describe('marblePhysics', () => {
     }
     expect(single[0].z).toBeLessThan(1.4)
 
-    // 2. Knocking a marble into another marble transfers backward momentum to the neighbor
-    const pair = createMarbleStates(ABOUT_MARBLE_SPECS.slice(0, 2))
+    const pair = createMarbleStates(MARBLE_SPECS.slice(0, 2))
     pair[0].x = 0
     pair[0].y = ABOUT_FLOOR_Y + pair[0].radius
     pair[0].z = 1.6
@@ -117,7 +115,7 @@ describe('marblePhysics', () => {
   })
 
   it('moves and pops settled marbles when phone tilt and shake impulses are supplied', () => {
-    const bodies = createMarbleStates([ABOUT_MARBLE_SPECS[0]])
+    const bodies = createMarbleStates([MARBLE_SPECS[0]])
     bodies[0].x = 0
     bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
     bodies[0].z = 1.5
@@ -155,18 +153,16 @@ describe('marblePhysics', () => {
         }
 
         const bodies = createMarbleStates(
-          randomizeMarbleSpecs(ABOUT_MARBLE_SPECS, rng),
+          randomizeMarbleSpecs(MARBLE_SPECS, rng),
           laneHalfWidth
         )
 
-        // Settle for 18 seconds (16 staggered marbles)
         for (let step = 0; step < 1080; step++) {
           stepMarblePhysics(bodies, 1 / 60, { floorY: ABOUT_FLOOR_Y, laneHalfWidth })
         }
 
         const settled = bodies.map((b) => ({ x: b.x, y: b.y, z: b.z }))
 
-        // Run another 5 seconds undisturbed — zero jitter or skipping allowed
         let maxFrameDelta = 0
         for (let step = 0; step < 300; step++) {
           const prev = bodies.map((b) => ({ x: b.x, y: b.y, z: b.z }))
@@ -189,7 +185,7 @@ describe('marblePhysics', () => {
   })
 
   it('attracts marbles in concave mode, repels in convex mode, and wakes sleeping marbles', () => {
-    const bodies = createMarbleStates([ABOUT_MARBLE_SPECS[0]])
+    const bodies = createMarbleStates([MARBLE_SPECS[0]])
     bodies[0].x = 0.8
     bodies[0].z = 1.5
     bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
@@ -199,7 +195,6 @@ describe('marblePhysics', () => {
     bodies[0].hasJoinedPile = true
     bodies[0].isSleeping = true
 
-    // Concave (sign = +1): wakes sleeping marble and pulls it toward cursor (0, 1.5)
     stepMarblePhysics(bodies, 1 / 60, {
       floorY: ABOUT_FLOOR_Y,
       cursorWorldX: 0,
@@ -214,7 +209,6 @@ describe('marblePhysics', () => {
     expect(bodies[0].vx).toBeLessThan(0)
     expect(bodies[0].x).toBeLessThan(0.8)
 
-    // Convex (sign = -1): pushes marble away from cursor (0, 1.5)
     bodies[0].vx = 0
     bodies[0].vz = 0
     const xBeforeRepel = bodies[0].x
@@ -231,7 +225,6 @@ describe('marblePhysics', () => {
     expect(bodies[0].vx).toBeGreaterThan(0)
     expect(bodies[0].x).toBeGreaterThan(xBeforeRepel)
 
-    // Inactive cursor: sleeping marble remains asleep with zero motion
     bodies[0].vx = 0
     bodies[0].vz = 0
     bodies[0].isSleeping = true
@@ -255,7 +248,7 @@ describe('marblePhysics', () => {
     const eastPad = layout.pads.find((p) => p.id === 'pad-center-east')!
     const eastRamp = layout.ramps.find((r) => r.id === 'ramp-cardinal-east')!
 
-    const bodies = createMarbleStates([ABOUT_MARBLE_SPECS[0], ABOUT_MARBLE_SPECS[1]])
+    const bodies = createMarbleStates([MARBLE_SPECS[0], MARBLE_SPECS[1]])
     bodies[0].x = eastPad.x
     bodies[0].z = eastPad.z
     bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
@@ -264,7 +257,6 @@ describe('marblePhysics', () => {
     bodies[0].vz = 0
     bodies[0].isSleeping = true
 
-    // Step across pad boost: marble wakes immediately and receives strong directional kick
     for (let i = 0; i < 12; i++) {
       stepMarblePhysics(bodies, 1 / 60, {
         floorY: ABOUT_FLOOR_Y,
@@ -276,7 +268,6 @@ describe('marblePhysics', () => {
     expect(bodies[0].isSleeping).toBe(false)
     expect(bodies[0].vx).toBeGreaterThan(5.0)
 
-    // Place marble entering the East curved ramp at high speed -> climbs and launches upward
     bodies[0].x = eastRamp.x
     bodies[0].z = eastRamp.z
     bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
@@ -294,8 +285,7 @@ describe('marblePhysics', () => {
     expect(bodies[0].y).toBeGreaterThan(ABOUT_FLOOR_Y + bodies[0].radius + 0.05)
     expect(bodies[0].vy).toBeGreaterThan(0.2)
 
-    // Verify mayhemMode + kickMarblesForMayhem keeps marbles awake & moving indefinitely
-    const allBodies = createMarbleStates(ABOUT_MARBLE_SPECS)
+    const allBodies = createMarbleStates(MARBLE_SPECS)
     allBodies.forEach((b) => {
       b.isSleeping = true
       b.y = ABOUT_FLOOR_Y + b.radius
@@ -318,7 +308,7 @@ describe('marblePhysics', () => {
   })
 
   it('rolls accurately without sliding at very slow sub-millimeter-per-frame speeds', () => {
-    const spec = { ...ABOUT_MARBLE_SPECS[0], swirlPhase: 1.35, radius: 0.25 }
+    const spec = { ...MARBLE_SPECS[0], swirlPhase: 1.35, radius: 0.25 }
     const bodies = createMarbleStates([spec])
     const b = bodies[0]
     b.x = 0
@@ -337,7 +327,6 @@ describe('marblePhysics', () => {
     const startX = b.x
     const startZ = b.z
 
-    // Step at 120Hz so per-frame displacement (~0.00018) is well below the old 0.0005 deadzone
     for (let i = 0; i < 10; i++) {
       stepMarblePhysics(bodies, 1 / 120, { floorY: ABOUT_FLOOR_Y })
     }
@@ -352,7 +341,7 @@ describe('marblePhysics', () => {
   })
 
   it('rotates strictly around the world perpendicular axis regardless of initial swirlPhase', () => {
-    const spec = { ...ABOUT_MARBLE_SPECS[0], swirlPhase: Math.PI * 0.7, radius: 0.3 }
+    const spec = { ...MARBLE_SPECS[0], swirlPhase: Math.PI * 0.7, radius: 0.3 }
     const bodies = createMarbleStates([spec])
     const b = bodies[0]
     b.x = 0
@@ -372,7 +361,6 @@ describe('marblePhysics', () => {
 
     const dx = b.x - startX
     expect(dx).toBeGreaterThan(0.01)
-    // Pure +X motion rolls strictly around world -Z: deltaQ = b.q * inv(startQ)
     const dqX = b.qx * startQ.w - b.qw * startQ.x - b.qy * startQ.z + b.qz * startQ.y
     const dqY = b.qy * startQ.w - b.qw * startQ.y - b.qz * startQ.x + b.qx * startQ.z
     const dqZ = b.qz * startQ.w - b.qw * startQ.z - b.qx * startQ.y + b.qy * startQ.x

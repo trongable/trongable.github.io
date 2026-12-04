@@ -29,10 +29,11 @@ describe('OrigamiMenu Component', () => {
 
       // Then: all navigation items are present
       ORIGAMI_ITEMS.forEach((item) => {
-        if (!item.imageUrl) {
+        if (!item.imageUrl && item.kind !== 'marble') {
           expect(screen.getByText(item.label)).toBeInTheDocument()
         }
       })
+      expect(screen.getByTestId('marble-badge-mesh')).toBeInTheDocument()
     })
 
     it('should render wireframe core when showWires is true', () => {

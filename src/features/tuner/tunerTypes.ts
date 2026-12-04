@@ -5,7 +5,8 @@ import type { DistanceMetric, CoordFrame, CameraElevation } from '@/context/Debu
 import type { CameraAngles } from '@/features/scene/SceneContainer'
 import type { PowerMode } from '@/hooks/usePowerManager'
 import type { GalleryChamberParams } from '@/features/gallery/data/galleryTunerConfig'
-import type { AboutSceneParams } from '@/features/about/data/aboutTunerConfig'
+import type { AboutBioParams } from '@/features/about/data/aboutTunerConfig'
+import type { MarblesSceneParams } from '@/features/marbles/data/marblesTunerConfig'
 
 export type TunerTabId = 'geo' | 'vfx'
 
@@ -69,16 +70,24 @@ export interface TunerProps {
   onResetVideoParams?: () => void
   // About Scene Specific Controls
   isAboutPage?: boolean
-  aboutParams?: AboutSceneParams
-  onAboutParamChange?: <K extends keyof AboutSceneParams>(
+  aboutParams?: AboutBioParams
+  onAboutParamChange?: <K extends keyof AboutBioParams>(
     key: K,
-    val: AboutSceneParams[K]
+    val: AboutBioParams[K]
   ) => void
   onResetAboutParams?: () => void
+  // Marbles Scene Specific Controls
+  isMarblesPage?: boolean
+  marblesParams?: MarblesSceneParams
+  onMarblesParamChange?: <K extends keyof MarblesSceneParams>(
+    key: K,
+    val: MarblesSceneParams[K]
+  ) => void
+  onResetMarblesParams?: () => void
   onRedropMarbles?: () => void
   isSkateparkActive?: boolean
-  isTextDismissed?: boolean
+  isArenaZoomed?: boolean
   onToggleSkatepark?: (active: boolean) => void
-  onToggleTextDismissed?: (dismissed: boolean) => void
+  onToggleArenaZoom?: (zoomed: boolean) => void
   onRegenerateSkatepark?: () => void
 }

@@ -1,11 +1,13 @@
 import React from 'react'
 import { DEFAULT_GEOMETRY_PARAMS } from '@/features/topologies/config/geometryConfig'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
-import { DEFAULT_ABOUT_PARAMS } from '@/features/about/data/aboutTunerConfig'
+import { DEFAULT_ABOUT_BIO_PARAMS } from '@/features/about/data/aboutTunerConfig'
+import { DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
 import { TunerProps } from '@/features/tuner/tunerTypes'
 import { useTunerBindings } from '@/features/tuner/useTunerBindings'
 import { TunerGalleryTab } from '@/features/tuner/TunerGalleryTab'
 import { TunerAboutTab } from '@/features/tuner/TunerAboutTab'
+import { TunerMarblesTab } from '@/features/tuner/TunerMarblesTab'
 import { TunerGeometryTab } from '@/features/tuner/TunerGeometryTab'
 import { TunerVfxTab } from '@/features/tuner/TunerVfxTab'
 import { CompactInspectDock } from '@/features/tuner/CompactInspectDock'
@@ -58,18 +60,23 @@ export const Tuner: React.FC<TunerProps> = ({
   onVideoParamChange = () => {},
   onResetVideoParams = () => {},
   isAboutPage = false,
-  aboutParams = DEFAULT_ABOUT_PARAMS,
+  aboutParams = DEFAULT_ABOUT_BIO_PARAMS,
   onAboutParamChange = () => {},
   onResetAboutParams = () => {},
+  isMarblesPage = false,
+  marblesParams = DEFAULT_MARBLES_PARAMS,
+  onMarblesParamChange = () => {},
+  onResetMarblesParams = () => {},
   onRedropMarbles,
   isSkateparkActive,
-  isTextDismissed,
+  isArenaZoomed,
   onToggleSkatepark,
-  onToggleTextDismissed,
+  onToggleArenaZoom,
   onRegenerateSkatepark,
 }) => {
   const isEffectiveGallery = Boolean(isGalleryPage)
   const isEffectiveAbout = Boolean(isAboutPage)
+  const isEffectiveMarbles = Boolean(isMarblesPage)
   const {
     isTerminalOpen,
     isOpen,
@@ -141,9 +148,11 @@ export const Tuner: React.FC<TunerProps> = ({
                   ? isEffectiveGallery
                     ? 'Gallery Chamber 3D Laboratory'
                     : isEffectiveAbout
-                    ? 'About 3D Text & Marble Laboratory'
+                    ? 'About 3D Text Laboratory'
+                    : isEffectiveMarbles
+                    ? 'Marbles 3D Physics Laboratory'
                     : currentMeta.name
-                  : isEffectiveGallery || isEffectiveAbout
+                  : isEffectiveGallery || isEffectiveAbout || isEffectiveMarbles
                   ? 'VFX & Theme Controls'
                   : 'VFX & Glitch Controls'}
               </p>
@@ -157,6 +166,8 @@ export const Tuner: React.FC<TunerProps> = ({
                       onResetVideoParams?.()
                     } else if (isEffectiveAbout) {
                       onResetAboutParams?.()
+                    } else if (isEffectiveMarbles) {
+                      onResetMarblesParams?.()
                     } else if (onResetParams && activeMode) {
                       onResetParams(activeMode)
                     }
@@ -193,6 +204,8 @@ export const Tuner: React.FC<TunerProps> = ({
                 ? 'Gallery Chamber'
                 : isEffectiveAbout
                 ? 'About Scene'
+                : isEffectiveMarbles
+                ? 'Marbles Scene'
                 : '3D Topologies'}
             </button>
             <button
@@ -204,7 +217,9 @@ export const Tuner: React.FC<TunerProps> = ({
                   : 'border-transparent opacity-60 hover:opacity-100'
               }`}
             >
-              {isEffectiveGallery || isEffectiveAbout ? 'VFX & Theme' : 'VFX & Glitch'}
+              {isEffectiveGallery || isEffectiveAbout || isEffectiveMarbles
+                ? 'VFX & Theme'
+                : 'VFX & Glitch'}
             </button>
           </div>
 
@@ -221,16 +236,27 @@ export const Tuner: React.FC<TunerProps> = ({
               aboutParams={aboutParams}
               onAboutParamChange={onAboutParamChange}
               onResetAboutParams={onResetAboutParams}
+            />
+          )}
+
+          {activeTab === 'geo' && isEffectiveMarbles && marblesParams && onMarblesParamChange && (
+            <TunerMarblesTab
+              marblesParams={marblesParams}
+              onMarblesParamChange={onMarblesParamChange}
+              onResetMarblesParams={onResetMarblesParams}
               onRedropMarbles={onRedropMarbles}
               isSkateparkActive={isSkateparkActive}
-              isTextDismissed={isTextDismissed}
+              isArenaZoomed={isArenaZoomed}
               onToggleSkatepark={onToggleSkatepark}
-              onToggleTextDismissed={onToggleTextDismissed}
+              onToggleArenaZoom={onToggleArenaZoom}
               onRegenerateSkatepark={onRegenerateSkatepark}
             />
           )}
 
-          {activeTab === 'geo' && !isEffectiveGallery && !isEffectiveAbout && (
+          {activeTab === 'geo' &&
+            !isEffectiveGallery &&
+            !isEffectiveAbout &&
+            !isEffectiveMarbles && (
             <TunerGeometryTab
               activeMode={activeMode}
               currentMetaName={currentMeta.name}
@@ -296,6 +322,7 @@ export const Tuner: React.FC<TunerProps> = ({
       <TunerHudPill
         isEffectiveGallery={isEffectiveGallery}
         isEffectiveAbout={isEffectiveAbout}
+        isEffectiveMarbles={isEffectiveMarbles}
         currentMetaName={currentMeta.name}
         currentMetaLabel={currentMeta.label}
         isOpen={isOpen}

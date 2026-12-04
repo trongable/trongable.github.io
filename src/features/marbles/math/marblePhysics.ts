@@ -1,4 +1,4 @@
-import type { AboutMarbleSpec } from '@/features/about/data/aboutData'
+import type { MarbleSpec } from '@/features/marbles/data/marblesData'
 import {
   AcceleratorPadSpec,
   evaluateRampHeight,
@@ -9,7 +9,7 @@ import {
   SKATEPARK_ARENA_MIN_Z,
   SKATEPARK_CENTER_X,
   SKATEPARK_CENTER_Z,
-} from '@/features/about/math/marbleSkatepark'
+} from '@/features/marbles/math/marbleSkatepark'
 
 export const ABOUT_FLOOR_Y = -1.75
 export const MARBLE_GRAVITY = -9.8
@@ -76,7 +76,7 @@ export interface MarblePhysicsOptions {
  * Each marble drops once; no additional marbles are spawned afterward.
  */
 export function createMarbleStates(
-  specs: AboutMarbleSpec[],
+  specs: MarbleSpec[],
   laneHalfWidth: number = MARBLE_LANE_HALF_WIDTH
 ): MarbleBodyState[] {
   const laneScale = Math.min(1, Math.max(0.45, laneHalfWidth / MARBLE_LANE_HALF_WIDTH))

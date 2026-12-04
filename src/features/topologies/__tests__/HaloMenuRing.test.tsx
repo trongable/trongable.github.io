@@ -14,11 +14,12 @@ describe('HaloMenuRing Component', () => {
   })
 
   describe('Initialization & Mounting', () => {
-    it('should define 5 orbital navigation items including angel and videos', () => {
-      // Given & Then: items schema holds 5 destinations
-      expect(HALO_ITEMS).toHaveLength(5)
-      expect(HALO_ITEMS.map((i) => i.label)).toEqual(['about', 'gallery', 'more', 'angel', 'dchc'])
+    it('should define 6 orbital navigation items including marbles, angel, and gallery', () => {
+      // Given & Then: items schema holds 6 destinations
+      expect(HALO_ITEMS).toHaveLength(6)
+      expect(HALO_ITEMS.map((i) => i.label)).toEqual(['about', 'marbles', 'gallery', 'more', 'angel', 'dchc'])
       expect(HALO_ITEMS.find((i) => i.label === 'angel')?.imageUrl).toBe('/images/angel.png')
+      expect(HALO_ITEMS.find((i) => i.label === 'marbles')?.kind).toBe('marble')
     })
 
     it('should define non-zero constant angular velocity', () => {

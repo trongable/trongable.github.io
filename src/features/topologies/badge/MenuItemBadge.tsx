@@ -5,6 +5,7 @@ import { ANGEL_FRAMES, MenuItemBadgeProps } from '@/features/topologies/badge/ba
 import { useBadgeAnimation } from '@/features/topologies/badge/useBadgeAnimation'
 import { ProbeSphereBadge } from '@/features/topologies/badge/ProbeSphereBadge'
 import { ImageBadge } from '@/features/topologies/badge/ImageBadge'
+import { MarbleBadge } from '@/features/topologies/badge/MarbleBadge'
 import { TextBadge } from '@/features/topologies/badge/TextBadge'
 
 export { ANGEL_FRAMES }
@@ -13,6 +14,7 @@ export type { MenuItemBadgeProps }
 export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
   label,
   path,
+  kind,
   imageUrl,
   imageFrames,
   containerStyle,
@@ -23,6 +25,7 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
   isHovered,
   isExpanded,
   isGlitching = false,
+  isPaused = false,
   theme,
   showDistance,
   distanceMetric,
@@ -122,6 +125,26 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
         onClick={handleBadgeClick}
         onPointerOver={handleBadgePointerOver}
         onPointerOut={handleBadgePointerOut}
+      />
+    )
+  }
+
+  if (kind === 'marble') {
+    return (
+      <MarbleBadge
+        path={path}
+        position={position}
+        scale={scale}
+        opacity={opacity}
+        normalizedDepth={normalizedDepth}
+        isHovered={isHovered}
+        isExpanded={isExpanded}
+        isGlitching={isGlitching}
+        isPaused={isPaused}
+        theme={theme}
+        effectiveMetric={effectiveMetric}
+        onSelect={onSelect}
+        onHover={onHover}
       />
     )
   }

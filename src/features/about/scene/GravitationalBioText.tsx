@@ -3,7 +3,7 @@ import { ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { buildBioParagraphs, DCHC_LINK } from '@/features/about/data/aboutData'
-import { AboutSceneParams, DEFAULT_ABOUT_PARAMS } from '@/features/about/data/aboutTunerConfig'
+import { AboutBioParams, DEFAULT_ABOUT_BIO_PARAMS } from '@/features/about/data/aboutTunerConfig'
 import {
   BIO_TEXT_FRAGMENT_SHADER,
   BIO_TEXT_VERTEX_SHADER,
@@ -22,7 +22,7 @@ export interface GravitationalBioTextProps {
   planeWidth: number
   planeHeight: number
   layoutMode: BioLayoutMode
-  params?: AboutSceneParams
+  params?: AboutBioParams
 }
 
 const NULL_RAYCAST: THREE.Object3D['raycast'] = () => {}
@@ -41,7 +41,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   planeWidth,
   planeHeight,
   layoutMode,
-  params = DEFAULT_ABOUT_PARAMS,
+  params = DEFAULT_ABOUT_BIO_PARAMS,
 }) => {
   const { gl } = useThree()
   const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)

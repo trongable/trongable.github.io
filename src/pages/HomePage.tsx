@@ -48,6 +48,7 @@ export const HomePage: React.FC = () => {
   const {
     currentTheme,
     randomizeTheme,
+    initializeRandomHomeTheme,
     setTheme,
     setCustomColor,
     isThemeLocked,
@@ -105,6 +106,10 @@ export const HomePage: React.FC = () => {
   const [isAnimationPaused, setIsAnimationPaused] = useState<boolean>(() => isPauseParam)
   const isAnimationPausedRef = useRef(isAnimationPaused)
   isAnimationPausedRef.current = isAnimationPaused
+
+  useEffect(() => {
+    initializeRandomHomeTheme()
+  }, [initializeRandomHomeTheme])
 
   const {
     cameraAngles,

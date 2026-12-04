@@ -29,6 +29,12 @@ describe('App Component', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('about')
   })
 
+  it('renders MarblesPage on #/marbles', () => {
+    window.location.hash = '#/marbles'
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('marbles')
+  })
+
   it('renders MorePage on #/more', () => {
     window.location.hash = '#/more'
     render(<App />)

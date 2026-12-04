@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
-import { ABOUT_FLOOR_Y } from '@/features/about/math/marblePhysics'
-import { AboutSceneParams, DEFAULT_ABOUT_PARAMS } from '@/features/about/data/aboutTunerConfig'
+import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
+import { MarblesSceneParams, DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
 
 export interface FloorCursorState {
   x: number
@@ -15,7 +15,7 @@ export interface MeshFloorProps {
   theme: ThemeColor
   floorY?: number
   floorCursorRef?: React.RefObject<FloorCursorState>
-  params?: AboutSceneParams
+  params?: MarblesSceneParams
   skateparkActive?: boolean
 }
 
@@ -62,7 +62,7 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
   theme,
   floorY = ABOUT_FLOOR_Y,
   floorCursorRef,
-  params = DEFAULT_ABOUT_PARAMS,
+  params = DEFAULT_MARBLES_PARAMS,
   skateparkActive = false,
 }) => {
   const gridMatRef = useRef<THREE.ShaderMaterial>(null)
@@ -168,7 +168,7 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
   })
 
   return (
-    <group position={[0, floorY, 0]} data-testid="about-mesh-floor">
+    <group position={[0, floorY, 0]} data-testid="marbles-mesh-floor">
       <mesh geometry={backingGeo} position={[0, -0.005, -4]} renderOrder={0}>
         <meshBasicMaterial
           ref={backingMatRef}

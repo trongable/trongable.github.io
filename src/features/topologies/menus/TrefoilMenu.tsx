@@ -108,11 +108,13 @@ export const TrefoilMenu: React.FC<GeometryProps> = ({
           <MenuItemBadge
             label={item.label}
             path={item.path}
+            kind={item.kind}
             imageUrl={item.imageUrl}
             opacity={currentOpacity}
             isHovered={hoveredIdx === index}
             isExpanded={isExpanded}
             isGlitching={isGlitching}
+            isPaused={isPaused}
             theme={theme}
             onSelect={onSelect}
             onHover={(hover) => setHoveredIdx(hover ? index : null)}

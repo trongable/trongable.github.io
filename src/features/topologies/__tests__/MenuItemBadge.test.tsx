@@ -145,6 +145,23 @@ describe('MenuItemBadge Component', () => {
     expect(screen.getByTestId('billboard')).toBeInTheDocument()
   })
 
+  it('renders MarbleBadge sphere instead of text when kind="marble"', () => {
+    render(
+      <MenuItemBadge
+        label="marbles"
+        path="/marbles"
+        kind="marble"
+        isHovered={false}
+        isExpanded={true}
+        onSelect={vi.fn()}
+        onHover={vi.fn()}
+      />
+    )
+
+    expect(screen.queryByTestId('badge-text')).not.toBeInTheDocument()
+    expect(screen.getByTestId('marble-badge-mesh')).toBeInTheDocument()
+  })
+
   it.each([
     'diorama',
     'pedestal',

@@ -24,12 +24,20 @@ export interface SlingshotMenuProps {
   params: SlingshotParams
 }
 
-const ITEMS = [
+const ITEMS: Array<{
+  label: string
+  path: string
+  kind?: 'text' | 'image' | 'marble'
+  imageUrl?: string
+  orbitTilt: [number, number, number]
+  phaseOffset: number
+}> = [
   { label: 'about', path: '/about', orbitTilt: [25, 0, 15], phaseOffset: 0 },
-  { label: 'gallery', path: '/gallery', orbitTilt: [10, 25, -20], phaseOffset: (Math.PI * 2) / 5 },
-  { label: 'more', path: '/more', orbitTilt: [-30, 40, -10], phaseOffset: (Math.PI * 4) / 5 },
-  { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', orbitTilt: [-15, -50, 35], phaseOffset: (Math.PI * 6) / 5 },
-  { label: 'dchc', path: 'https://dc-hardcore.com', orbitTilt: [50, -45, 30], phaseOffset: (Math.PI * 8) / 5 },
+  { label: 'marbles', path: '/marbles', kind: 'marble', orbitTilt: [-45, 15, -35], phaseOffset: (Math.PI * 2) / 6 },
+  { label: 'gallery', path: '/gallery', orbitTilt: [10, 25, -20], phaseOffset: (Math.PI * 4) / 6 },
+  { label: 'more', path: '/more', orbitTilt: [-30, 40, -10], phaseOffset: (Math.PI * 6) / 6 },
+  { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', orbitTilt: [-15, -50, 35], phaseOffset: (Math.PI * 8) / 6 },
+  { label: 'dchc', path: 'https://dc-hardcore.com', orbitTilt: [50, -45, 30], phaseOffset: (Math.PI * 10) / 6 },
 ]
 
 const STATIC_TILT_EULERS = ITEMS.map(
@@ -123,11 +131,13 @@ export const SlingshotMenu: React.FC<SlingshotMenuProps> = ({
             <MenuItemBadge
               label={item.label}
               path={item.path}
+              kind={item.kind}
               imageUrl={item.imageUrl}
               opacity={currentOpacity}
               isHovered={hoveredIdx === index}
               isExpanded={isExpanded}
               isGlitching={isGlitching}
+              isPaused={isPaused}
               theme={theme}
               onSelect={onSelect}
               onHover={(hover) => setHoveredIdx(hover ? index : null)}

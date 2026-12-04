@@ -7,6 +7,7 @@ import { DebugDistanceProvider } from '@/context/DebugDistanceContext'
 import { CyberTerminalLine } from '@/features/tuner/CyberTerminalLine'
 import { HomePage } from '@/pages/HomePage'
 import { AboutPage } from '@/pages/AboutPage'
+import { MarblesPage } from '@/pages/MarblesPage'
 import { MorePage } from '@/pages/MorePage'
 import { GalleryPage } from '@/pages/GalleryPage'
 import { UiCatalogPage } from '@/pages/internal/UiCatalogPage'
@@ -73,6 +74,8 @@ const AppContent: React.FC = () => {
     switch (currentPath) {
       case '/about':
         return <AboutPage />
+      case '/marbles':
+        return <MarblesPage />
       case '/more':
         return <MorePage />
       case '/angel':

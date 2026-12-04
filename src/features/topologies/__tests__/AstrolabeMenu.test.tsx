@@ -29,10 +29,11 @@ describe('AstrolabeMenu Component', () => {
 
       // Then: all items are in the document
       ASTROLABE_ITEMS.forEach((item) => {
-        if (!item.imageUrl) {
+        if (!item.imageUrl && item.kind !== 'marble') {
           expect(screen.getByText(item.label)).toBeInTheDocument()
         }
       })
+      expect(screen.getByTestId('marble-badge-mesh')).toBeInTheDocument()
     })
 
     it('should render procedural rings when showRings is true', () => {

@@ -3,6 +3,7 @@ import React from 'react'
 interface TunerHudPillProps {
   isEffectiveGallery: boolean
   isEffectiveAbout?: boolean
+  isEffectiveMarbles?: boolean
   currentMetaName: string
   currentMetaLabel: string
   isOpen: boolean
@@ -20,6 +21,7 @@ interface TunerHudPillProps {
 export const TunerHudPill: React.FC<TunerHudPillProps> = ({
   isEffectiveGallery,
   isEffectiveAbout = false,
+  isEffectiveMarbles = false,
   currentMetaName,
   currentMetaLabel,
   isOpen,
@@ -63,6 +65,14 @@ export const TunerHudPill: React.FC<TunerHudPillProps> = ({
         >
           <span className="opacity-60">scene:</span>
           <span className="font-semibold">about</span>
+        </div>
+      ) : isEffectiveMarbles ? (
+        <div
+          data-testid="marbles-scene-hud-pill"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[var(--theme-primary)]"
+        >
+          <span className="opacity-60">scene:</span>
+          <span className="font-semibold">marbles</span>
         </div>
       ) : (
         <button

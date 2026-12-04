@@ -58,7 +58,7 @@ export const TunerVfxTab: React.FC<TunerVfxTabProps> = ({
       {/* Preset Palettes */}
       <div>
         <span className="block text-[11px] font-semibold mb-1.5 opacity-90">Preset Palettes</span>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {THEME_IDS.map((tId) => {
             const palette = THEME_PALETTES[tId]
             if (!palette) return null

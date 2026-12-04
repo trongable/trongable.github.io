@@ -11,6 +11,7 @@ export const HomeScreenReaderNav: React.FC<HomeScreenReaderNavProps> = ({ onSele
   return (
     <nav className="sr-only" aria-label="Direct Destinations">
       <button onClick={() => onSelect('/about')}>about</button>
+      <button onClick={() => onSelect('/marbles')}>marbles</button>
       <button onClick={() => onSelect('/gallery')}>gallery</button>
       <button onClick={() => onSelect('/more')}>more</button>
       <button onClick={() => onSelect('/angel')}>angel</button>

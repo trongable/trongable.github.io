@@ -22,8 +22,15 @@ export interface TesseractMenuProps {
   params: TesseractParams
 }
 
-export const TESSERACT_ITEMS = [
+export const TESSERACT_ITEMS: Array<{
+  label: string
+  path: string
+  kind?: 'text' | 'image' | 'marble'
+  imageUrl?: string
+  vertexIdx: number
+}> = [
   { label: 'about', path: '/about', vertexIdx: 13 },
+  { label: 'marbles', path: '/marbles', kind: 'marble', vertexIdx: 3 },
   { label: 'gallery', path: '/gallery', vertexIdx: 15 },
   { label: 'more', path: '/more', vertexIdx: 7 },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', vertexIdx: 10 },
@@ -225,12 +232,14 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
             <MenuItemBadge
               label={item.label}
               path={item.path}
+              kind={item.kind}
               imageUrl={item.imageUrl}
               opacity={currentOpacity}
               vertexTag={vertexTag}
               isHovered={hoveredIdx === index}
               isExpanded={isExpanded}
               isGlitching={isGlitching}
+              isPaused={isPaused}
               theme={theme}
               onSelect={onSelect}
               onHover={(hover) => setHoveredIdx(hover ? index : null)}

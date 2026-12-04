@@ -142,6 +142,22 @@ describe('HomePage Component', () => {
     expect(welcomeButton.className).toContain('opacity-0')
   })
 
+  it('randomly chooses an initial theme on load (including muted pink)', () => {
+    const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.95)
+    window.location.hash = '#/'
+    render(
+      <RouterProvider>
+        <ThemeProvider>
+          <HomePage />
+        </ThemeProvider>
+      </RouterProvider>
+    )
+
+    expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#f2c7d7')
+    expect(document.documentElement.style.getPropertyValue('--theme-highlight')).toBe('#f8dde7')
+    mathSpy.mockRestore()
+  })
+
   it('mutates the primary color after the glitch resolves', () => {
     vi.useFakeTimers()
     const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5)
@@ -154,20 +170,22 @@ describe('HomePage Component', () => {
       </RouterProvider>
     )
 
+    // With Math.random() = 0.5 across 4 themes ['yellow', 'purple', 'teal', 'pink']:
+    // initialTheme = THEME_IDS[2] = 'teal' (#83d4d4)
     const initialPrimary = document.documentElement.style.getPropertyValue('--theme-primary')
-    expect(initialPrimary).toBe('#e2f872')
+    expect(initialPrimary).toBe('#83d4d4')
 
     // With Math.random() = 0.5:
-    // interval = 4000 + 0.5 * 11000 = 9500ms
+    // interval = 8000 * 0.65 + 0.5 * (8000 * 0.70) = 8000ms
     // burstDuration = 400 + 0.5 * 2600 = 1700ms
-    // Total for first glitch = 11200ms
+    // Total for first glitch = 9700ms
     act(() => {
       vi.advanceTimersByTime(11500)
     })
 
     const newPrimary = document.documentElement.style.getPropertyValue('--theme-primary')
-    expect(newPrimary).not.toBe('#e2f872')
-    expect(['#d4adf0', '#83d4d4']).toContain(newPrimary)
+    expect(newPrimary).not.toBe(initialPrimary)
+    expect(['#e2f872', '#d4adf0', '#83d4d4', '#f2c7d7']).toContain(newPrimary)
 
     mathSpy.mockRestore()
     vi.useRealTimers()
@@ -585,6 +603,7 @@ describe('HomePage Component', () => {
     // When: clicking screen-reader buttons
     const srNav = screen.getByRole('navigation', { name: 'Direct Destinations' })
     const aboutBtn = screen.getByRole('button', { name: 'about' })
+    const marblesBtn = screen.getByRole('button', { name: 'marbles' })
     const moreBtn = screen.getByRole('button', { name: 'more' })
     const angelBtn = screen.getByRole('button', { name: 'angel' })
 
@@ -592,6 +611,9 @@ describe('HomePage Component', () => {
 
     fireEvent.click(aboutBtn)
     expect(window.location.hash).toBe('#/about')
+
+    fireEvent.click(marblesBtn)
+    expect(window.location.hash).toBe('#/marbles')
 
     fireEvent.click(moreBtn)
     expect(window.location.hash).toBe('#/more')

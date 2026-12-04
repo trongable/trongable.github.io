@@ -15,13 +15,24 @@ describe('App Route Navigation', () => {
     expect(screen.queryByRole('banner')).not.toBeInTheDocument()
   })
 
-  it('renders empty about page with return navigation', () => {
+  it('renders about page with return navigation', () => {
     render(<App />)
     act(() => {
       window.location.hash = '#/about'
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
     expect(screen.getByRole('heading', { level: 1, name: 'about' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Return home' })).toBeInTheDocument()
+  })
+
+  it('renders marbles page when navigating to /marbles', () => {
+    render(<App />)
+    act(() => {
+      window.location.hash = '#/marbles'
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(screen.getByTestId('marbles-page')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'marbles' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Return home' })).toBeInTheDocument()
   })
 

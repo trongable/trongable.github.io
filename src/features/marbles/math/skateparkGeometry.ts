@@ -5,7 +5,7 @@ import {
   SKATEPARK_ARENA_MAX_Z,
   SKATEPARK_ARENA_MIN_Z,
   evaluateRampHeight,
-} from '@/features/about/math/marbleSkatepark'
+} from '@/features/marbles/math/marbleSkatepark'
 
 export interface RampGeometries {
   deckGeo: THREE.BufferGeometry

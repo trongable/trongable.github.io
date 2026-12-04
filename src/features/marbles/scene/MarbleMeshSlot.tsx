@@ -2,22 +2,18 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
-import type { AboutMarbleSpec } from '@/features/about/data/aboutData'
-import { AboutSceneParams, MARBLE_WRAP_MODE_INDEX } from '@/features/about/data/aboutTunerConfig'
+import type { MarbleSpec } from '@/features/marbles/data/marblesData'
+import { MarblesSceneParams, MARBLE_WRAP_MODE_INDEX } from '@/features/marbles/data/marblesTunerConfig'
 import {
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
-} from '@/features/about/shaders/ornamentMarbleShader'
-
-export const CYAN_GLITCH = '#00f0ff'
-export const MAGENTA_GLITCH = '#ff0055'
-export const WHITE_GLITCH = '#ffffff'
+} from '@/features/marbles/shaders/ornamentMarbleShader'
 
 export interface MarbleMeshSlotProps {
-  spec: AboutMarbleSpec
+  spec: MarbleSpec
   sharedGeo: THREE.SphereGeometry
   theme: ThemeColor
-  params: AboutSceneParams
+  params: MarblesSceneParams
   maxAnisotropy: number
   meshRef: (el: THREE.Mesh | null) => void
   matRef: (el: THREE.ShaderMaterial | null) => void
@@ -53,13 +49,9 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = ({
       uFisheye: { value: params.marbleFisheye },
       uSwirlIntensity: { value: params.marbleSwirlIntensity },
       uGloss: { value: params.marbleGloss },
+      uOpacity: { value: 1.0 },
       uGlitchOffset: { value: new THREE.Vector2(0, 0) },
       uGlitchIntensity: { value: 0 },
-      uGlitchTint: { value: new THREE.Color(WHITE_GLITCH) },
-      uGlitchSecondaryTint: { value: new THREE.Color(CYAN_GLITCH) },
-      uGlitchSeed: { value: 0 },
-      uGlitchMap: { value: null as THREE.Texture | null },
-      uHasGlitchMap: { value: false },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [spec.imageAspect, spec.swirlPhase]
@@ -131,7 +123,7 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = ({
       position={[spec.spawnX, spec.spawnY, spec.spawnZ]}
       scale={[spec.radius, spec.radius, spec.radius]}
       renderOrder={2}
-      data-testid={`about-marble-${spec.id}`}
+      data-testid={`marbles-marble-${spec.id}`}
       onPointerDown={onKnock}
       onPointerOver={(e) => {
         e.stopPropagation()

@@ -1,7 +1,7 @@
 import React, { useRef } from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, fireEvent } from '@testing-library/react'
-import { useAboutPinchGesture } from '../hooks/useAboutPinchGesture'
+import { useMarblesPinchGesture } from '../hooks/useMarblesPinchGesture'
 
 const PinchHarness: React.FC<{
   onPinchOut: () => void
@@ -9,7 +9,7 @@ const PinchHarness: React.FC<{
   isPaused?: boolean
 }> = ({ onPinchOut, onPinchIn, isPaused = false }) => {
   const ref = useRef<HTMLDivElement | null>(null)
-  useAboutPinchGesture({ containerRef: ref, isPaused, onPinchOut, onPinchIn })
+  useMarblesPinchGesture({ containerRef: ref, isPaused, onPinchOut, onPinchIn })
   return (
     <div ref={ref} data-testid="pinch-surface">
       <div data-testid="geometry-tuner">tuner</div>
@@ -17,7 +17,7 @@ const PinchHarness: React.FC<{
   )
 }
 
-describe('useAboutPinchGesture', () => {
+describe('useMarblesPinchGesture', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })

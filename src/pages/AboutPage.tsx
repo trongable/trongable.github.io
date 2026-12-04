@@ -7,15 +7,12 @@ import { Tuner } from '@/features/tuner/Tuner'
 import { useGlitchScheduler } from '@/features/effects/useGlitchScheduler'
 import { AboutSceneCanvas } from '@/features/about/scene/AboutSceneCanvas'
 import {
-  ABOUT_MARBLE_SPECS,
   ABOUT_SOCIAL_LINKS,
-  AboutMarbleSpec,
   buildBioParagraphs,
-  randomizeMarbleSpecs,
 } from '@/features/about/data/aboutData'
 import {
-  AboutSceneParams,
-  DEFAULT_ABOUT_PARAMS,
+  AboutBioParams,
+  DEFAULT_ABOUT_BIO_PARAMS,
 } from '@/features/about/data/aboutTunerConfig'
 
 export const AboutPage: React.FC = () => {
@@ -45,22 +42,9 @@ export const AboutPage: React.FC = () => {
     queryParams?.pause === '1'
   const [isAnimationPaused, setIsAnimationPaused] = useState<boolean>(() => isPauseParam)
 
-  const [aboutParams, setAboutParams] = useState<AboutSceneParams>(DEFAULT_ABOUT_PARAMS)
-  const [marbleSpecs, setMarbleSpecs] = useState<AboutMarbleSpec[]>(() => {
-    if (queryParams?.random === 'false') {
-      return ABOUT_MARBLE_SPECS
-    }
-    return randomizeMarbleSpecs(ABOUT_MARBLE_SPECS)
-  })
-  const [dropTrigger, setDropTrigger] = useState(0)
-  const [isTextDismissed, setIsTextDismissed] = useState(false)
-  const [isSkateparkActive, setIsSkateparkActive] = useState(false)
-  const [skateparkSeed, setSkateparkSeed] = useState<number>(() =>
-    Math.max(1, Math.floor(Math.random() * 100000))
-  )
+  const [aboutParams, setAboutParams] = useState<AboutBioParams>(DEFAULT_ABOUT_BIO_PARAMS)
 
   const {
-    isGlitching,
     glitchInterval,
     setGlitchInterval,
     glitchImageRate,
@@ -74,35 +58,14 @@ export const AboutPage: React.FC = () => {
   })
 
   const handleAboutParamChange = useCallback(
-    <K extends keyof AboutSceneParams>(key: K, val: AboutSceneParams[K]) => {
+    <K extends keyof AboutBioParams>(key: K, val: AboutBioParams[K]) => {
       setAboutParams((prev) => ({ ...prev, [key]: val }))
     },
     []
   )
 
   const handleResetAboutParams = useCallback(() => {
-    setAboutParams(DEFAULT_ABOUT_PARAMS)
-    setIsTextDismissed(false)
-    setIsSkateparkActive(false)
-  }, [])
-
-  const handleRedropMarbles = useCallback(() => {
-    setMarbleSpecs(randomizeMarbleSpecs(ABOUT_MARBLE_SPECS))
-    setDropTrigger((prev) => prev + 1)
-  }, [])
-
-  const handlePinchOut = useCallback(() => {
-    setIsTextDismissed(true)
-    setIsSkateparkActive(true)
-  }, [])
-
-  const handlePinchIn = useCallback(() => {
-    setIsTextDismissed(false)
-  }, [])
-
-  const handleRegenerateSkatepark = useCallback(() => {
-    setIsSkateparkActive(true)
-    setSkateparkSeed((prev) => (prev * 1103515245 + 12345) >>> 0 || 1337)
+    setAboutParams(DEFAULT_ABOUT_BIO_PARAMS)
   }, [])
 
   const bioParagraphs = useMemo(() => buildBioParagraphs(), [])
@@ -123,24 +86,15 @@ export const AboutPage: React.FC = () => {
         ← home
       </button>
 
-      {/* 3D WebGL Scene: Gravitational Bio Text, Coplanar Social Icons, Mesh Floor, Ornament Marbles, Background Glitch */}
+      {/* 3D WebGL Scene: Gravitational Bio Text, Coplanar Social Icons, Radial Lensing, Starfield */}
       <div className="absolute inset-0 w-full h-full">
         <AboutSceneCanvas
           theme={currentTheme}
-          marbleSpecs={marbleSpecs}
-          dropTrigger={dropTrigger}
           aboutParams={aboutParams}
           targetFps={targetFps}
           targetDpr={targetDpr}
           isSleeping={isSleeping}
           isPaused={isAnimationPaused}
-          isGlitching={isGlitching && !isAnimationPaused}
-          glitchImageRate={glitchImageRate}
-          isTextDismissed={isTextDismissed}
-          isSkateparkActive={isSkateparkActive}
-          skateparkSeed={skateparkSeed}
-          onPinchOut={handlePinchOut}
-          onPinchIn={handlePinchIn}
         />
       </div>
 
@@ -189,12 +143,6 @@ export const AboutPage: React.FC = () => {
           aboutParams={aboutParams}
           onAboutParamChange={handleAboutParamChange}
           onResetAboutParams={handleResetAboutParams}
-          onRedropMarbles={handleRedropMarbles}
-          isSkateparkActive={isSkateparkActive}
-          isTextDismissed={isTextDismissed}
-          onToggleSkatepark={(active) => setIsSkateparkActive(active)}
-          onToggleTextDismissed={(dismissed) => setIsTextDismissed(dismissed)}
-          onRegenerateSkatepark={handleRegenerateSkatepark}
           onClose={() => setIsTunerVisible(false)}
           currentThemeId={currentTheme.id}
           currentThemePrimary={currentTheme.primary}

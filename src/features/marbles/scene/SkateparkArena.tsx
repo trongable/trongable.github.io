@@ -2,17 +2,17 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
-import { ABOUT_FLOOR_Y } from '@/features/about/math/marblePhysics'
+import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import {
   AcceleratorPadSpec,
   RampSpec,
   SkateparkLayout,
-} from '@/features/about/math/marbleSkatepark'
+} from '@/features/marbles/math/marbleSkatepark'
 import {
   buildArenaBorderAndHubGeometry,
   buildRampGeometries,
-} from '@/features/about/math/skateparkGeometry'
-import { createPadMaterial } from '@/features/about/shaders/skateparkShaders'
+} from '@/features/marbles/math/skateparkGeometry'
+import { createPadMaterial } from '@/features/marbles/shaders/skateparkShaders'
 
 export interface SkateparkArenaProps {
   layout: SkateparkLayout
@@ -178,7 +178,7 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = ({
       ref={arenaGroupRef}
       position={[0, floorY, 0]}
       scale={[1, 0.01, 1]}
-      data-testid="about-skatepark-arena"
+      data-testid="marbles-skatepark-arena"
     >
       <lineSegments geometry={borderAndHubGeo} renderOrder={2}>
         <lineBasicMaterial color={theme.highlight} transparent={true} opacity={0.62} toneMapped={false} />

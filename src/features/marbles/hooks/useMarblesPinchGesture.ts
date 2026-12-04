@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-export interface UseAboutPinchGestureOptions {
+export interface UseMarblesPinchGestureOptions {
   containerRef: React.RefObject<HTMLDivElement | null>
   isPaused?: boolean
   onPinchOut: () => void
@@ -16,15 +16,15 @@ function getTwoPointerDistance(pointers: Map<number, { x: number; y: number }>):
 }
 
 /**
- * Detects 2-finger pinch-out / pinch-in on touchscreens and wheel / ctrl+wheel zoom gestures
- * on desktop/trackpads to dismiss/restore the bio text and launch the skatepark mayhem view.
+ * Detects 2-finger pinch-out / pinch-in on touchscreens and wheel zoom gestures
+ * on desktop/trackpads to toggle the zoomed skatepark arena view on `/marbles`.
  */
-export function useAboutPinchGesture({
+export function useMarblesPinchGesture({
   containerRef,
   isPaused = false,
   onPinchOut,
   onPinchIn,
-}: UseAboutPinchGestureOptions) {
+}: UseMarblesPinchGestureOptions) {
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const pinchBaseDistRef = useRef<number | null>(null)
   const wheelAccumRef = useRef(0)

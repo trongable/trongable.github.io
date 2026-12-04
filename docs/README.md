@@ -10,6 +10,7 @@ flowchart TD
     Router -->|"/"| Home["HomePage"]
     Router -->|"/gallery"| Gallery["GalleryPage"]
     Router -->|"/about"| About["AboutPage"]
+    Router -->|"/marbles"| Marbles["MarblesPage"]
     Router -->|"/more"| More["MorePage"]
     Router -->|"/angel"| Angel["AngelPage (AngelStudioCanvas + AngelCustomizerPanel)"]
     Router -->|"/ui-catalog (terminal: ui-catalog)"| UiCatalog["UiCatalogPage (internal)"]
@@ -50,7 +51,7 @@ flowchart TD
 - **Adding a 3D Menu Route**: [ADDING_ROUTES.md](../src/features/topologies/ADDING_ROUTES.md)
 - **Adding a Glitch Memory Photo**: [ADDING_GLITCH_IMAGES.md](../src/features/effects/ADDING_GLITCH_IMAGES.md)
 - **Adding a Gallery Photo**: [ADDING_PHOTOS.md](../src/features/gallery/ADDING_PHOTOS.md)
-- **Adding an About Marble**: [ADDING_MARBLES.md](../src/features/about/ADDING_MARBLES.md)
+- **Adding a Marble**: [ADDING_MARBLES.md](../src/features/marbles/ADDING_MARBLES.md)
 
 ---
 

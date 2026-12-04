@@ -18,8 +18,15 @@ export interface LorenzMenuProps {
   params: LorenzParams
 }
 
-const ITEMS = [
+const ITEMS: Array<{
+  label: string
+  path: string
+  kind?: 'text' | 'image' | 'marble'
+  imageUrl?: string
+  initial: [number, number, number]
+}> = [
   { label: 'about', path: '/about', initial: [0.1, 0.0, 0.0] },
+  { label: 'marbles', path: '/marbles', kind: 'marble', initial: [0.0, 0.05, 0.05] },
   { label: 'gallery', path: '/gallery', initial: [0.05, 0.05, 0.0] },
   { label: 'more', path: '/more', initial: [-0.1, 0.0, 0.0] },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', initial: [0.0, -0.1, 0.0] },
@@ -153,11 +160,13 @@ export const LorenzMenu: React.FC<LorenzMenuProps> = ({
             <MenuItemBadge
               label={item.label}
               path={item.path}
+              kind={item.kind}
               imageUrl={item.imageUrl}
               opacity={currentOpacity}
               isHovered={hoveredIdx === index}
               isExpanded={isExpanded}
               isGlitching={isGlitching}
+              isPaused={isPaused}
               theme={theme}
               onSelect={onSelect}
               onHover={(hover) => setHoveredIdx(hover ? index : null)}
