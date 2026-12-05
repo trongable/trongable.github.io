@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
+import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
+import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
 import type { OrigamiParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
 
@@ -20,6 +22,8 @@ export interface OrigamiItem {
   path: string
   kind?: 'text' | 'image' | 'marble'
   imageUrl?: string
+  imageFrames?: string[]
+  containerStyle?: AngelContainerStyle
   normal: THREE.Vector3
 }
 
@@ -30,7 +34,14 @@ export const ORIGAMI_ITEMS: OrigamiItem[] = [
   { label: 'gallery', path: '/gallery', normal: new THREE.Vector3(0.0, 0.85, 0.50).normalize() },
   { label: 'more', path: '/more', normal: new THREE.Vector3(0.85, 0.45, 0.40).normalize() },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', normal: new THREE.Vector3(-0.45, -0.65, 0.60).normalize() },
-  { label: 'dchc', path: 'https://dc-hardcore.com', normal: new THREE.Vector3(0.0, -0.75, 0.65).normalize() },
+  {
+    label: 'dchc',
+    path: 'https://dc-hardcore.com',
+    kind: 'text',
+    imageFrames: DCHC_FRAMES,
+    containerStyle: 'none',
+    normal: new THREE.Vector3(0.0, -0.75, 0.65).normalize(),
+  },
 ]
 
 export const OrigamiMenu: React.FC<OrigamiMenuProps> = ({
@@ -177,6 +188,8 @@ export const OrigamiMenu: React.FC<OrigamiMenuProps> = ({
               path={item.path}
               kind={item.kind}
               imageUrl={item.imageUrl}
+              imageFrames={item.imageFrames}
+              containerStyle={item.containerStyle}
               opacity={currentOpacity}
               isHovered={hoveredIdx === index}
               isExpanded={isExpanded}

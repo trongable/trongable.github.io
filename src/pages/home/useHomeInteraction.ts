@@ -210,24 +210,52 @@ export function useHomeInteraction({
     }
   }, [])
 
-  // Support trackpad ctrl+wheel pinch-to-zoom on Home page
+  // Support trackpad ctrl+wheel pinch-to-zoom and 2-finger scroll geo rotation on Home page
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
+    let lastWheelTime = 0
+
     const handleNativeWheel = (e: WheelEvent) => {
-      if (!isExpandedRef.current || !e.ctrlKey) return
+      if (!isExpandedRef.current) return
       e.preventDefault()
 
+      const w = viewportSizeRef.current.width
       const h = viewportSizeRef.current.height
       const deltaModeMult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
-      const dy = e.deltaY * deltaModeMult
-      const ratio = Math.exp(-dy * 0.004)
-      zoomScaleRef.current = THREE.MathUtils.clamp(
-        zoomScaleRef.current * ratio,
-        HOME_ZOOM_MIN,
-        HOME_ZOOM_MAX
-      )
+
+      if (e.ctrlKey) {
+        const dy = e.deltaY * deltaModeMult
+        const ratio = Math.exp(-dy * 0.004)
+        zoomScaleRef.current = THREE.MathUtils.clamp(
+          zoomScaleRef.current * ratio,
+          HOME_ZOOM_MIN,
+          HOME_ZOOM_MAX
+        )
+        return
+      }
+
+      if (isPausedRef.current) return
+
+      const now = performance.now()
+      const dt = Math.max((now - lastWheelTime) / 1000, 0.012)
+      lastWheelTime = now
+
+      const dx = -e.deltaX * deltaModeMult
+      const dy = -e.deltaY * deltaModeMult
+      const minDim = Math.max(320, Math.min(w, h))
+
+      const dYaw = (dx / minDim) * Math.PI * 1.4
+      const dPitch = (dy / minDim) * Math.PI * 1.4
+
+      spinDeltaRef.current.yaw += dYaw
+      spinDeltaRef.current.pitch += dPitch
+
+      // Soft inertial nudge without fighting rapid wheel ticks
+      const clampedDt = Math.min(Math.max(dt, 0.016), 0.1)
+      spinVelocityRef.current.vx = THREE.MathUtils.clamp(dYaw / clampedDt * 0.35, -6, 6)
+      spinVelocityRef.current.vy = THREE.MathUtils.clamp(dPitch / clampedDt * 0.35, -6, 6)
     }
 
     container.addEventListener('wheel', handleNativeWheel, { passive: false })

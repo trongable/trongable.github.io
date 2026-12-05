@@ -5,12 +5,11 @@ import type { ThemeColor } from '@/context/ThemeContext'
 import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import {
   AcceleratorPadSpec,
-  RampSpec,
   SkateparkLayout,
 } from '@/features/marbles/math/marbleSkatepark'
 import {
   buildArenaBorderAndHubGeometry,
-  buildRampGeometries,
+  buildMergedSkateparkBatches,
 } from '@/features/marbles/math/skateparkGeometry'
 import { createPadMaterial } from '@/features/marbles/shaders/skateparkShaders'
 
@@ -19,47 +18,6 @@ export interface SkateparkArenaProps {
   theme: ThemeColor
   floorY?: number
   isPaused?: boolean
-}
-
-const RampMesh: React.FC<{
-  ramp: RampSpec
-  theme: ThemeColor
-  padMat: THREE.ShaderMaterial
-  sideWallMat: THREE.MeshBasicMaterial
-  backWallMat: THREE.MeshBasicMaterial
-}> = ({ ramp, theme, padMat, sideWallMat, backWallMat }) => {
-  const { deckGeo, boostStripGeo, sideWallsGeo, backWallGeo, wireGeo, lipGeo } = useMemo(
-    () => buildRampGeometries(ramp),
-    [ramp]
-  )
-
-  useEffect(() => {
-    return () => {
-      deckGeo.dispose()
-      boostStripGeo.dispose()
-      sideWallsGeo.dispose()
-      backWallGeo.dispose()
-      wireGeo.dispose()
-      lipGeo.dispose()
-    }
-  }, [deckGeo, boostStripGeo, sideWallsGeo, backWallGeo, wireGeo, lipGeo])
-
-  return (
-    <group position={[ramp.x, 0, ramp.z]} rotation={[0, ramp.angle, 0]} data-testid={ramp.id}>
-      <mesh geometry={deckGeo} renderOrder={1}>
-        <meshBasicMaterial color="#17161e" side={THREE.DoubleSide} />
-      </mesh>
-      <mesh geometry={sideWallsGeo} material={sideWallMat} renderOrder={1} />
-      <mesh geometry={backWallGeo} material={backWallMat} renderOrder={1} />
-      <mesh geometry={boostStripGeo} material={padMat} renderOrder={2} />
-      <lineSegments geometry={wireGeo} renderOrder={3}>
-        <lineBasicMaterial color={theme.primary} transparent={true} opacity={0.82} toneMapped={false} />
-      </lineSegments>
-      <lineSegments geometry={lipGeo} renderOrder={4}>
-        <lineBasicMaterial color={theme.highlight} transparent={true} opacity={0.98} toneMapped={false} />
-      </lineSegments>
-    </group>
-  )
 }
 
 const AcceleratorPadMesh: React.FC<{
@@ -85,7 +43,7 @@ const AcceleratorPadMesh: React.FC<{
  * + integrated curved deck booster chevrons) and accelerator pads (center 4-cardinal hub,
  * feeder strips, and inward-pointing perimeter border lining).
  */
-export const SkateparkArena: React.FC<SkateparkArenaProps> = ({
+export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
   layout,
   theme,
   floorY = ABOUT_FLOOR_Y,
@@ -131,10 +89,57 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
+  const deckMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: '#17161e', side: THREE.DoubleSide }),
+    []
+  )
+  const wireMat = useMemo(
+    () =>
+      new THREE.LineBasicMaterial({
+        color: theme.primary,
+        transparent: true,
+        opacity: 0.82,
+        toneMapped: false,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
+  const lipMat = useMemo(
+    () =>
+      new THREE.LineBasicMaterial({
+        color: theme.highlight,
+        transparent: true,
+        opacity: 0.98,
+        toneMapped: false,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
+  const borderLineMat = useMemo(
+    () =>
+      new THREE.LineBasicMaterial({
+        color: theme.highlight,
+        transparent: true,
+        opacity: 0.62,
+        toneMapped: false,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
 
   const borderAndHubGeo = useMemo(
     () => buildArenaBorderAndHubGeometry(layout.centerX, layout.centerZ),
     [layout.centerX, layout.centerZ]
+  )
+
+  const mergedBatches = useMemo(
+    () => buildMergedSkateparkBatches(layout, padGeo),
+    [layout, padGeo]
+  )
+
+  const centerCardinalPads = useMemo(
+    () => layout.pads.filter((p) => p.isCenterCardinal),
+    [layout.pads]
   )
 
   useEffect(() => {
@@ -144,7 +149,20 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = ({
     borderPadMat.uniforms.uHighlightColor.value.set(theme.highlight)
     sideWallMat.color.set('#1c1b22').lerp(new THREE.Color(theme.primary), 0.34)
     backWallMat.color.set('#1c1b22').lerp(new THREE.Color(theme.primary), 0.48)
-  }, [theme.primary, theme.highlight, padMat, borderPadMat, sideWallMat, backWallMat])
+    wireMat.color.set(theme.primary)
+    lipMat.color.set(theme.highlight)
+    borderLineMat.color.set(theme.highlight)
+  }, [
+    theme.primary,
+    theme.highlight,
+    padMat,
+    borderPadMat,
+    sideWallMat,
+    backWallMat,
+    wireMat,
+    lipMat,
+    borderLineMat,
+  ])
 
   useEffect(() => {
     scaleYRef.current = 0.01
@@ -157,15 +175,47 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = ({
       borderPadMat.dispose()
       sideWallMat.dispose()
       backWallMat.dispose()
+      deckMat.dispose()
+      wireMat.dispose()
+      lipMat.dispose()
+      borderLineMat.dispose()
       borderAndHubGeo.dispose()
     }
-  }, [padGeo, padMat, borderPadMat, sideWallMat, backWallMat, borderAndHubGeo])
+  }, [
+    padGeo,
+    padMat,
+    borderPadMat,
+    sideWallMat,
+    backWallMat,
+    deckMat,
+    wireMat,
+    lipMat,
+    borderLineMat,
+    borderAndHubGeo,
+  ])
+
+  useEffect(() => {
+    return () => {
+      mergedBatches.rampsDeckGeo.dispose()
+      mergedBatches.rampsSideWallsGeo.dispose()
+      mergedBatches.rampsBackWallsGeo.dispose()
+      mergedBatches.rampsWireGeo.dispose()
+      mergedBatches.rampsLipGeo.dispose()
+      mergedBatches.boostAndFeederPadsGeo.dispose()
+      mergedBatches.borderPadsGeo.dispose()
+    }
+  }, [mergedBatches])
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
-    scaleYRef.current = THREE.MathUtils.damp(scaleYRef.current, 1.0, 7.5, dt)
-    if (arenaGroupRef.current) {
-      arenaGroupRef.current.scale.set(1, scaleYRef.current, 1)
+    if (scaleYRef.current < 0.9995) {
+      scaleYRef.current = THREE.MathUtils.damp(scaleYRef.current, 1.0, 7.5, dt)
+      if (scaleYRef.current >= 0.9995) {
+        scaleYRef.current = 1.0
+      }
+      if (arenaGroupRef.current) {
+        arenaGroupRef.current.scale.set(1, scaleYRef.current, 1)
+      }
     }
     if (!isPaused) {
       padMat.uniforms.uTime.value += dt
@@ -180,29 +230,19 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = ({
       scale={[1, 0.01, 1]}
       data-testid="marbles-skatepark-arena"
     >
-      <lineSegments geometry={borderAndHubGeo} renderOrder={2}>
-        <lineBasicMaterial color={theme.highlight} transparent={true} opacity={0.62} toneMapped={false} />
-      </lineSegments>
+      <lineSegments geometry={borderAndHubGeo} material={borderLineMat} renderOrder={2} />
 
-      {layout.pads.map((pad) => (
-        <AcceleratorPadMesh
-          key={pad.id}
-          pad={pad}
-          padGeo={padGeo}
-          mat={pad.isBorderPad ? borderPadMat : padMat}
-        />
+      {centerCardinalPads.map((pad) => (
+        <AcceleratorPadMesh key={pad.id} pad={pad} padGeo={padGeo} mat={padMat} />
       ))}
 
-      {layout.ramps.map((ramp) => (
-        <RampMesh
-          key={ramp.id}
-          ramp={ramp}
-          theme={theme}
-          padMat={padMat}
-          sideWallMat={sideWallMat}
-          backWallMat={backWallMat}
-        />
-      ))}
+      <mesh geometry={mergedBatches.borderPadsGeo} material={borderPadMat} renderOrder={2} />
+      <mesh geometry={mergedBatches.boostAndFeederPadsGeo} material={padMat} renderOrder={2} />
+      <mesh geometry={mergedBatches.rampsDeckGeo} material={deckMat} renderOrder={1} />
+      <mesh geometry={mergedBatches.rampsSideWallsGeo} material={sideWallMat} renderOrder={1} />
+      <mesh geometry={mergedBatches.rampsBackWallsGeo} material={backWallMat} renderOrder={1} />
+      <lineSegments geometry={mergedBatches.rampsWireGeo} material={wireMat} renderOrder={3} />
+      <lineSegments geometry={mergedBatches.rampsLipGeo} material={lipMat} renderOrder={4} />
     </group>
   )
-}
+})

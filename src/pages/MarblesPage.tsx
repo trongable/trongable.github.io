@@ -1,10 +1,12 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from '@/routes/Router'
 import { useTheme } from '@/context/ThemeContext'
 import { usePowerManager } from '@/hooks/usePowerManager'
 import { useTuner } from '@/features/tuner/TunerContext'
 import { Tuner } from '@/features/tuner/Tuner'
 import { useGlitchScheduler } from '@/features/effects/useGlitchScheduler'
+import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
+import { preloadUiSounds } from '@/utils/buttonSounds'
 import { MarblesSceneCanvas } from '@/features/marbles/scene/MarblesSceneCanvas'
 import {
   MARBLE_SPECS,
@@ -53,12 +55,26 @@ export const MarblesPage: React.FC = () => {
   const [dropTrigger, setDropTrigger] = useState(0)
   const [isArenaZoomed, setIsArenaZoomed] = useState(false)
   const [isSkateparkActive, setIsSkateparkActive] = useState(false)
+  const skyHorizonRef = useRef<number>(46)
+  const glitchOverlayRef = useRef<HTMLDivElement | null>(null)
+
+  const handleSkyHorizonChange = useCallback((pct: number) => {
+    skyHorizonRef.current = pct
+    if (glitchOverlayRef.current) {
+      glitchOverlayRef.current.style.height = `${pct}%`
+    }
+  }, [])
+
+  useEffect(() => {
+    preloadUiSounds()
+  }, [])
   const [skateparkSeed, setSkateparkSeed] = useState<number>(() =>
     Math.max(1, Math.floor(Math.random() * 100000))
   )
 
   const {
     isGlitching,
+    glitchDuration,
     glitchInterval,
     setGlitchInterval,
     glitchImageRate,
@@ -109,6 +125,15 @@ export const MarblesPage: React.FC = () => {
       data-effects-paused={isAnimationPaused ? 'true' : undefined}
       className="relative w-full h-dvh min-h-dvh bg-[#1c1b22] text-[var(--theme-primary)] overflow-hidden overscroll-none touch-none select-none"
     >
+      <GpuGlitchOverlay
+        isActive={isGlitching}
+        duration={glitchDuration}
+        primaryColor={currentTheme.primary}
+        imageProbability={glitchImageRate}
+        skyMaxYRef={skyHorizonRef}
+        overlayRef={glitchOverlayRef}
+      />
+
       {/* Top-Left Minimalist Navigation */}
       <button
         type="button"
@@ -139,6 +164,7 @@ export const MarblesPage: React.FC = () => {
           skateparkSeed={skateparkSeed}
           onPinchOut={handlePinchOut}
           onPinchIn={handlePinchIn}
+          onSkyHorizonChange={handleSkyHorizonChange}
         />
       </div>
 

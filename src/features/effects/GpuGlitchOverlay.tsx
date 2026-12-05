@@ -3,13 +3,15 @@ import {
   GlitchFrame,
   GlitchShape,
   LoadCurve,
+  SkyExcludeRect,
+  buildSkyExcludeClipPath,
   generateBlockyShape,
   computeLoadProgress,
   generateRandomFrame,
 } from '@/features/effects/glitchGenerators'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 
-export type { GlitchShape, LoadCurve }
+export type { GlitchShape, LoadCurve, SkyExcludeRect }
 
 export const GLITCH_MEMORY_IMAGES = [
   '/images/glitch/memory-01.jpg',
@@ -24,6 +26,14 @@ export interface GpuGlitchOverlayProps {
   imageProbability?: number
   glitchImages?: string[]
   forceImage?: string | null
+  /** Limits glitch overlay vertically to `[0, skyMaxYPercent%]` (e.g. above floor horizon). */
+  skyMaxYPercent?: number
+  /** Ref-backed alternative to `skyMaxYPercent` for zero-re-render zoom tracking. */
+  skyMaxYRef?: React.RefObject<number>
+  /** External ref attached to the root overlay DOM element. */
+  overlayRef?: React.RefObject<HTMLDivElement | null>
+  /** Cuts out an orthogonal viewport-percent rectangle (e.g. text & icons region). */
+  excludeRectPercent?: SkyExcludeRect | null
 }
 
 export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
@@ -33,6 +43,10 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
   imageProbability = 1.0,
   glitchImages = GLITCH_MEMORY_IMAGES,
   forceImage,
+  skyMaxYPercent,
+  skyMaxYRef,
+  overlayRef,
+  excludeRectPercent,
 }) => {
   const [frame, setFrame] = useState<GlitchFrame | null>(null)
   const [shape, setShape] = useState<GlitchShape>(() => generateBlockyShape())
@@ -65,7 +79,7 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
     }
 
     const startTime = Date.now()
-    setShape(generateBlockyShape())
+    setShape(generateBlockyShape({ excludeRectPercent }))
 
     const curves: LoadCurve[] = ['surge', 'creep', 'stepped', 'linear', 'surge', 'creep']
     const loadCurve = curves[Math.floor(Math.random() * curves.length)]
@@ -80,24 +94,21 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
     }, frameInterval)
 
     return () => clearInterval(interval)
-  }, [isActive, duration, primaryColor, imageProbability, glitchImages, forceImage])
+  }, [isActive, duration, primaryColor, imageProbability, glitchImages, forceImage, excludeRectPercent])
 
   if (!isActive || !frame) return null
 
-  return (
-    <div
-      data-testid="gpu-glitch-overlay"
-      className="fixed z-50 pointer-events-none overflow-hidden select-none"
-      style={{
-        top: shape.top,
-        left: shape.left,
-        width: shape.width,
-        height: shape.height,
-        clipPath: shape.clipPath,
-        transform: `translateX(${frame.screenShiftX}px)`,
-      }}
-      aria-hidden="true"
-    >
+  const resolvedSkyMaxY =
+    typeof skyMaxYPercent === 'number'
+      ? skyMaxYPercent
+      : typeof skyMaxYRef?.current === 'number'
+        ? skyMaxYRef.current
+        : undefined
+  const hasSkyBounds = typeof resolvedSkyMaxY === 'number' || Boolean(excludeRectPercent)
+  const skyClipPath = buildSkyExcludeClipPath(excludeRectPercent)
+
+  const innerContent = (
+    <>
       {activeImage && (
         <div
           data-testid="glitch-memory-image"
@@ -158,6 +169,58 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
       ))}
 
       <div className="absolute inset-0 pointer-events-none bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(0,0,0,0.4)_2px,rgba(0,0,0,0.4)_4px)] opacity-35" />
+    </>
+  )
+
+  if (!hasSkyBounds) {
+    return (
+      <div
+        ref={overlayRef}
+        data-testid="gpu-glitch-overlay"
+        className="fixed z-50 pointer-events-none overflow-hidden select-none"
+        style={{
+          top: shape.top,
+          left: shape.left,
+          width: shape.width,
+          height: shape.height,
+          clipPath: shape.clipPath,
+          transform: `translateX(${frame.screenShiftX}px)`,
+        }}
+        aria-hidden="true"
+      >
+        {innerContent}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      ref={overlayRef}
+      data-testid="gpu-glitch-overlay"
+      className="fixed z-50 pointer-events-none overflow-hidden select-none"
+      style={{
+        top: '0%',
+        left: '0%',
+        width: '100%',
+        height: typeof resolvedSkyMaxY === 'number' ? `${resolvedSkyMaxY}%` : '100%',
+        clipPath: skyClipPath,
+      }}
+      aria-hidden="true"
+    >
+      <div
+        data-testid="gpu-glitch-shape"
+        className="absolute overflow-hidden pointer-events-none select-none"
+        style={{
+          top: shape.top,
+          left: shape.left,
+          width: shape.width,
+          height: shape.height,
+          clipPath: shape.clipPath,
+          transform: `translateX(${frame.screenShiftX}px)`,
+        }}
+      >
+        {innerContent}
+      </div>
     </div>
   )
 }

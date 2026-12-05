@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { AboutPage } from '../AboutPage'
 import { RouterProvider, useRouter } from '@/routes/Router'
 import { ThemeProvider } from '@/context/ThemeContext'
@@ -14,6 +14,7 @@ const LocationWatcher = () => {
 describe('AboutPage Component', () => {
   afterEach(() => {
     window.location.hash = ''
+    vi.useRealTimers()
   })
 
   it('renders heading, gravitational bio text, radial lensing scene, dc-hardcore.com link, social links, and navigates home', () => {
@@ -94,5 +95,33 @@ describe('AboutPage Component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /hide tuner menu/i }))
     expect(screen.queryByTestId('geometry-tuner')).not.toBeInTheDocument()
+  })
+
+  it('renders orthogonal sky-only GpuGlitchOverlay excluding bio text & icons when glitch fires', () => {
+    vi.useFakeTimers()
+    const randSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    window.location.hash = '#/about'
+
+    try {
+      render(
+        <RouterProvider>
+          <ThemeProvider>
+            <AboutPage />
+          </ThemeProvider>
+        </RouterProvider>
+      )
+
+      expect(screen.queryByTestId('gpu-glitch-overlay')).not.toBeInTheDocument()
+
+      act(() => {
+        vi.advanceTimersByTime(8500)
+      })
+
+      const overlay = screen.getByTestId('gpu-glitch-overlay')
+      expect(overlay).toBeInTheDocument()
+      expect(overlay.style.clipPath).toContain('evenodd')
+    } finally {
+      randSpy.mockRestore()
+    }
   })
 })

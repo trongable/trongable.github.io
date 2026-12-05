@@ -115,4 +115,22 @@ describe('Home drag-to-spin and pinch-to-zoom', () => {
     expect(spinGroup.scale.x).toBeLessThan(1.0)
     expect(spinGroup.scale.x).toBeGreaterThanOrEqual(0.55)
   })
+
+  it('spins the topology quaternion on 2-finger trackpad scroll (wheel without ctrlKey)', () => {
+    render(<InteractiveHomeHarness isExpanded={true} />)
+
+    const container = screen.getByTestId('scene-container')
+    const spinGroup = screen.getByTestId('home-spin-group') as unknown as THREE.Group
+    const initialQuat = spinGroup.quaternion.clone()
+    const initialScale = spinGroup.scale.x
+
+    fireEvent.wheel(container, { deltaX: 120, deltaY: -80, ctrlKey: false })
+
+    act(() => {
+      runFrames(3, 0.016)
+    })
+
+    expect(spinGroup.quaternion.angleTo(initialQuat)).toBeGreaterThan(0.05)
+    expect(spinGroup.scale.x).toBeCloseTo(initialScale, 3)
+  })
 })

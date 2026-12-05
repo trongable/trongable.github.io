@@ -28,6 +28,17 @@ export const ANGEL_FRAMES: string[] = [
   '/images/angel/frame-14.png',
 ]
 
+export const DCHC_FRAMES: string[] = [
+  '/images/dchc/capitol-red.jpg',
+  '/images/dchc/shield.png',
+  '/images/dchc/capitol-purple.jpg',
+  '/images/dchc/shield.png',
+  '/images/dchc/capitol-white.jpg',
+  '/images/dchc/shield.png',
+  '/images/dchc/capitol-yellow.jpg',
+  '/images/dchc/shield.png',
+]
+
 export interface MenuItemBadgeProps {
   label: string
   path: string

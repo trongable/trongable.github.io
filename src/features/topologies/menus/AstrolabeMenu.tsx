@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
+import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
+import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { AstrolabeParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
@@ -21,6 +23,8 @@ export interface AstrolabeItem {
   path: string
   kind?: 'text' | 'image' | 'marble'
   imageUrl?: string
+  imageFrames?: string[]
+  containerStyle?: AngelContainerStyle
   baseRadius: number
   speedMult: number
   tilt: [number, number, number]
@@ -32,7 +36,16 @@ export const ASTROLABE_ITEMS: AstrolabeItem[] = [
   { label: 'gallery', path: '/gallery', baseRadius: 1.85, speedMult: 1.05, tilt: [20, -25, 15] },
   { label: 'more', path: '/more', baseRadius: 1.65, speedMult: -1.15, tilt: [-40, 45, -15] },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', baseRadius: 1.30, speedMult: -1.35, tilt: [15, -60, -25] },
-  { label: 'dchc', path: 'https://dc-hardcore.com', baseRadius: 0.95, speedMult: 1.65, tilt: [65, -30, 40] },
+  {
+    label: 'dchc',
+    path: 'https://dc-hardcore.com',
+    kind: 'text',
+    imageFrames: DCHC_FRAMES,
+    containerStyle: 'none',
+    baseRadius: 0.95,
+    speedMult: 1.65,
+    tilt: [65, -30, 40],
+  },
 ]
 
 export const AstrolabeMenu: React.FC<AstrolabeMenuProps> = ({
@@ -141,6 +154,8 @@ export const AstrolabeMenu: React.FC<AstrolabeMenuProps> = ({
                 path={item.path}
                 kind={item.kind}
                 imageUrl={item.imageUrl}
+                imageFrames={item.imageFrames}
+                containerStyle={item.containerStyle}
                 opacity={currentOpacity}
                 isHovered={hoveredIdx === index}
                 isExpanded={isExpanded}

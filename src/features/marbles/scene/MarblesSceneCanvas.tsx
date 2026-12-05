@@ -1,5 +1,5 @@
-import React, { Suspense, useMemo, useRef } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
+import { Canvas, ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import type { MarbleSpec } from '@/features/marbles/data/marblesData'
@@ -9,6 +9,7 @@ import { ParticleField } from '@/features/scene/ParticleField'
 import { FloorCursorState, MeshFloor } from '@/features/marbles/scene/MeshFloor'
 import { MarbleCascade } from '@/features/marbles/scene/MarbleCascade'
 import { SkateparkArena } from '@/features/marbles/scene/SkateparkArena'
+import { createPadMaterial } from '@/features/marbles/shaders/skateparkShaders'
 import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import { generateSkateparkLayout } from '@/features/marbles/math/marbleSkatepark'
 import { useMarblesPinchGesture } from '@/features/marbles/hooks/useMarblesPinchGesture'
@@ -28,27 +29,63 @@ export interface MarblesSceneCanvasProps {
   skateparkSeed?: number
   onPinchOut?: () => void
   onPinchIn?: () => void
+  onSkyHorizonChange?: (percentFromTop: number) => void
 }
 
 const NORMAL_CAM_POS = new THREE.Vector3(0, 0.35, 6.2)
 const NORMAL_LOOK_AT = new THREE.Vector3(0, -0.55, -0.4)
 const ARENA_LOOK_AT = new THREE.Vector3(0, -1.65, -2.3)
 const REF_VIEWPORT_HEIGHT = 2 * Math.tan((46 * Math.PI) / 360) * 6.2
+const MARBLES_CAMERA_CONFIG = {
+  position: [0, 0.35, 6.2] as [number, number, number],
+  fov: 46,
+  near: 0.1,
+  far: 60,
+}
+const MARBLES_GL_CONFIG = {
+  antialias: true,
+  powerPreference: 'high-performance' as const,
+  toneMapping: THREE.NoToneMapping,
+}
+const SCENE_BG_COLOR: [string] = ['#1c1b22']
 
 const MarblesCameraRig: React.FC<{
   isArenaZoomed: boolean
+  isSkateparkActive: boolean
   isPaused: boolean
   aspect: number
-}> = ({ isArenaZoomed, isPaused, aspect }) => {
+  onSkyHorizonChange?: (percentFromTop: number) => void
+}> = ({ isArenaZoomed, isSkateparkActive, isPaused, aspect, onSkyHorizonChange }) => {
   const { camera } = useThree()
   const lookAtRef = useRef(new THREE.Vector3(0, -0.55, -0.4))
   const targetPosRef = useRef(new THREE.Vector3(0, 0.35, 6.2))
+  const horizonProbeRef = useRef(new THREE.Vector3())
+  const lastHorizonPctRef = useRef<number>(-1)
   const delayRef = useRef(0)
   const prevZoomedRef = useRef(isArenaZoomed)
 
+  const reportSkyHorizon = () => {
+    if (!onSkyHorizonChange) return
+    const skyCutoffZ = isSkateparkActive ? -18 : -12.5
+    horizonProbeRef.current.set(0, ABOUT_FLOOR_Y, skyCutoffZ)
+    horizonProbeRef.current.project(camera)
+    const pct = THREE.MathUtils.clamp(
+      Math.round((0.5 - horizonProbeRef.current.y * 0.5) * 1000) / 10,
+      12,
+      75
+    )
+    if (Math.abs(pct - lastHorizonPctRef.current) >= 0.5) {
+      lastHorizonPctRef.current = pct
+      onSkyHorizonChange(pct)
+    }
+  }
+
   React.useEffect(() => {
     camera.lookAt(lookAtRef.current)
-  }, [camera])
+    camera.updateMatrixWorld?.()
+    reportSkyHorizon()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera, aspect, isArenaZoomed, isSkateparkActive])
 
   useFrame((_, delta) => {
     if (isPaused) return
@@ -74,6 +111,19 @@ const MarblesCameraRig: React.FC<{
     const targetLook = isArenaZoomed ? ARENA_LOOK_AT : NORMAL_LOOK_AT
     const dampSpeed = isArenaZoomed ? 4.2 : 5.4
 
+    const posDelta =
+      Math.abs(camera.position.x - targetPosRef.current.x) +
+      Math.abs(camera.position.y - targetPosRef.current.y) +
+      Math.abs(camera.position.z - targetPosRef.current.z)
+    const lookDelta =
+      Math.abs(lookAtRef.current.x - targetLook.x) +
+      Math.abs(lookAtRef.current.y - targetLook.y) +
+      Math.abs(lookAtRef.current.z - targetLook.z)
+
+    if (posDelta < 0.0002 && lookDelta < 0.0002) {
+      return
+    }
+
     camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPosRef.current.x, dampSpeed, dt)
     camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPosRef.current.y, dampSpeed, dt)
     camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPosRef.current.z, dampSpeed, dt)
@@ -83,6 +133,8 @@ const MarblesCameraRig: React.FC<{
     lookAtRef.current.z = THREE.MathUtils.damp(lookAtRef.current.z, targetLook.z, dampSpeed, dt)
 
     camera.lookAt(lookAtRef.current)
+    camera.updateMatrixWorld?.()
+    reportSkyHorizon()
   })
 
   return null
@@ -99,7 +151,8 @@ const MarblesSceneContent: React.FC<{
   isSkateparkActive: boolean
   skateparkSeed: number
   onTriggerMayhem?: () => void
-}> = ({
+  onSkyHorizonChange?: (percentFromTop: number) => void
+}> = React.memo(({
   theme,
   marbleSpecs,
   dropTrigger,
@@ -110,8 +163,9 @@ const MarblesSceneContent: React.FC<{
   isSkateparkActive,
   skateparkSeed,
   onTriggerMayhem,
+  onSkyHorizonChange,
 }) => {
-  const { size } = useThree()
+  const { size, gl, camera } = useThree()
   const cssWidth = size?.width || 1280
   const cssHeight = size?.height || 800
   const aspect = cssWidth / Math.max(1, cssHeight)
@@ -120,18 +174,54 @@ const MarblesSceneContent: React.FC<{
 
   const laneHalfWidth = isMobilePortrait ? Math.max(1.15, refViewportWidth * 0.45) : 2.7
   const floorCursorRef = useRef<FloorCursorState>({ x: 0, z: 0, active: false })
+  const warmedPadShaderRef = useRef(false)
+
+  // Pre-compile skatepark pad GLSL once when idle so zooming into Mayhem never stalls on shader compile
+  useEffect(() => {
+    if (warmedPadShaderRef.current || typeof window === 'undefined' || !gl?.compile) return
+    warmedPadShaderRef.current = true
+    const timer = window.setTimeout(() => {
+      try {
+        const tempGeo = new THREE.PlaneGeometry(1, 1, 1, 1)
+        const tempMat = createPadMaterial(theme, 1.0)
+        const tempMesh = new THREE.Mesh(tempGeo, tempMat)
+        const tempScene = new THREE.Scene()
+        tempScene.add(tempMesh)
+        gl.compile(tempScene, camera)
+        tempGeo.dispose()
+        tempMat.dispose()
+      } catch {
+        // Ignore in headless/non-WebGL environments
+      }
+    }, 180)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl, camera])
 
   const skateparkLayout = useMemo(
     () => (isSkateparkActive ? generateSkateparkLayout(skateparkSeed) : null),
     [isSkateparkActive, skateparkSeed]
   )
 
+  const handleFloorPointerMove = useCallback((e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation()
+    floorCursorRef.current.x = e.point.x
+    floorCursorRef.current.z = e.point.z
+    floorCursorRef.current.active = true
+  }, [])
+
+  const handleFloorPointerOut = useCallback(() => {
+    floorCursorRef.current.active = false
+  }, [])
+
   return (
     <>
       <MarblesCameraRig
         isArenaZoomed={isArenaZoomed}
+        isSkateparkActive={isSkateparkActive}
         isPaused={isPaused}
         aspect={aspect}
+        onSkyHorizonChange={onSkyHorizonChange}
       />
       <ParticleField count={420} theme={theme} isPaused={isPaused} />
       <MeshFloor
@@ -144,15 +234,8 @@ const MarblesSceneContent: React.FC<{
       <mesh
         position={[0, ABOUT_FLOOR_Y, -4]}
         rotation={[-Math.PI / 2, 0, 0]}
-        onPointerMove={(e) => {
-          e.stopPropagation()
-          floorCursorRef.current.x = e.point.x
-          floorCursorRef.current.z = e.point.z
-          floorCursorRef.current.active = true
-        }}
-        onPointerOut={() => {
-          floorCursorRef.current.active = false
-        }}
+        onPointerMove={handleFloorPointerMove}
+        onPointerOut={handleFloorPointerOut}
       >
         <planeGeometry args={[32, 28]} />
         <meshBasicMaterial transparent={true} opacity={0} depthWrite={false} />
@@ -182,7 +265,7 @@ const MarblesSceneContent: React.FC<{
       />
     </>
   )
-}
+})
 
 export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
   theme,
@@ -199,6 +282,7 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
   skateparkSeed = 1337,
   onPinchOut,
   onPinchIn,
+  onSkyHorizonChange,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const frameloopMode = isSleeping
@@ -221,16 +305,12 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
       className="relative w-full h-full overflow-hidden overscroll-none touch-none select-none bg-[#1c1b22]"
     >
       <Canvas
-        camera={{ position: [0, 0.35, 6.2], fov: 46, near: 0.1, far: 60 }}
+        camera={MARBLES_CAMERA_CONFIG}
         dpr={targetDpr}
         frameloop={frameloopMode}
-        gl={{
-          antialias: true,
-          powerPreference: 'high-performance',
-          toneMapping: THREE.NoToneMapping,
-        }}
+        gl={MARBLES_GL_CONFIG}
       >
-        <color attach="background" args={['#1c1b22']} />
+        <color attach="background" args={SCENE_BG_COLOR} />
         <FrameGovernor targetFps={targetFps} isSleeping={isSleeping} isPaused={isPaused} />
         <Suspense fallback={null}>
           <MarblesSceneContent
@@ -244,6 +324,7 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
             isSkateparkActive={isSkateparkActive}
             skateparkSeed={skateparkSeed}
             onTriggerMayhem={onPinchOut}
+            onSkyHorizonChange={onSkyHorizonChange}
           />
         </Suspense>
       </Canvas>

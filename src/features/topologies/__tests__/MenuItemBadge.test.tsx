@@ -3,7 +3,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { MenuItemBadge, ANGEL_FRAMES } from '@/features/topologies/badge/MenuItemBadge'
+import { MenuItemBadge, ANGEL_FRAMES, DCHC_FRAMES } from '@/features/topologies/badge/MenuItemBadge'
+import { SWAP_IMAGE_FRAGMENT_SHADER } from '@/features/topologies/badge/swapImageShader'
 
 // Mock R3F and Drei primitives for unit testing in jsdom
 vi.mock('@react-three/fiber', () => ({
@@ -444,6 +445,283 @@ describe('MenuItemBadge Component', () => {
       const randomIndex = Math.floor(Math.random() * frameCount)
       expect(randomIndex).toBeGreaterThanOrEqual(0)
       expect(randomIndex).toBeLessThan(frameCount)
+    }
+  })
+
+  it('uses 50/50 Capitol vs transparent shield.png weighting, deduplicates loads, and cycles slowly on global glitch', () => {
+    expect(DCHC_FRAMES).toHaveLength(8)
+    const shieldSlots = DCHC_FRAMES.filter((src) => src === '/images/dchc/shield.png')
+    const capitolSlots = DCHC_FRAMES.filter((src) => src.startsWith('/images/dchc/capitol-'))
+    expect(shieldSlots).toHaveLength(4)
+    expect(capitolSlots).toHaveLength(4)
+    expect(SWAP_IMAGE_FRAGMENT_SHADER).toContain('uGlitchOffset')
+    expect(SWAP_IMAGE_FRAGMENT_SHADER).toContain('max(max(texR.a, texG.a), texB.a)')
+    vi.mocked(useFrame).mockClear()
+
+    const mockTextures = new Map<string, THREE.Texture<HTMLImageElement>>(
+      Array.from(new Set(DCHC_FRAMES)).map((url, idx) => {
+        const t = new THREE.Texture() as THREE.Texture<HTMLImageElement>
+        t.name = `dchc-${idx}`
+        return [url, t]
+      })
+    )
+    const originalLoad = THREE.TextureLoader.prototype.load
+    const loadSpy = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url) => {
+      return mockTextures.get(url) ?? (new THREE.Texture() as THREE.Texture<HTMLImageElement>)
+    })
+
+    try {
+      const { container, rerender } = render(
+        <MenuItemBadge
+          label="dchc"
+          path="https://dc-hardcore.com"
+          kind="text"
+          imageFrames={DCHC_FRAMES}
+          containerStyle="none"
+          isHovered={false}
+          isExpanded={true}
+          isGlitching={false}
+          onSelect={vi.fn()}
+          onHover={vi.fn()}
+        />
+      )
+
+      // Starts as standard dchc text badge with zero container meshes and deduplicated texture loads (5 unique URLs)
+      expect(loadSpy).toHaveBeenCalledTimes(5)
+      expect(screen.getByTestId('badge-text')).toHaveTextContent('dchc')
+      expect(screen.queryByTestId('image-badge-dchc')).not.toBeInTheDocument()
+      expect(container.querySelector('cylindergeometry')).toBeNull()
+      expect(container.querySelector('torusgeometry')).toBeNull()
+      expect(container.querySelector('icosahedrongeometry')).toBeNull()
+
+      const swapMesh = screen.getByTestId('swap-image-dchc') as unknown as { visible: boolean }
+      const pillMeshes = container.querySelectorAll('mesh')
+      const bgMesh = pillMeshes[0] as unknown as { visible: boolean }
+      const shaderEl = container.querySelector('shadermaterial') as unknown as {
+        uniforms: {
+          uMap: { value: THREE.Texture | null }
+          uOpacity: { value: number }
+          uColor: { value: THREE.Color }
+          uGlitchIntensity: { value: number }
+          uGlitchOffset: { value: THREE.Vector2 }
+        }
+      }
+      shaderEl.uniforms = {
+        uMap: { value: null },
+        uOpacity: { value: 1.0 },
+        uColor: { value: new THREE.Color('#ffffff') },
+        uGlitchIntensity: { value: 0 },
+        uGlitchOffset: { value: new THREE.Vector2(0, 0) },
+      }
+
+      // Trigger global glitch -> cycles slowly (120ms per frame) across DCHC_FRAMES
+      rerender(
+        <MenuItemBadge
+          label="dchc"
+          path="https://dc-hardcore.com"
+          kind="text"
+          imageFrames={DCHC_FRAMES}
+          containerStyle="none"
+          isHovered={false}
+          isExpanded={true}
+          isGlitching={true}
+          onSelect={vi.fn()}
+          onHover={vi.fn()}
+        />
+      )
+
+      const frameCb = vi.mocked(useFrame).mock.calls.at(-1)?.[0] as unknown as (
+        state: { camera: THREE.Camera },
+        delta: number
+      ) => void
+      const mockCam = new THREE.PerspectiveCamera()
+      mockCam.position.set(0, 0, 5)
+      mockCam.updateMatrixWorld()
+
+      act(() => {
+        frameCb({ camera: mockCam }, 0.05)
+      })
+      expect(swapMesh.visible).toBe(true)
+      expect(bgMesh.visible).toBe(false)
+      expect(shaderEl.uniforms.uGlitchIntensity.value).toBe(1.0)
+      const firstGlitchTex = shaderEl.uniforms.uMap.value
+
+      // 50ms later (< 120ms): stays on firstGlitchTex (slower global cycling)
+      act(() => {
+        frameCb({ camera: mockCam }, 0.05)
+      })
+      expect(shaderEl.uniforms.uMap.value).toBe(firstGlitchTex)
+
+      // 80ms later (total 130ms >= 120ms): advances to next frame
+      act(() => {
+        frameCb({ camera: mockCam }, 0.08)
+      })
+      expect(shaderEl.uniforms.uMap.value).not.toBe(firstGlitchTex)
+
+      // End global glitch -> immediately settles back as standard dchc text badge
+      rerender(
+        <MenuItemBadge
+          label="dchc"
+          path="https://dc-hardcore.com"
+          kind="text"
+          imageFrames={DCHC_FRAMES}
+          containerStyle="none"
+          isHovered={false}
+          isExpanded={true}
+          isGlitching={false}
+          onSelect={vi.fn()}
+          onHover={vi.fn()}
+        />
+      )
+
+      const endFrameCb = vi.mocked(useFrame).mock.calls.at(-1)?.[0] as unknown as (
+        state: { camera: THREE.Camera },
+        delta: number
+      ) => void
+
+      act(() => {
+        endFrameCb({ camera: mockCam }, 0.016)
+      })
+
+      expect(swapMesh.visible).toBe(false)
+      expect(bgMesh.visible).toBe(true)
+      expect(shaderEl.uniforms.uGlitchIntensity.value).toBe(0)
+      expect(screen.getByTestId('badge-text')).toHaveTextContent('dchc')
+    } finally {
+      THREE.TextureLoader.prototype.load = originalLoad
+    }
+  })
+
+  it('glitches into one persisted DCHC image with jitter & chromatic aberration on hover, then glitches back to text on unhover', () => {
+    vi.mocked(useFrame).mockClear()
+
+    const mockTextures = DCHC_FRAMES.map((_, idx) => {
+      const t = new THREE.Texture() as THREE.Texture<HTMLImageElement>
+      t.name = `dchc-hover-${idx}`
+      return t
+    })
+    const originalLoad = THREE.TextureLoader.prototype.load
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url) => {
+      const idx = DCHC_FRAMES.indexOf(url)
+      return mockTextures[idx >= 0 ? idx : 0]
+    })
+
+    try {
+      const { container, rerender } = render(
+        <MenuItemBadge
+          label="dchc"
+          path="https://dc-hardcore.com"
+          kind="text"
+          imageFrames={DCHC_FRAMES}
+          containerStyle="none"
+          isHovered={false}
+          isExpanded={true}
+          isGlitching={false}
+          onSelect={vi.fn()}
+          onHover={vi.fn()}
+        />
+      )
+
+      const swapMesh = screen.getByTestId('swap-image-dchc') as unknown as { visible: boolean }
+      const pillMeshes = container.querySelectorAll('mesh')
+      const bgMesh = pillMeshes[0] as unknown as { visible: boolean }
+      const shaderEl = container.querySelector('shadermaterial') as unknown as {
+        uniforms: {
+          uMap: { value: THREE.Texture | null }
+          uOpacity: { value: number }
+          uColor: { value: THREE.Color }
+          uGlitchIntensity: { value: number }
+          uGlitchOffset: { value: THREE.Vector2 }
+        }
+      }
+      shaderEl.uniforms = {
+        uMap: { value: null },
+        uOpacity: { value: 1.0 },
+        uColor: { value: new THREE.Color('#ffffff') },
+        uGlitchIntensity: { value: 0 },
+        uGlitchOffset: { value: new THREE.Vector2(0, 0) },
+      }
+
+      const mockCam = new THREE.PerspectiveCamera()
+      mockCam.position.set(0, 0, 5)
+      mockCam.updateMatrixWorld()
+
+      // Hover start -> enters quick entry glitch (0.22s)
+      rerender(
+        <MenuItemBadge
+          label="dchc"
+          path="https://dc-hardcore.com"
+          kind="text"
+          imageFrames={DCHC_FRAMES}
+          containerStyle="none"
+          isHovered={true}
+          isExpanded={true}
+          isGlitching={false}
+          onSelect={vi.fn()}
+          onHover={vi.fn()}
+        />
+      )
+
+      let frameCb = vi.mocked(useFrame).mock.calls.at(-1)?.[0] as unknown as (
+        state: { camera: THREE.Camera },
+        delta: number
+      ) => void
+
+      act(() => {
+        frameCb({ camera: mockCam }, 0.05)
+        frameCb({ camera: mockCam }, 0.25) // entry glitch finishes -> enters hover-hold
+      })
+
+      expect(swapMesh.visible).toBe(true)
+      expect(bgMesh.visible).toBe(false)
+      expect(shaderEl.uniforms.uGlitchIntensity.value).toBe(1.0)
+      const persistedTex = shaderEl.uniforms.uMap.value
+      expect(persistedTex).not.toBeNull()
+
+      // Advance multiple frames (> 200ms) while still hovered -> persists same single image + keeps chromatic aberration
+      act(() => {
+        frameCb({ camera: mockCam }, 0.06)
+        frameCb({ camera: mockCam }, 0.06)
+        frameCb({ camera: mockCam }, 0.06)
+      })
+      expect(shaderEl.uniforms.uMap.value).toBe(persistedTex)
+      expect(shaderEl.uniforms.uGlitchIntensity.value).toBe(1.0)
+
+      // Unhover -> quick exit glitch stays showing image briefly (hover-exit ~220ms)
+      rerender(
+        <MenuItemBadge
+          label="dchc"
+          path="https://dc-hardcore.com"
+          kind="text"
+          imageFrames={DCHC_FRAMES}
+          containerStyle="none"
+          isHovered={false}
+          isExpanded={true}
+          isGlitching={false}
+          onSelect={vi.fn()}
+          onHover={vi.fn()}
+        />
+      )
+
+      frameCb = vi.mocked(useFrame).mock.calls.at(-1)?.[0] as unknown as (
+        state: { camera: THREE.Camera },
+        delta: number
+      ) => void
+
+      act(() => {
+        frameCb({ camera: mockCam }, 0.05) // mid-exit glitch
+      })
+      expect(swapMesh.visible).toBe(true)
+
+      act(() => {
+        frameCb({ camera: mockCam }, 0.22) // exit glitch finishes -> back to resting dchc text badge
+      })
+      expect(swapMesh.visible).toBe(false)
+      expect(bgMesh.visible).toBe(true)
+      expect(shaderEl.uniforms.uGlitchIntensity.value).toBe(0)
+      expect(screen.getByTestId('badge-text')).toHaveTextContent('dchc')
+    } finally {
+      THREE.TextureLoader.prototype.load = originalLoad
     }
   })
 })

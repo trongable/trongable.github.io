@@ -37,6 +37,7 @@
   "dependencies": {
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "button-sounds": "^1.0.2",
     "clsx": "^2.1.1",
     "lucide-react": "^1.73.0",
     "react": "^19.3.1",

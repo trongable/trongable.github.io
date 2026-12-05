@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
+import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
+import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
 import type { TesseractParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
 import {
@@ -27,6 +29,8 @@ export const TESSERACT_ITEMS: Array<{
   path: string
   kind?: 'text' | 'image' | 'marble'
   imageUrl?: string
+  imageFrames?: string[]
+  containerStyle?: AngelContainerStyle
   vertexIdx: number
 }> = [
   { label: 'about', path: '/about', vertexIdx: 13 },
@@ -34,7 +38,7 @@ export const TESSERACT_ITEMS: Array<{
   { label: 'gallery', path: '/gallery', vertexIdx: 15 },
   { label: 'more', path: '/more', vertexIdx: 7 },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', vertexIdx: 10 },
-  { label: 'dchc', path: 'https://dc-hardcore.com', vertexIdx: 0 },
+  { label: 'dchc', path: 'https://dc-hardcore.com', kind: 'text', imageFrames: DCHC_FRAMES, containerStyle: 'none', vertexIdx: 0 },
 ]
 
 export const TesseractMenu: React.FC<TesseractMenuProps> = ({
@@ -234,6 +238,8 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
               path={item.path}
               kind={item.kind}
               imageUrl={item.imageUrl}
+              imageFrames={item.imageFrames}
+              containerStyle={item.containerStyle}
               opacity={currentOpacity}
               vertexTag={vertexTag}
               isHovered={hoveredIdx === index}

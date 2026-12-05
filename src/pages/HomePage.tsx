@@ -17,6 +17,7 @@ import { useAngelContainer } from '@/features/angel/AngelContainerContext'
 import { useDebugDistance } from '@/context/DebugDistanceContext'
 import { useTuner } from '@/features/tuner/TunerContext'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
+import { playBadgeClickSound, preloadUiSounds } from '@/utils/buttonSounds'
 import { useGlitchScheduler } from '@/pages/home/useGlitchScheduler'
 import { useHomeCamera } from '@/pages/home/useHomeCamera'
 import { useHomeInteraction } from '@/pages/home/useHomeInteraction'
@@ -194,6 +195,10 @@ export const HomePage: React.FC = () => {
     randomizeTheme,
   })
 
+  useEffect(() => {
+    preloadUiSounds()
+  }, [])
+
   // Scramble glyphs while touch-hovered (press-and-hold tactile feedback on mobile)
   useEffect(() => {
     if (!isTouchHovered || isAnimationPaused) {
@@ -294,6 +299,7 @@ export const HomePage: React.FC = () => {
           isExpanded={isExpanded}
           onSelect={(path) => {
             if (!suppressNextClickRef.current) {
+              playBadgeClickSound()
               navigate(path)
             }
           }}
@@ -307,7 +313,12 @@ export const HomePage: React.FC = () => {
         />
       </SceneContainer>
 
-      <HomeScreenReaderNav onSelect={navigate} />
+      <HomeScreenReaderNav
+        onSelect={(path) => {
+          playBadgeClickSound()
+          navigate(path)
+        }}
+      />
 
       <HomeHudOverlay
         isExpanded={isExpanded}

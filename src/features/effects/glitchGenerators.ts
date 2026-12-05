@@ -34,6 +34,32 @@ export interface GlitchShape {
   height: string
 }
 
+export interface SkyExcludeRect {
+  top: number
+  left: number
+  right: number
+  bottom: number
+}
+
+export interface BlockyShapeOptions {
+  excludeRectPercent?: SkyExcludeRect | null
+}
+
+/**
+ * Builds an evenodd orthogonal polygon clipPath punching out `excludeRectPercent`
+ * so sky glitch artifacts never appear over or behind protected content.
+ */
+export function buildSkyExcludeClipPath(
+  rect: SkyExcludeRect | null | undefined
+): string | undefined {
+  if (!rect) return undefined
+  const t = Math.max(0, Math.min(100, Math.round(rect.top * 10) / 10))
+  const l = Math.max(0, Math.min(100, Math.round(rect.left * 10) / 10))
+  const r = Math.max(l, Math.min(100, Math.round(rect.right * 10) / 10))
+  const b = Math.max(t, Math.min(100, Math.round(rect.bottom * 10) / 10))
+  return `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${l}% ${t}%, ${r}% ${t}%, ${r}% ${b}%, ${l}% ${b}%, ${l}% ${t}%)`
+}
+
 export type LoadCurve = 'surge' | 'creep' | 'stepped' | 'linear'
 
 // Procedural texture generators for corrupted GPU VRAM
@@ -65,7 +91,43 @@ const TEXTURE_GENERATORS = [
  * Every edge is strictly horizontal (dy = 0) or vertical (dx = 0).
  * Absolutely ZERO diagonals, ZERO trapezoids, ZERO hexagons.
  */
-export function generateBlockyShape(): GlitchShape {
+export function generateBlockyShape(options?: BlockyShapeOptions): GlitchShape {
+  const exclude = options?.excludeRectPercent
+  if (exclude) {
+    // Generate rectilinear bands anchored in visible sky margins outside `exclude`
+    const bandChoice = Math.random()
+    const topBandH = Math.max(8, Math.round(exclude.top))
+    const bottomBandY = Math.min(92, Math.round(exclude.bottom))
+    const bottomBandH = Math.max(8, 100 - bottomBandY)
+
+    if (bandChoice < 0.38) {
+      // Upper sky chunky bar + stepped ledge
+      const x1 = Math.round(5 + Math.random() * 25)
+      const x2 = Math.round(Math.min(95, x1 + 35 + Math.random() * 40))
+      const yMid = Math.max(6, Math.round(topBandH * 0.55))
+      const poly = `polygon(${x1}% 0%, ${x2}% 0%, ${x2}% ${yMid}%, 100% ${yMid}%, 100% ${topBandH}%, 0% ${topBandH}%, 0% ${yMid}%, ${x1}% ${yMid}%)`
+      return { clipPath: poly, top: '0%', left: '0%', width: '100%', height: '100%' }
+    }
+    if (bandChoice < 0.72) {
+      // Lower sky rectilinear sweep (below icons/text)
+      const left = Math.round(Math.random() * 25)
+      const width = Math.round(60 + Math.random() * (98 - left - 60))
+      return {
+        top: `${bottomBandY}%`,
+        left: `${left}%`,
+        width: `${width}%`,
+        height: `${bottomBandH}%`,
+      }
+    }
+    // Full-sky outer takeover (outer sky clipPath carves the protected center cleanly)
+    return {
+      top: '0%',
+      left: '0%',
+      width: '100%',
+      height: '100%',
+    }
+  }
+
   const shapeType = Math.random()
 
   // 1. Multi-Tier Stepped Staircase Blocks (~40% of triggers)

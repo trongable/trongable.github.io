@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import { ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MARBLE_SPECS, MarbleSpec } from '@/features/marbles/data/marblesData'
@@ -15,7 +15,10 @@ import {
 } from '@/features/marbles/math/marblePhysics'
 import type { AcceleratorPadSpec, RampSpec } from '@/features/marbles/math/marbleSkatepark'
 import { useMarbleTiltSensor } from '@/features/marbles/hooks/useMarbleTiltSensor'
+import { useButtonSounds } from 'button-sounds/react'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
+import '@/utils/buttonSounds'
+import { pickDistinctMarbleIndex } from '@/features/topologies/badge/MarbleBadge'
 import { MarbleMeshSlot } from '@/features/marbles/scene/MarbleMeshSlot'
 
 export interface MarbleCascadeProps {
@@ -58,7 +61,7 @@ export function pickGlitchingMarbleIndices(
   return pool.slice(0, count)
 }
 
-export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
+export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   theme,
   specs = MARBLE_SPECS,
   dropTrigger = 0,
@@ -76,17 +79,53 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
   const { gl } = useThree()
   const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
 
-  const sharedSphereGeo = useMemo(() => new THREE.SphereGeometry(1, 48, 36), [])
+  const sharedSphereGeo = useMemo(() => new THREE.SphereGeometry(1, 36, 26), [])
   const meshRefs = useRef<(THREE.Mesh | null)[]>([])
   const matRefs = useRef<(THREE.ShaderMaterial | null)[]>([])
+  const slotTexturesRef = useRef<(THREE.Texture | null)[]>([])
   const bodiesRef = useRef<MarbleBodyState[]>(createMarbleStates(specs, laneHalfWidth))
   const lastDropTriggerRef = useRef<number>(dropTrigger)
   const prevMayhemRef = useRef<boolean>(mayhemMode)
   const marbleClickCountRef = useRef<number>(0)
   const activeGlitchMaskRef = useRef<boolean[]>([])
+  const glitchSwapIndicesRef = useRef<number[]>([])
+  const jitterEulerRef = useRef(new THREE.Euler())
+  const jitterQuatRef = useRef(new THREE.Quaternion())
   const prevGlitchingRef = useRef<boolean>(false)
   const glitchFrameElapsedRef = useRef<number>(0)
   const tiltRef = useMarbleTiltSensor(!isPaused)
+  const marbleSoundTriggerRef = useRef<HTMLButtonElement | null>(null)
+  if (!marbleSoundTriggerRef.current && typeof document !== 'undefined') {
+    marbleSoundTriggerRef.current = document.createElement('button')
+  }
+  useButtonSounds(marbleSoundTriggerRef, 'tonal-on', { volume: 0.45, pitchVariation: 0.1 })
+
+  const interactionStateRef = useRef({ isPaused, mayhemMode, onTriggerMayhem })
+  interactionStateRef.current = { isPaused, mayhemMode, onTriggerMayhem }
+
+  const handleSlotMeshMount = useCallback((idx: number, el: THREE.Mesh | null) => {
+    meshRefs.current[idx] = el
+  }, [])
+  const handleSlotMatMount = useCallback((idx: number, el: THREE.ShaderMaterial | null) => {
+    matRefs.current[idx] = el
+  }, [])
+  const handleSlotTexMount = useCallback((idx: number, tex: THREE.Texture | null) => {
+    slotTexturesRef.current[idx] = tex
+  }, [])
+  const handleSlotKnock = useCallback((idx: number, e: ThreeEvent<PointerEvent>) => {
+    const state = interactionStateRef.current
+    if (state.isPaused) return
+    e.stopPropagation()
+    marbleSoundTriggerRef.current?.dispatchEvent(new Event('pointerdown'))
+    knockMarble(bodiesRef.current, idx, e.point)
+    if (!state.mayhemMode) {
+      marbleClickCountRef.current += 1
+      if (marbleClickCountRef.current >= 3) {
+        marbleClickCountRef.current = 0
+        state.onTriggerMayhem?.()
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (lastDropTriggerRef.current !== dropTrigger || bodiesRef.current.length !== specs.length) {
@@ -113,20 +152,35 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
     if (activeBurst && !prevGlitchingRef.current) {
       const chosen = pickGlitchingMarbleIndices(specs.length)
       activeGlitchMaskRef.current.length = specs.length
+      glitchSwapIndicesRef.current.length = specs.length
       for (let i = 0; i < specs.length; i++) {
         activeGlitchMaskRef.current[i] = false
+        glitchSwapIndicesRef.current[i] = i
       }
       chosen.forEach((idx) => {
         activeGlitchMaskRef.current[idx] = true
+        glitchSwapIndicesRef.current[idx] = pickDistinctMarbleIndex(idx, specs.length)
       })
       glitchFrameElapsedRef.current = 1.0
-    } else if (!activeBurst) {
+    } else if (!activeBurst && prevGlitchingRef.current) {
       for (let i = 0; i < activeGlitchMaskRef.current.length; i++) {
         activeGlitchMaskRef.current[i] = false
+        glitchSwapIndicesRef.current[i] = i
+        const mat = matRefs.current[i]
+        const spec = specs[i]
+        if (mat?.uniforms && spec) {
+          const ownTex = slotTexturesRef.current[i] ?? null
+          mat.uniforms.uMap.value = ownTex
+          mat.uniforms.uHasMap.value = Boolean(ownTex)
+          mat.uniforms.uImageAspect.value = spec.imageAspect
+          mat.uniforms.uSwirlPhase.value = spec.swirlPhase
+          mat.uniforms.uGlitchIntensity.value = 0
+          mat.uniforms.uGlitchOffset.value.set(0, 0)
+        }
       }
     }
     prevGlitchingRef.current = activeBurst
-  }, [isGlitching, isPaused, specs.length])
+  }, [isGlitching, isPaused, specs])
 
   useEffect(() => {
     return () => {
@@ -169,7 +223,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
     const glitchBurstActive = isGlitching && !isPaused && !isReducedMotionEnabled()
     const chromaticStrength = Math.max(0.025, params.marbleChromaticAberration)
     glitchFrameElapsedRef.current += delta
-    const shouldStepGlitchFrame = glitchBurstActive && glitchFrameElapsedRef.current >= 0.065
+    const shouldStepGlitchFrame = glitchBurstActive && glitchFrameElapsedRef.current >= 0.045
     if (shouldStepGlitchFrame) {
       glitchFrameElapsedRef.current = 0
     }
@@ -178,21 +232,57 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
       const mesh = meshRefs.current[i]
       const mat = matRefs.current[i]
       const b = bodies[i]
+      const spec = specs[i]
+      const isMarbleGlitching = glitchBurstActive && Boolean(activeGlitchMaskRef.current[i])
 
       if (mesh) {
-        mesh.position.set(b.x, b.y, b.z)
-        if (mesh.quaternion) {
-          mesh.quaternion.set(b.qx, b.qy, b.qz, b.qw)
+        if (isMarbleGlitching) {
+          mesh.position.set(
+            b.x + THREE.MathUtils.randFloatSpread(0.14),
+            b.y + THREE.MathUtils.randFloatSpread(0.06),
+            b.z
+          )
+          const spinJitter = THREE.MathUtils.randFloatSpread(0.14)
+          if (mesh.quaternion) {
+            jitterEulerRef.current.set(spinJitter * 0.5, spinJitter, 0)
+            jitterQuatRef.current.setFromEuler(jitterEulerRef.current)
+            mesh.quaternion.set(b.qx, b.qy, b.qz, b.qw)
+            mesh.quaternion.multiply(jitterQuatRef.current)
+          } else {
+            mesh.rotation.set(b.rotX + spinJitter * 0.5, b.rotY + spinJitter, b.rotZ)
+          }
+          mesh.scale.setScalar(b.radius * 1.12)
         } else {
-          mesh.rotation.set(b.rotX, b.rotY, b.rotZ)
+          mesh.position.set(b.x, b.y, b.z)
+          if (mesh.quaternion) {
+            mesh.quaternion.set(b.qx, b.qy, b.qz, b.qw)
+          } else {
+            mesh.rotation.set(b.rotX, b.rotY, b.rotZ)
+          }
+          mesh.scale.setScalar(b.radius)
         }
-        mesh.scale.setScalar(b.radius)
       }
 
       if (mat?.uniforms) {
-        const isMarbleGlitching = glitchBurstActive && Boolean(activeGlitchMaskRef.current[i])
         if (isMarbleGlitching) {
           if (shouldStepGlitchFrame || mat.uniforms.uGlitchIntensity.value === 0) {
+            if (specs.length > 1) {
+              const prevSwapIdx = glitchSwapIndicesRef.current[i] ?? i
+              let nextSwapIdx = (prevSwapIdx + 1) % specs.length
+              if (nextSwapIdx === i) {
+                nextSwapIdx = (nextSwapIdx + 1) % specs.length
+              }
+              glitchSwapIndicesRef.current[i] = nextSwapIdx
+              const swapSpec = specs[nextSwapIdx]
+              const swapTex = slotTexturesRef.current[nextSwapIdx]
+              if (swapTex && swapSpec) {
+                mat.uniforms.uMap.value = swapTex
+                mat.uniforms.uHasMap.value = true
+                mat.uniforms.uImageAspect.value = swapSpec.imageAspect
+                mat.uniforms.uSwirlPhase.value = swapSpec.swirlPhase
+              }
+            }
+
             mat.uniforms.uGlitchIntensity.value = 1.0
             mat.uniforms.uGlitchOffset.value.set(
               THREE.MathUtils.randFloatSpread(chromaticStrength * 2.2),
@@ -200,6 +290,14 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
             )
           }
         } else if (mat.uniforms.uGlitchIntensity.value !== 0) {
+          // Always restore each marble back onto its own original texture/spec when glitch ends
+          if (spec) {
+            const ownTex = slotTexturesRef.current[i] ?? null
+            mat.uniforms.uMap.value = ownTex
+            mat.uniforms.uHasMap.value = Boolean(ownTex)
+            mat.uniforms.uImageAspect.value = spec.imageAspect
+            mat.uniforms.uSwirlPhase.value = spec.swirlPhase
+          }
           mat.uniforms.uGlitchIntensity.value = 0
           mat.uniforms.uGlitchOffset.value.set(0, 0)
         }
@@ -212,31 +310,18 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = ({
       {specs.map((spec, idx) => (
         <MarbleMeshSlot
           key={`${spec.id}-${dropTrigger}`}
+          slotIndex={idx}
           spec={spec}
           sharedGeo={sharedSphereGeo}
           theme={theme}
           params={params}
           maxAnisotropy={maxAnisotropy}
-          meshRef={(el) => {
-            meshRefs.current[idx] = el
-          }}
-          matRef={(el) => {
-            matRefs.current[idx] = el
-          }}
-          onKnock={(e) => {
-            if (isPaused) return
-            e.stopPropagation()
-            knockMarble(bodiesRef.current, idx, e.point)
-            if (!mayhemMode) {
-              marbleClickCountRef.current += 1
-              if (marbleClickCountRef.current >= 3) {
-                marbleClickCountRef.current = 0
-                onTriggerMayhem?.()
-              }
-            }
-          }}
+          onMeshMount={handleSlotMeshMount}
+          onMatMount={handleSlotMatMount}
+          onTexMount={handleSlotTexMount}
+          onKnockSlot={handleSlotKnock}
         />
       ))}
     </group>
   )
-}
+})

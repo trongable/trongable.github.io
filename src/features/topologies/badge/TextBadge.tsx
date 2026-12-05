@@ -1,6 +1,10 @@
 import React from 'react'
 import { Text, Billboard } from '@react-three/drei'
 import type * as THREE from 'three'
+import {
+  SWAP_IMAGE_FRAGMENT_SHADER,
+  SWAP_IMAGE_VERTEX_SHADER,
+} from '@/features/topologies/badge/swapImageShader'
 
 interface TextBadgeProps {
   itemGroupRef: React.RefObject<THREE.Group | null>
@@ -12,6 +16,11 @@ interface TextBadgeProps {
   boxWidth: number
   primaryColorHex: string
   displayLabel: string
+  imgMeshRef?: React.RefObject<THREE.Mesh | null>
+  imgShaderMaterialRef?: React.RefObject<THREE.ShaderMaterial | null>
+  swapUniforms?: Record<string, { value: unknown }>
+  hasSwapImage?: boolean
+  swapTestId?: string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onSync: (troika: any) => void
   onClick: (e: { stopPropagation: () => void }) => void
@@ -31,6 +40,11 @@ export const TextBadge: React.FC<TextBadgeProps> = ({
   boxWidth,
   primaryColorHex,
   displayLabel,
+  imgMeshRef,
+  imgShaderMaterialRef,
+  swapUniforms,
+  hasSwapImage = false,
+  swapTestId,
   onSync,
   onClick,
   onPointerOver,
@@ -38,15 +52,15 @@ export const TextBadge: React.FC<TextBadgeProps> = ({
 }) => (
   <group key="text-badge-mode" ref={itemGroupRef}>
     <Billboard follow={true}>
-      <group ref={textGroupRef} rotation={[0, 0, 0]}>
-        <mesh
-          ref={bgMeshRef}
-          position={[0, 0, -0.005]}
-          onClick={onClick}
-          onPointerDown={onPointerOver}
-          onPointerOver={onPointerOver}
-          onPointerOut={onPointerOut}
-        >
+      <group
+        ref={textGroupRef}
+        rotation={[0, 0, 0]}
+        onClick={onClick}
+        onPointerDown={onPointerOver}
+        onPointerOver={onPointerOver}
+        onPointerOut={onPointerOut}
+      >
+        <mesh ref={bgMeshRef} position={[0, 0, -0.005]}>
           <planeGeometry args={[boxWidth, 0.22]} />
           <meshBasicMaterial
             ref={bgMaterialRef}
@@ -74,6 +88,22 @@ export const TextBadge: React.FC<TextBadgeProps> = ({
         >
           {displayLabel}
         </Text>
+
+        {hasSwapImage && swapUniforms && (
+          <mesh ref={imgMeshRef} visible={false} position={[0, 0, 0.005]} data-testid={swapTestId}>
+            <planeGeometry args={[0.39, 0.69]} />
+            <shaderMaterial
+              ref={imgShaderMaterialRef}
+              vertexShader={SWAP_IMAGE_VERTEX_SHADER}
+              fragmentShader={SWAP_IMAGE_FRAGMENT_SHADER}
+              uniforms={swapUniforms}
+              transparent={true}
+              depthWrite={false}
+              depthTest={true}
+              toneMapped={false}
+            />
+          </mesh>
+        )}
       </group>
     </Billboard>
   </group>

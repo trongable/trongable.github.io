@@ -7,6 +7,7 @@ import { FrameGovernor } from '@/features/scene/FrameGovernor'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { GravitationalBioText } from '@/features/about/scene/GravitationalBioText'
 import type { BioLayoutMode } from '@/features/about/shaders/bioTextShader'
+import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 
 export interface AboutSceneCanvasProps {
   theme: ThemeColor
@@ -15,6 +16,7 @@ export interface AboutSceneCanvasProps {
   targetDpr?: number | [number, number]
   isSleeping?: boolean
   isPaused?: boolean
+  onContentBoundsChange?: (bounds: SkyExcludeRect) => void
 }
 
 const REF_VIEWPORT_HEIGHT = 2 * Math.tan((46 * Math.PI) / 360) * 6.2
@@ -23,7 +25,8 @@ const AboutSceneContent: React.FC<{
   theme: ThemeColor
   aboutParams: AboutBioParams
   isPaused: boolean
-}> = ({ theme, aboutParams, isPaused }) => {
+  onContentBoundsChange?: (bounds: SkyExcludeRect) => void
+}> = ({ theme, aboutParams, isPaused, onContentBoundsChange }) => {
   const { size } = useThree()
   const cssWidth = size?.width || 1280
   const cssHeight = size?.height || 800
@@ -63,6 +66,7 @@ const AboutSceneContent: React.FC<{
         planeHeight={planeHeight}
         layoutMode={layoutMode}
         params={aboutParams}
+        onContentBoundsChange={onContentBoundsChange}
       />
     </>
   )
@@ -75,6 +79,7 @@ export const AboutSceneCanvas: React.FC<AboutSceneCanvasProps> = ({
   targetDpr = [1, 2],
   isSleeping = false,
   isPaused = false,
+  onContentBoundsChange,
 }) => {
   const frameloopMode = isSleeping
     ? 'never'
@@ -104,6 +109,7 @@ export const AboutSceneCanvas: React.FC<AboutSceneCanvasProps> = ({
             theme={theme}
             aboutParams={aboutParams}
             isPaused={isPaused}
+            onContentBoundsChange={onContentBoundsChange}
           />
         </Suspense>
       </Canvas>

@@ -30,12 +30,14 @@ uniform float uLensSign;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
 
-  // Gaussian displacement around cursor
-  float dist = length(wp.xz - uCursorXZ);
-  float r = max(0.5, uLensRadius);
-  float gaussian = exp(-(dist * dist) / (2.0 * r * r));
-  float displacement = gaussian * uLensStrength * uCursorActive * uLensSign;
-  wp.y += displacement;
+  if (uCursorActive > 0.001) {
+    // Gaussian displacement around cursor
+    float dist = length(wp.xz - uCursorXZ);
+    float r = max(0.5, uLensRadius);
+    float gaussian = exp(-(dist * dist) / (2.0 * r * r));
+    float displacement = gaussian * uLensStrength * uCursorActive * uLensSign;
+    wp.y += displacement;
+  }
 
   vWorldPos = wp.xyz;
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -58,7 +60,7 @@ void main() {
 }
 `
 
-export const MeshFloor: React.FC<MeshFloorProps> = ({
+export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
   theme,
   floorY = ABOUT_FLOOR_Y,
   floorCursorRef,
@@ -145,21 +147,31 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
     const dt = Math.min(delta, 0.05)
     const cursor = floorCursorRef?.current
     const isActive = cursor?.active && params.floorLensMode !== 'off'
-
-    cursorActiveRef.current = THREE.MathUtils.damp(
-      cursorActiveRef.current,
-      isActive ? 1 : 0,
-      isActive ? 10 : 5.5,
-      dt
-    )
-
-    if (gridMatRef.current?.uniforms) {
-      gridMatRef.current.uniforms.uFadeExpansion.value = THREE.MathUtils.damp(
-        gridMatRef.current.uniforms.uFadeExpansion.value,
-        skateparkActive ? 1.0 : 0.0,
-        5,
+    const targetCursor = isActive ? 1 : 0
+    if (Math.abs(targetCursor - cursorActiveRef.current) > 0.0005) {
+      cursorActiveRef.current = THREE.MathUtils.damp(
+        cursorActiveRef.current,
+        targetCursor,
+        isActive ? 10 : 5.5,
         dt
       )
+    } else {
+      cursorActiveRef.current = targetCursor
+    }
+
+    if (gridMatRef.current?.uniforms) {
+      const targetFade = skateparkActive ? 1.0 : 0.0
+      const curFade = gridMatRef.current.uniforms.uFadeExpansion.value
+      if (Math.abs(targetFade - curFade) > 0.0005) {
+        gridMatRef.current.uniforms.uFadeExpansion.value = THREE.MathUtils.damp(
+          curFade,
+          targetFade,
+          5,
+          dt
+        )
+      } else {
+        gridMatRef.current.uniforms.uFadeExpansion.value = targetFade
+      }
       gridMatRef.current.uniforms.uCursorActive.value = cursorActiveRef.current
       if (cursor && isActive) {
         gridMatRef.current.uniforms.uCursorXZ.value.set(cursor.x, cursor.z)
@@ -191,4 +203,4 @@ export const MeshFloor: React.FC<MeshFloorProps> = ({
       </lineSegments>
     </group>
   )
-}
+})

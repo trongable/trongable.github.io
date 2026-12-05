@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
+import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
+import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { SlingshotParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
@@ -29,6 +31,8 @@ const ITEMS: Array<{
   path: string
   kind?: 'text' | 'image' | 'marble'
   imageUrl?: string
+  imageFrames?: string[]
+  containerStyle?: AngelContainerStyle
   orbitTilt: [number, number, number]
   phaseOffset: number
 }> = [
@@ -37,7 +41,15 @@ const ITEMS: Array<{
   { label: 'gallery', path: '/gallery', orbitTilt: [10, 25, -20], phaseOffset: (Math.PI * 4) / 6 },
   { label: 'more', path: '/more', orbitTilt: [-30, 40, -10], phaseOffset: (Math.PI * 6) / 6 },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', orbitTilt: [-15, -50, 35], phaseOffset: (Math.PI * 8) / 6 },
-  { label: 'dchc', path: 'https://dc-hardcore.com', orbitTilt: [50, -45, 30], phaseOffset: (Math.PI * 10) / 6 },
+  {
+    label: 'dchc',
+    path: 'https://dc-hardcore.com',
+    kind: 'text',
+    imageFrames: DCHC_FRAMES,
+    containerStyle: 'none',
+    orbitTilt: [50, -45, 30],
+    phaseOffset: (Math.PI * 10) / 6,
+  },
 ]
 
 const STATIC_TILT_EULERS = ITEMS.map(
@@ -133,6 +145,8 @@ export const SlingshotMenu: React.FC<SlingshotMenuProps> = ({
               path={item.path}
               kind={item.kind}
               imageUrl={item.imageUrl}
+              imageFrames={item.imageFrames}
+              containerStyle={item.containerStyle}
               opacity={currentOpacity}
               isHovered={hoveredIdx === index}
               isExpanded={isExpanded}

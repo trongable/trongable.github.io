@@ -114,16 +114,18 @@ void main() {
   float centerFacing = smoothstep(0.0, 0.85, ndotv);
   vec3 baseOrnament = reflectedPhoto * (0.52 + 0.56 * centerFacing);
 
-  // Rotating glass cat's-eye swirl ribbons tied to vLocalPos so rolling motion is clear
-  float phi = atan(lp.z, lp.x);
-  float theta = asin(clamp(lp.y, -1.0, 1.0));
-  float bandA = smoothstep(0.86, 0.99, sin(phi * 3.0 + theta * 5.0 + uSwirlPhase));
-  float bandB = smoothstep(0.91, 0.995, cos(phi * 5.0 - theta * 4.0 - uSwirlPhase * 0.7));
-  float equatorGlint = smoothstep(0.92, 1.0, 1.0 - abs(lp.y)) * 0.12;
-  float swirlMask = (bandA * 0.95 + bandB * 0.65 + equatorGlint) * uSwirlIntensity;
+  if (uSwirlIntensity > 0.001) {
+    // Rotating glass cat's-eye swirl ribbons tied to vLocalPos so rolling motion is clear
+    float phi = atan(lp.z, lp.x);
+    float theta = asin(clamp(lp.y, -1.0, 1.0));
+    float bandA = smoothstep(0.86, 0.99, sin(phi * 3.0 + theta * 5.0 + uSwirlPhase));
+    float bandB = smoothstep(0.91, 0.995, cos(phi * 5.0 - theta * 4.0 - uSwirlPhase * 0.7));
+    float equatorGlint = smoothstep(0.92, 1.0, 1.0 - abs(lp.y)) * 0.12;
+    float swirlMask = (bandA * 0.95 + bandB * 0.65 + equatorGlint) * uSwirlIntensity;
 
-  vec3 swirlTint = mix(vec3(0.95), uThemeColor, 0.45);
-  baseOrnament += swirlTint * swirlMask * (0.35 + 0.65 * ndotv);
+    vec3 swirlTint = mix(vec3(0.95), uThemeColor, 0.45);
+    baseOrnament += swirlTint * swirlMask * (0.35 + 0.65 * ndotv);
+  }
 
   // Studio clearcoat specular hotspots & Schlick Fresnel rim reflection
   vec3 L1 = normalize(vec3(-0.55, 0.85, 0.75));

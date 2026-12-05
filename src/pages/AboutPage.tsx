@@ -5,6 +5,8 @@ import { usePowerManager } from '@/hooks/usePowerManager'
 import { useTuner } from '@/features/tuner/TunerContext'
 import { Tuner } from '@/features/tuner/Tuner'
 import { useGlitchScheduler } from '@/features/effects/useGlitchScheduler'
+import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
+import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 import { AboutSceneCanvas } from '@/features/about/scene/AboutSceneCanvas'
 import {
   ABOUT_SOCIAL_LINKS,
@@ -43,8 +45,16 @@ export const AboutPage: React.FC = () => {
   const [isAnimationPaused, setIsAnimationPaused] = useState<boolean>(() => isPauseParam)
 
   const [aboutParams, setAboutParams] = useState<AboutBioParams>(DEFAULT_ABOUT_BIO_PARAMS)
+  const [bioExcludeRect, setBioExcludeRect] = useState<SkyExcludeRect>({
+    top: 20,
+    left: 18,
+    right: 82,
+    bottom: 82,
+  })
 
   const {
+    isGlitching,
+    glitchDuration,
     glitchInterval,
     setGlitchInterval,
     glitchImageRate,
@@ -76,6 +86,14 @@ export const AboutPage: React.FC = () => {
       data-effects-paused={isAnimationPaused ? 'true' : undefined}
       className="relative w-full h-dvh min-h-dvh bg-[#1c1b22] text-[var(--theme-primary)] overflow-hidden overscroll-none touch-none select-none"
     >
+      <GpuGlitchOverlay
+        isActive={isGlitching}
+        duration={glitchDuration}
+        primaryColor={currentTheme.primary}
+        imageProbability={glitchImageRate}
+        excludeRectPercent={bioExcludeRect}
+      />
+
       {/* Top-Left Minimalist Navigation */}
       <button
         type="button"
@@ -95,6 +113,7 @@ export const AboutPage: React.FC = () => {
           targetDpr={targetDpr}
           isSleeping={isSleeping}
           isPaused={isAnimationPaused}
+          onContentBoundsChange={setBioExcludeRect}
         />
       </div>
 

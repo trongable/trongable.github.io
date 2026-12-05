@@ -357,15 +357,20 @@ function applyAcceleratorPads(
   dt: number,
   acceleratorPads: AcceleratorPadSpec[]
 ): void {
+  const halfPadMargin = b.radius * 0.5
   for (let p = 0; p < acceleratorPads.length; p++) {
     const pad = acceleratorPads[p]
+    const maxSpan = Math.max(pad.length, pad.width) * 0.5 + halfPadMargin
     const dx = b.x - pad.x
+    if (dx > maxSpan || dx < -maxSpan) continue
     const dz = b.z - pad.z
+    if (dz > maxSpan || dz < -maxSpan) continue
+
     const along = dx * pad.dirX + dz * pad.dirZ
     const across = -dx * pad.dirZ + dz * pad.dirX
     if (
-      Math.abs(along) > pad.length * 0.5 + b.radius * 0.5 ||
-      Math.abs(across) > pad.width * 0.5 + b.radius * 0.5
+      Math.abs(along) > pad.length * 0.5 + halfPadMargin ||
+      Math.abs(across) > pad.width * 0.5 + halfPadMargin
     ) {
       continue
     }
@@ -387,24 +392,36 @@ function applyAcceleratorPads(
   }
 }
 
+const MAYHEM_RAMP_NX: number[] = []
+const MAYHEM_RAMP_NY: number[] = []
+const MAYHEM_RAMP_NZ: number[] = []
+const MAYHEM_RAMP_HAS_CONTACT: boolean[] = []
+
 function resolveRampSurfaceAndWalls(
   b: MarbleBodyState,
+  bodyIdx: number,
   dt: number,
   floorY: number,
   ramps: RampSpec[]
 ): void {
+  MAYHEM_RAMP_HAS_CONTACT[bodyIdx] = false
   for (let rIdx = 0; rIdx < ramps.length; rIdx++) {
     const ramp = ramps[rIdx]
-    const dx = b.x - ramp.x
-    const dz = b.z - ramp.z
     const halfLen = ramp.length * 0.5
+    const halfW = ramp.width * 0.5 + b.radius * 0.35
+    const maxSpan = Math.max(halfLen, halfW) + b.radius + 0.08
+    const dx = b.x - ramp.x
+    if (dx > maxSpan || dx < -maxSpan) continue
+    const dz = b.z - ramp.z
+    if (dz > maxSpan || dz < -maxSpan) continue
+
     const along = dx * ramp.dirX + dz * ramp.dirZ
     const across = -dx * ramp.dirZ + dz * ramp.dirX
-    const halfW = ramp.width * 0.5 + b.radius * 0.35
 
     if (Math.abs(across) > halfW) continue
 
-    const u = (along + halfLen) / Math.max(0.2, ramp.length)
+    const invLen = 1 / Math.max(0.2, ramp.length)
+    const u = (along + halfLen) * invLen
     if (u >= -0.02 && u <= 1.02) {
       const clampedU = Math.max(0, Math.min(1, u))
       const rampH = evaluateRampHeight(ramp, clampedU)
@@ -417,6 +434,10 @@ function resolveRampSurfaceAndWalls(
         const nx = -ramp.dirX * slope * invN
         const ny = invN
         const nz = -ramp.dirZ * slope * invN
+        MAYHEM_RAMP_HAS_CONTACT[bodyIdx] = true
+        MAYHEM_RAMP_NX[bodyIdx] = nx
+        MAYHEM_RAMP_NY[bodyIdx] = ny
+        MAYHEM_RAMP_NZ[bodyIdx] = nz
         const vDotN = b.vx * nx + b.vy * ny + b.vz * nz
         if (vDotN < 0) {
           const bounceScale = vDotN < -2.4 ? 1.25 : 1.0
@@ -511,10 +532,14 @@ function resolveSpherePair(
 ): void {
   if (a.isSleeping && b.isSleeping) return
 
-  const dx = b.x - a.x
-  const dy = b.y - a.y
-  const dz = b.z - a.z
   const minDist = a.radius + b.radius
+  const dx = b.x - a.x
+  if (dx >= minDist || dx <= -minDist) return
+  const dz = b.z - a.z
+  if (dz >= minDist || dz <= -minDist) return
+  const dy = b.y - a.y
+  if (dy >= minDist || dy <= -minDist) return
+
   const distSq = dx * dx + dy * dy + dz * dz
   if (distSq <= 0.000001 || distSq >= minDist * minDist) return
 
@@ -650,40 +675,6 @@ function applyWorldAxisAngle(
   }
 }
 
-function findContactRampNormal(
-  b: MarbleBodyState,
-  floorY: number,
-  ramps: RampSpec[] | undefined,
-  outNormal: { x: number; y: number; z: number }
-): boolean {
-  if (!ramps || ramps.length === 0) return false
-  for (let rIdx = 0; rIdx < ramps.length; rIdx++) {
-    const ramp = ramps[rIdx]
-    const dx = b.x - ramp.x
-    const dz = b.z - ramp.z
-    const along = dx * ramp.dirX + dz * ramp.dirZ
-    const across = -dx * ramp.dirZ + dz * ramp.dirX
-    const halfW = ramp.width * 0.5 + b.radius * 0.35
-    if (Math.abs(across) > halfW) continue
-
-    const u = (along + ramp.length * 0.5) / Math.max(0.2, ramp.length)
-    if (u < -0.02 || u > 1.02) continue
-
-    const clampedU = Math.max(0, Math.min(1, u))
-    const rampH = evaluateRampHeight(ramp, clampedU)
-    const targetY = floorY + rampH + b.radius
-    if (b.y <= targetY + 0.045 && b.y >= floorY + rampH * 0.35) {
-      const slope = evaluateRampSlope(ramp, clampedU)
-      const invN = 1 / Math.sqrt(slope * slope + 1)
-      outNormal.x = -ramp.dirX * slope * invN
-      outNormal.y = invN
-      outNormal.z = -ramp.dirZ * slope * invN
-      return true
-    }
-  }
-  return false
-}
-
 const CONTACT_NORMAL_SCRATCH = { x: 0, y: 1, z: 0 }
 
 function coupleMarbleRolls(
@@ -698,8 +689,11 @@ function coupleMarbleRolls(
     const invRadius = 1 / Math.max(0.05, b.radius)
     const onFloor = b.y <= cfg.floorY + b.radius + 0.03
     let onRamp = false
-    if (!onFloor && cfg.mayhemMode) {
-      onRamp = findContactRampNormal(b, cfg.floorY, cfg.ramps, CONTACT_NORMAL_SCRATCH)
+    if (!onFloor && cfg.mayhemMode && MAYHEM_RAMP_HAS_CONTACT[i]) {
+      onRamp = true
+      CONTACT_NORMAL_SCRATCH.x = MAYHEM_RAMP_NX[i]
+      CONTACT_NORMAL_SCRATCH.y = MAYHEM_RAMP_NY[i]
+      CONTACT_NORMAL_SCRATCH.z = MAYHEM_RAMP_NZ[i]
     }
 
     if (onFloor || onRamp) {
@@ -832,7 +826,9 @@ export function stepMarblePhysics(
     }
 
     if (cfg.mayhemMode && cfg.ramps && cfg.ramps.length > 0) {
-      resolveRampSurfaceAndWalls(b, dt, cfg.floorY, cfg.ramps)
+      resolveRampSurfaceAndWalls(b, i, dt, cfg.floorY, cfg.ramps)
+    } else {
+      MAYHEM_RAMP_HAS_CONTACT[i] = false
     }
 
     clampBodyToBounds(b, cfg)

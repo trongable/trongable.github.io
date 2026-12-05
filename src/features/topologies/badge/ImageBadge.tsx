@@ -13,7 +13,9 @@ interface ImageBadgeProps {
   floorMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
   accentMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
   glassMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
+  imgMeshRef: React.RefObject<THREE.Mesh | null>
   imgMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
+  label?: string
   effectiveContainer: AngelContainerStyle
   primaryColorHex: string
   highlightColorHex: string
@@ -35,7 +37,9 @@ export const ImageBadge: React.FC<ImageBadgeProps> = ({
   floorMaterialRef,
   accentMaterialRef,
   glassMaterialRef,
+  imgMeshRef,
   imgMaterialRef,
+  label,
   effectiveContainer,
   primaryColorHex,
   highlightColorHex,
@@ -47,7 +51,12 @@ export const ImageBadge: React.FC<ImageBadgeProps> = ({
   const spriteZ = effectiveContainer === 'diorama' ? 0.19 : 0.0
 
   return (
-    <group key="image-badge-mode" ref={itemGroupRef}>
+    <group
+      key="image-badge-mode"
+      ref={itemGroupRef}
+      name={label ? `image-badge-${label}` : undefined}
+      data-testid={label ? `image-badge-${label}` : undefined}
+    >
       <Billboard follow={true}>
         <group
           ref={textGroupRef}
@@ -69,7 +78,7 @@ export const ImageBadge: React.FC<ImageBadgeProps> = ({
             glassMaterialRef={glassMaterialRef}
           />
 
-          <mesh position={[0, 0, spriteZ]}>
+          <mesh ref={imgMeshRef} position={[0, 0, spriteZ]}>
             <planeGeometry args={[0.39, 0.69]} />
             <meshBasicMaterial
               ref={imgMaterialRef}

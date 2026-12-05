@@ -1,8 +1,13 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { GpuGlitchOverlay, GLITCH_MEMORY_IMAGES } from '@/features/effects/GpuGlitchOverlay'
 
 describe('GpuGlitchOverlay Component', () => {
+  const originalMatchMedia = window.matchMedia
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+  })
   it('renders nothing when inactive', () => {
     const { container } = render(<GpuGlitchOverlay isActive={false} />)
     expect(container).toBeEmptyDOMElement()
@@ -87,5 +92,26 @@ describe('GpuGlitchOverlay Component', () => {
 
     const { container } = render(<GpuGlitchOverlay isActive={true} />)
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('constrains glitch vertically above the floor horizon when skyMaxYPercent is provided', () => {
+    render(<GpuGlitchOverlay isActive={true} skyMaxYPercent={45} />)
+    const overlay = screen.getByTestId('gpu-glitch-overlay')
+    expect(overlay.style.top).toBe('0%')
+    expect(overlay.style.height).toBe('45%')
+    expect(screen.getByTestId('gpu-glitch-shape')).toBeInTheDocument()
+  })
+
+  it('applies an orthogonal evenodd clipPath excluding text and icons when excludeRectPercent is set', () => {
+    render(
+      <GpuGlitchOverlay
+        isActive={true}
+        excludeRectPercent={{ top: 20, left: 18, right: 82, bottom: 80 }}
+      />
+    )
+    const overlay = screen.getByTestId('gpu-glitch-overlay')
+    expect(overlay.style.clipPath).toContain('evenodd')
+    expect(overlay.style.clipPath).toContain('18% 20%')
+    expect(overlay.style.clipPath).toContain('82% 80%')
   })
 })

@@ -1,14 +1,14 @@
 import React from 'react'
 import { useAngelContainer, AngelContainerStyle } from '@/features/angel/AngelContainerContext'
 import { useDebugDistance, DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
-import { ANGEL_FRAMES, MenuItemBadgeProps } from '@/features/topologies/badge/badgeConstants'
+import { ANGEL_FRAMES, DCHC_FRAMES, MenuItemBadgeProps } from '@/features/topologies/badge/badgeConstants'
 import { useBadgeAnimation } from '@/features/topologies/badge/useBadgeAnimation'
 import { ProbeSphereBadge } from '@/features/topologies/badge/ProbeSphereBadge'
 import { ImageBadge } from '@/features/topologies/badge/ImageBadge'
 import { MarbleBadge } from '@/features/topologies/badge/MarbleBadge'
 import { TextBadge } from '@/features/topologies/badge/TextBadge'
 
-export { ANGEL_FRAMES }
+export { ANGEL_FRAMES, DCHC_FRAMES }
 export type { MenuItemBadgeProps }
 
 export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
@@ -61,7 +61,10 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
     floorMaterialRef,
     accentMaterialRef,
     glassMaterialRef,
+    imgMeshRef,
     imgMaterialRef,
+    imgShaderMaterialRef,
+    swapUniforms,
     sphereMeshRef,
     sphereMaterialRef,
     sphereWireMaterialRef,
@@ -70,10 +73,12 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
     displayLabel,
     boxWidth,
     isImageBadge,
+    hasSwapImageFrames,
     imageTextures,
     handleSync,
   } = useBadgeAnimation({
     label,
+    kind,
     imageUrl,
     imageFrames,
     position,
@@ -160,7 +165,9 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
         floorMaterialRef={floorMaterialRef}
         accentMaterialRef={accentMaterialRef}
         glassMaterialRef={glassMaterialRef}
+        imgMeshRef={imgMeshRef}
         imgMaterialRef={imgMaterialRef}
+        label={label}
         effectiveContainer={effectiveContainer}
         primaryColorHex={primaryColorHex}
         highlightColorHex={highlightColorHex}
@@ -182,6 +189,11 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
       boxWidth={boxWidth}
       primaryColorHex={primaryColorHex}
       displayLabel={displayLabel}
+      imgMeshRef={imgMeshRef}
+      imgShaderMaterialRef={imgShaderMaterialRef}
+      swapUniforms={swapUniforms}
+      hasSwapImage={hasSwapImageFrames}
+      swapTestId={hasSwapImageFrames ? `swap-image-${label}` : undefined}
       onSync={handleSync}
       onClick={handleBadgeClick}
       onPointerOver={handleBadgePointerOver}

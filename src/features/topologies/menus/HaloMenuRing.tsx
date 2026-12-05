@@ -145,6 +145,8 @@ export const HaloMenuRing: React.FC<HaloMenuRingProps> = ({
             path={item.path}
             kind={item.kind}
             imageUrl={item.imageUrl}
+            imageFrames={item.imageFrames}
+            containerStyle={item.containerStyle}
             opacity={currentOpacity}
             isHovered={hoveredIdx === index}
             isExpanded={isExpanded}

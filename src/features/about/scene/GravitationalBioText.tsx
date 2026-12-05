@@ -11,6 +11,7 @@ import {
   SocialUvRegion,
   buildBioCanvasTexture,
 } from '@/features/about/shaders/bioTextShader'
+import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 
 export interface GravitationalBioTextProps {
   theme: ThemeColor
@@ -23,6 +24,7 @@ export interface GravitationalBioTextProps {
   planeHeight: number
   layoutMode: BioLayoutMode
   params?: AboutBioParams
+  onContentBoundsChange?: (bounds: SkyExcludeRect) => void
 }
 
 const NULL_RAYCAST: THREE.Object3D['raycast'] = () => {}
@@ -42,8 +44,9 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   planeHeight,
   layoutMode,
   params = DEFAULT_ABOUT_BIO_PARAMS,
+  onContentBoundsChange,
 }) => {
-  const { gl } = useThree()
+  const { gl, camera, size } = useThree()
   const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
   const maxTextureSize = gl?.capabilities?.maxTextureSize ?? 4096
 
@@ -60,8 +63,52 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   const linkHoveredRef = useRef(false)
   const hoveredSocialIdxRef = useRef(-1)
   const linkUvRectRef = useRef<[number, number, number, number]>([0, 0, 0, 0])
+  const contentUvRectRef = useRef<[number, number, number, number]>([0.1, 0.1, 0.9, 0.9])
   const socialRegionsRef = useRef<SocialUvRegion[]>([])
+  const lastReportedBoundsRef = useRef<SkyExcludeRect | null>(null)
   const textureRef = useRef<THREE.CanvasTexture | null>(null)
+
+  const reportContentBounds = (uvRect: [number, number, number, number]) => {
+    if (!onContentBoundsChange) return
+    const cssW = size?.width || 1280
+    const cssH = size?.height || 800
+    const aspect = cssW / Math.max(1, cssH)
+    const cam = camera as THREE.PerspectiveCamera | undefined
+    const fovDeg = cam?.fov ?? 46
+    const camZ = cam?.position?.z ?? 6.2
+    const camY = cam?.position?.y ?? 0
+    const camX = cam?.position?.x ?? 0
+    const dist = Math.max(0.5, camZ - positionZ)
+    const halfViewH = Math.tan((fovDeg * Math.PI) / 360) * dist
+    const halfViewW = halfViewH * aspect
+
+    const [uMin, vMin, uMax, vMax] = uvRect
+    const worldLeft = (uMin - 0.5) * planeWidth - camX
+    const worldRight = (uMax - 0.5) * planeWidth - camX
+    const worldBottom = positionY + (vMin - 0.5) * planeHeight - camY
+    const worldTop = positionY + (vMax - 0.5) * planeHeight - camY
+
+    const padX = 2.5
+    const padY = 3.0
+    const next: SkyExcludeRect = {
+      left: THREE.MathUtils.clamp((0.5 + worldLeft / (2 * halfViewW)) * 100 - padX, 0, 100),
+      right: THREE.MathUtils.clamp((0.5 + worldRight / (2 * halfViewW)) * 100 + padX, 0, 100),
+      top: THREE.MathUtils.clamp((0.5 - worldTop / (2 * halfViewH)) * 100 - padY, 0, 100),
+      bottom: THREE.MathUtils.clamp((0.5 - worldBottom / (2 * halfViewH)) * 100 + padY, 0, 100),
+    }
+
+    const prev = lastReportedBoundsRef.current
+    if (
+      !prev ||
+      Math.abs(prev.top - next.top) >= 0.5 ||
+      Math.abs(prev.left - next.left) >= 0.5 ||
+      Math.abs(prev.right - next.right) >= 0.5 ||
+      Math.abs(prev.bottom - next.bottom) >= 0.5
+    ) {
+      lastReportedBoundsRef.current = next
+      onContentBoundsChange(next)
+    }
+  }
 
   const paragraphs = useMemo(() => buildBioParagraphs(), [])
 
@@ -123,7 +170,9 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       const prevTex = textureRef.current
       textureRef.current = built.texture
       linkUvRectRef.current = built.linkUvRect
+      contentUvRectRef.current = built.contentUvRect
       socialRegionsRef.current = built.socialRegions
+      reportContentBounds(built.contentUvRect)
 
       const syncRects = (targetUniforms: typeof uniforms) => {
         targetUniforms.uMap.value = built.texture
@@ -172,6 +221,11 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       textureRef.current = null
     }
   }, [paragraphs, layoutMode, maxAnisotropy, maxTextureSize, uniforms])
+
+  useEffect(() => {
+    reportContentBounds(contentUvRectRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planeWidth, planeHeight, positionY, positionZ, size?.width, size?.height])
 
   useEffect(() => {
     const aspect = planeWidth / Math.max(0.1, planeHeight)

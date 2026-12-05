@@ -4,7 +4,8 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
-import { INITIAL_WIDTHS, ANGEL_FRAMES } from '@/features/topologies/badge/badgeConstants'
+import { INITIAL_WIDTHS, ANGEL_FRAMES, DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
+import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import {
   TelemetryScratch,
   computeBadgeCameraDistance,
@@ -15,6 +16,7 @@ import {
 
 interface UseBadgeAnimationOptions {
   label: string
+  kind?: 'text' | 'image' | 'marble'
   imageUrl?: string
   imageFrames?: string[]
   position?: [number, number, number] | THREE.Vector3
@@ -38,6 +40,7 @@ interface UseBadgeAnimationOptions {
  */
 export function useBadgeAnimation({
   label,
+  kind,
   imageUrl,
   imageFrames,
   position,
@@ -62,7 +65,9 @@ export function useBadgeAnimation({
   const floorMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
   const accentMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
   const glassMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
+  const imgMeshRef = useRef<THREE.Mesh>(null)
   const imgMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
+  const imgShaderMaterialRef = useRef<THREE.ShaderMaterial>(null)
   const sphereMeshRef = useRef<THREE.Mesh>(null)
   const sphereMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
   const sphereWireMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
@@ -80,7 +85,15 @@ export function useBadgeAnimation({
     () => INITIAL_WIDTHS[label] || label.length * 0.08 + 0.14
   )
 
-  const isImageBadge = Boolean(imageUrl || (imageFrames && imageFrames.length > 0))
+  const isImageBadge = kind !== 'text' && Boolean(imageUrl || (imageFrames && imageFrames.length > 0))
+  const resolvedFrames = useMemo(() => {
+    if (imageFrames && imageFrames.length > 0) return imageFrames
+    if (label === 'angel' || (imageUrl && imageUrl.includes('angel'))) return ANGEL_FRAMES
+    if (label === 'dchc') return DCHC_FRAMES
+    if (imageUrl) return [imageUrl]
+    return []
+  }, [imageFrames, imageUrl, label])
+  const hasSwapImageFrames = !isImageBadge && resolvedFrames.length > 0
 
   const baseBadgeColor = useMemo(() => new THREE.Color(primaryColorHex), [primaryColorHex])
   const highlightBadgeColor = useMemo(() => new THREE.Color(highlightColorHex), [highlightColorHex])
@@ -106,21 +119,66 @@ export function useBadgeAnimation({
   const glassColor = useRef(new THREE.Color())
   const frameIndexRef = useRef(0)
   const frameTimerRef = useRef(0)
+  const chromaticTimerRef = useRef(0)
   const wasGlitchedOrHoveredRef = useRef(false)
+  const wasHoveredRef = useRef(false)
+  const wasSwapGlitchingRef = useRef(false)
+  const swapPhaseRef = useRef<'idle' | 'hover-enter' | 'hover-hold' | 'hover-exit'>('idle')
+  const hoverTransitionTimerRef = useRef(0)
+  const persistedHoverIdxRef = useRef(0)
 
-  const resolvedFrames = useMemo(() => {
-    if (imageFrames && imageFrames.length > 0) return imageFrames
-    if (label === 'angel' || (imageUrl && imageUrl.includes('angel'))) return ANGEL_FRAMES
-    if (imageUrl) return [imageUrl]
-    return []
-  }, [imageFrames, imageUrl, label])
+  const swapUniforms = useMemo(
+    () => ({
+      uMap: { value: null as THREE.Texture | null },
+      uOpacity: { value: 1.0 },
+      uColor: { value: new THREE.Color('#ffffff') },
+      uGlitchOffset: { value: new THREE.Vector2(0, 0) },
+      uGlitchIntensity: { value: 0 },
+    }),
+    []
+  )
+
+  // Note: resolvedFrames and imageTextures defined above with hasSwapImageFrames
+
+  const syncImageAspect = (tex: THREE.Texture | null | undefined) => {
+    const mesh = imgMeshRef.current
+    if (!mesh || !tex) return
+    const img = tex.image as { width?: number; height?: number } | undefined
+    const iw = img?.width ?? 0
+    const ih = img?.height ?? 0
+    if (iw <= 0 || ih <= 0) {
+      mesh.scale.set(1, 1, 1)
+      return
+    }
+    const baseAspect = 0.39 / 0.69
+    const texAspect = iw / ih
+    // Keep Angel's calibrated 0.39x0.69 silhouette pixel-identical
+    if (Math.abs(texAspect - baseAspect) < 0.08) {
+      mesh.scale.set(1, 1, 1)
+      return
+    }
+    const targetW = texAspect >= 1 ? 0.58 : Math.min(0.48, 0.64 * texAspect)
+    const targetH = targetW / texAspect
+    mesh.scale.set(targetW / 0.39, targetH / 0.69, 1)
+  }
 
   const imageTextures = useMemo(() => {
     if (resolvedFrames.length === 0 || typeof window === 'undefined') return []
     const loader = new THREE.TextureLoader()
+    const cache = new Map<string, THREE.Texture>()
     return resolvedFrames.map((src) => {
-      const tex = loader.load(src)
+      const existing = cache.get(src)
+      if (existing) return existing
+      const tex = loader.load(src, (loaded) => {
+        if (resolvedFrames[frameIndexRef.current] === src) {
+          syncImageAspect(loaded)
+          if (imgMaterialRef.current) {
+            imgMaterialRef.current.needsUpdate = true
+          }
+        }
+      })
       tex.colorSpace = THREE.SRGBColorSpace
+      cache.set(src, tex)
       return tex
     })
   }, [resolvedFrames])
@@ -133,9 +191,10 @@ export function useBadgeAnimation({
       accentMaterialRef.current?.dispose()
       glassMaterialRef.current?.dispose()
       imgMaterialRef.current?.dispose()
+      imgShaderMaterialRef.current?.dispose()
       sphereMaterialRef.current?.dispose()
       sphereWireMaterialRef.current?.dispose()
-      imageTextures.forEach((tex) => tex.dispose())
+      new Set(imageTextures).forEach((tex) => tex.dispose())
     }
   }, [imageTextures])
 
@@ -152,7 +211,7 @@ export function useBadgeAnimation({
 
   // Cyber glyph swaps on hover and during glitch
   useEffect(() => {
-    if (isImageBadge || effectiveShowDistance) return
+    if (isImageBadge || hasSwapImageFrames || effectiveShowDistance) return
     if (!isHovered && !isGlitching) {
       setDisplayLabel(label)
       return
@@ -202,8 +261,57 @@ export function useBadgeAnimation({
     const computedDepth = THREE.MathUtils.clamp((8.4 - distToCamera) / 4.8, 0, 1)
     const currentDepth = typeof normalizedDepth === 'number' ? normalizedDepth : computedDepth
 
+    const reducedMotion = isReducedMotionEnabled()
+
+    // Drive hover-enter glitch -> persistent hover hold -> hover-exit glitch for swap badges (dchc)
+    if (hasSwapImageFrames && imageTextures.length > 0) {
+      if (isHovered && !wasHoveredRef.current) {
+        persistedHoverIdxRef.current = Math.floor(Math.random() * imageTextures.length)
+        if (!reducedMotion) {
+          swapPhaseRef.current = 'hover-enter'
+          hoverTransitionTimerRef.current = 0.22
+          frameTimerRef.current = 0.06
+        } else {
+          swapPhaseRef.current = 'hover-hold'
+          hoverTransitionTimerRef.current = 0
+        }
+      } else if (!isHovered && wasHoveredRef.current) {
+        if (!reducedMotion) {
+          swapPhaseRef.current = 'hover-exit'
+          hoverTransitionTimerRef.current = 0.22
+          frameTimerRef.current = 0.06
+        } else {
+          swapPhaseRef.current = 'idle'
+          hoverTransitionTimerRef.current = 0
+        }
+      }
+      wasHoveredRef.current = isHovered
+
+      if (swapPhaseRef.current === 'hover-enter') {
+        hoverTransitionTimerRef.current -= delta
+        if (hoverTransitionTimerRef.current <= 0) {
+          swapPhaseRef.current = isHovered ? 'hover-hold' : 'hover-exit'
+        }
+      } else if (swapPhaseRef.current === 'hover-exit') {
+        hoverTransitionTimerRef.current -= delta
+        if (hoverTransitionTimerRef.current <= 0) {
+          swapPhaseRef.current = 'idle'
+        }
+      }
+    } else if (hasSwapImageFrames) {
+      swapPhaseRef.current = 'idle'
+      wasHoveredRef.current = isHovered
+    }
+
     const isGlitchedOrHovered = isGlitching || isHovered
-    const hoverScaleMult = (isImageBadge || effectiveShowDistance) && isGlitchedOrHovered ? 1.12 : 1.0
+    const showSwapImage =
+      hasSwapImageFrames &&
+      imageTextures.length > 0 &&
+      (isGlitching || swapPhaseRef.current !== 'idle')
+    const hoverScaleMult =
+      (isImageBadge || showSwapImage || effectiveShowDistance) && (isGlitchedOrHovered || showSwapImage)
+        ? 1.12
+        : 1.0
     // Pure optical perspective scaling; Angel image badge is scaled to 75% base size
     const imageBaseScale = isImageBadge ? 0.75 : 1.0
     itemGroupRef.current.scale.setScalar(scale * imageBaseScale * hoverScaleMult)
@@ -230,8 +338,8 @@ export function useBadgeAnimation({
 
     // Dynamic shearing and translation distortion (strictly upright, NO angular tilt for text)
     if (textGroupRef.current) {
-      if (isImageBadge) {
-        if (isGlitchedOrHovered) {
+      if (isImageBadge || showSwapImage) {
+        if ((isGlitchedOrHovered || showSwapImage) && !reducedMotion) {
           textGroupRef.current.position.set(
             THREE.MathUtils.randFloatSpread(0.04),
             THREE.MathUtils.randFloatSpread(0.02),
@@ -312,8 +420,94 @@ export function useBadgeAnimation({
       return
     }
 
+    if (hasSwapImageFrames) {
+      if (showSwapImage) {
+        let activeSwapIdx = persistedHoverIdxRef.current
+
+        if (isGlitching && !reducedMotion) {
+          // Global screen glitches cycle through DCHC_FRAMES more slowly (120ms per frame)
+          if (!wasSwapGlitchingRef.current) {
+            frameTimerRef.current = 0
+            frameIndexRef.current = (frameIndexRef.current + 1) % imageTextures.length
+          } else {
+            frameTimerRef.current += delta
+            if (frameTimerRef.current >= 0.12) {
+              frameTimerRef.current = 0
+              frameIndexRef.current = (frameIndexRef.current + 1) % imageTextures.length
+            }
+          }
+          wasSwapGlitchingRef.current = true
+          activeSwapIdx = frameIndexRef.current
+        } else {
+          wasSwapGlitchingRef.current = false
+          if (swapPhaseRef.current === 'hover-enter' || swapPhaseRef.current === 'hover-exit') {
+            frameTimerRef.current += delta
+            if (frameTimerRef.current >= 0.055) {
+              frameTimerRef.current = 0
+              frameIndexRef.current = (frameIndexRef.current + 1) % imageTextures.length
+            }
+            activeSwapIdx = frameIndexRef.current
+          } else {
+            // Persisted hover hold: keep the chosen single image while jittering & splitting RGB
+            activeSwapIdx = persistedHoverIdxRef.current
+            frameIndexRef.current = activeSwapIdx
+          }
+        }
+
+        const tex = imageTextures[activeSwapIdx] ?? imageTextures[0]
+        if (tex) {
+          swapUniforms.uMap.value = tex
+          if (imgShaderMaterialRef.current?.uniforms) {
+            imgShaderMaterialRef.current.uniforms.uMap.value = tex
+          }
+          syncImageAspect(tex)
+        }
+
+        swapUniforms.uOpacity.value = alpha
+        swapUniforms.uColor.value.set('#ffffff')
+
+        if (!reducedMotion) {
+          chromaticTimerRef.current += delta
+          if (chromaticTimerRef.current >= 0.045 || swapUniforms.uGlitchIntensity.value === 0) {
+            chromaticTimerRef.current = 0
+            swapUniforms.uGlitchIntensity.value = 1.0
+            swapUniforms.uGlitchOffset.value.set(
+              THREE.MathUtils.randFloatSpread(0.055),
+              THREE.MathUtils.randFloatSpread(0.024)
+            )
+          }
+        } else {
+          swapUniforms.uGlitchIntensity.value = 0
+          swapUniforms.uGlitchOffset.value.set(0, 0)
+        }
+
+        if (imgShaderMaterialRef.current?.uniforms) {
+          imgShaderMaterialRef.current.uniforms.uOpacity.value = swapUniforms.uOpacity.value
+          imgShaderMaterialRef.current.uniforms.uColor.value.copy(swapUniforms.uColor.value)
+          imgShaderMaterialRef.current.uniforms.uGlitchIntensity.value =
+            swapUniforms.uGlitchIntensity.value
+          imgShaderMaterialRef.current.uniforms.uGlitchOffset.value.copy(
+            swapUniforms.uGlitchOffset.value
+          )
+        }
+      } else {
+        wasSwapGlitchingRef.current = false
+        swapUniforms.uGlitchIntensity.value = 0
+        swapUniforms.uGlitchOffset.value.set(0, 0)
+        if (imgShaderMaterialRef.current?.uniforms) {
+          imgShaderMaterialRef.current.uniforms.uGlitchIntensity.value = 0
+          imgShaderMaterialRef.current.uniforms.uGlitchOffset.value.set(0, 0)
+        }
+      }
+
+      if (bgMeshRef.current) bgMeshRef.current.visible = !showSwapImage
+      if (textRef.current) textRef.current.visible = !showSwapImage
+      if (imgMeshRef.current) imgMeshRef.current.visible = showSwapImage
+      if (showSwapImage) return
+    }
+
     if (isImageBadge) {
-      // 15-Frame Turntable Flipbook Animation: unified 45ms rate on hover and glitch
+      // Flipbook animation: unified 45ms rate on hover and glitch
       if (isGlitchedOrHovered && imageTextures.length > 1) {
         frameTimerRef.current += delta
         if (frameTimerRef.current >= 0.045) {
@@ -322,6 +516,7 @@ export function useBadgeAnimation({
           if (imgMaterialRef.current && imageTextures[frameIndexRef.current]) {
             imgMaterialRef.current.map = imageTextures[frameIndexRef.current]
             imgMaterialRef.current.needsUpdate = true
+            syncImageAspect(imageTextures[frameIndexRef.current])
           }
         }
       } else if (!isGlitchedOrHovered && wasGlitchedOrHoveredRef.current && imageTextures.length > 1) {
@@ -331,6 +526,7 @@ export function useBadgeAnimation({
         if (imgMaterialRef.current && imageTextures[randomIndex]) {
           imgMaterialRef.current.map = imageTextures[randomIndex]
           imgMaterialRef.current.needsUpdate = true
+          syncImageAspect(imageTextures[randomIndex])
         }
       }
       wasGlitchedOrHoveredRef.current = isGlitchedOrHovered
@@ -344,6 +540,9 @@ export function useBadgeAnimation({
           isGlitchedOrHovered && Math.random() > 0.45 ? pickRandomGlitchHex() : '#ffffff'
         )
       }
+    }
+
+    if (isImageBadge) {
 
       if (isGlitchedOrHovered && Math.random() > 0.45) {
         dioramaColor.current.set(pickRandomGlitchHex())
@@ -424,7 +623,10 @@ export function useBadgeAnimation({
     floorMaterialRef,
     accentMaterialRef,
     glassMaterialRef,
+    imgMeshRef,
     imgMaterialRef,
+    imgShaderMaterialRef,
+    swapUniforms,
     sphereMeshRef,
     sphereMaterialRef,
     sphereWireMaterialRef,
@@ -433,6 +635,7 @@ export function useBadgeAnimation({
     displayLabel,
     boxWidth,
     isImageBadge,
+    hasSwapImageFrames,
     imageTextures,
     handleSync,
   }
