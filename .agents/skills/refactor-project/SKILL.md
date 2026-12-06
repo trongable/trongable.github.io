@@ -26,21 +26,29 @@ Use this workflow whenever the user asks to organize the codebase, clean up a fe
 
 1. **Determine Scope**:
    - If the user named a feature, page, or file, scope the audit there (plus its direct dependents/tests).
-   - If no target was specified, inspect the *live* workspace layout (`src/` file sizes, folder structure, cross-feature imports, and `docs/README.md`) to identify the top 3–5 highest-value candidates rather than relying on assumptions.
+   - If no target was specified, use a **two-stage discovery** so breadth does not cause token bloat:
+     1. **Broad Metadata Sweep (no arbitrary cap)**: Run a single metadata-only pass across `src/` (file line counts, folder layout, `docs/README.md`, and lightweight pattern/import greps—**without** reading full file bodies) to surface *all* candidates meeting concrete friction thresholds (e.g., oversized mixed-concern modules, cross-feature pattern duplication, leftover shims, or inconsistent/generic naming), grouped by theme.
+     2. **Focused Deep Audit**: Deep-read only **1–2** high-impact targets/themes (or the subset the user selects from the Stage 1 map) before designing a concrete Phase 3 plan.
 2. **Check Baseline**:
    - Inspect `git status` so refactors do not mix with unrelated uncommitted work.
    - Run `npm run verify:agent` (or targeted tests for single-file scopes) to confirm the baseline passes before proposing changes.
 
 ### Phase 2: Organization & Readability Audit
 
-Inspect the target files for concrete friction—skip code that is already clear and cohesive, and never invent churn:
+Inspect only the scoped target files for concrete friction. Optimize for **human readability, naming consistency, and low-token agent navigation**, and skip code that is already clear and cohesive:
+
+- **Navigation Ergonomics, Naming Consistency & Anti-Churn**:
+  - **Consistent Domain Stems & Role Suffixes**: Align newly created/split files and exported symbols with repo conventions so related files, types, hooks, shaders, and tests sort and grep together (`*Data.ts`, `*TunerConfig.ts`, `*Shader.ts`, `math/*`, `scene/*SceneCanvas.tsx`, `use<Domain><Role>.ts`, `<Domain><Role>.tsx`, `<Component>Props`, `DEFAULT_<DOMAIN>_*`). Flag vague/generic names (`helpers.ts`, `utils.ts`, `common.ts`, bare `types.ts`), but do not mass-rename stable existing files solely for suffix symmetry when it would churn imports, tests, and docs for negligible clarity gain.
+  - **Cohesive Module Sizing (~80–250 lines sweet spot)**: Split only along genuine responsibility boundaries; do not shatter a clear module into dozens of micro-files that force multi-hop `read_file` chains.
+  - **Direct `@/` Imports**: Prefer direct `@/` imports to the defining file over introducing new barrel `index.ts` re-exports so grep and symbol navigation resolve in one hop.
+  - **Concise Contract Signposts**: Keep short 1–2 line JSDoc headers on exported modules, hooks, and pure helpers stating ownership and key invariants (e.g., `useFrame` out-param mutation, `dispose()` ownership) so humans and agents can triage from the top of a file without reading every line.
 
 - **Module Cohesion & Layering**: Separate distinct responsibilities when a single file mixes them (for example, static data/configs vs. pure math/physics vs. shaders/WebGL geometry builders vs. React/R3F hooks vs. view components; keep route pages as thin composition shells).
 - **Pure Logic Extraction**: Move deterministic math, formatting, or state-transition helpers out of `.tsx` components and hooks into pure `.ts` modules so they read cleanly in isolation and can run in fast `node`-environment unit tests.
-- **Duplicated Logic & Views**:
-  - Extract shared helpers for repeated computation.
-  - Consolidate repeated React JSX or R3F scene markup (e.g., repeated HUD blocks, control groups, 3D wrappers, or panel layouts) into reusable components. Check existing shared primitives (such as `TunerControls`, `UiCatalogPage`, or existing feature components) before introducing new abstractions.
-  - Replace parallel `if/else` or `switch` branches with lookup tables or configuration mappings.
+- **Cross-Feature Patterns & Shared Abstractions**:
+  - Look beyond single files for **shared mechanics, effects, or entity behaviors across multiple pages/features**—for example, duplicated page wiring/VFX pipelines (glitch scheduling, overlay rendering, pause/query parsing) or a domain entity rendered both as a summary/navigation badge and on its dedicated feature page (e.g., `MarbleBadge` vs. `features/marbles/`, or `ImageBadge` vs. `features/angel/`).
+  - When 2+ genuine callers share the same runtime contract, shader/texture pipeline, or physics/state lifecycle, extract the **shared kernel** (pure helper, custom hook, shader/material factory, or reusable R3F/React view) and keep route-specific behavior in thin wrappers parameterized by config/props—never via sprawling `if (variant)` flags or speculative abstractions for a single caller.
+  - Check existing shared primitives (such as `TunerControls`, `UiCatalogPage`, `features/effects/`, or existing feature components) before introducing new abstractions, and replace parallel `if/else` or `switch` branches with lookup tables or configuration mappings.
 - **Control Flow & Signatures**: Flatten deep nesting with early returns and small single-purpose helpers; replace magic numbers with named domain constants (including units); group overly wide prop bags only when doing so clarifies intent without altering external contracts.
 - **Obsolete Shims & Placement**: Identify leftover re-export shims, unused type aliases, or files living in the wrong domain folder relative to surrounding conventions.
 - **Comments & Naming**: Preserve existing non-obvious "why" comments and docstrings; clarify cryptic math, shader, or state invariants without narrating obvious code.
