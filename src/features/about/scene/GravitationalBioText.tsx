@@ -12,6 +12,15 @@ import {
   buildBioCanvasTexture,
 } from '@/features/about/shaders/bioTextShader'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
+import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
+import {
+  BioUniformBag,
+  computeBioExcludeRect,
+  findBioHoverTarget,
+  hasBioExcludeRectChanged,
+  syncBioParamUniforms,
+  syncBioTextureUniforms,
+} from '@/features/about/scene/bioBoundsMath'
 
 export interface GravitationalBioTextProps {
   theme: ThemeColor
@@ -29,10 +38,6 @@ export interface GravitationalBioTextProps {
 
 const NULL_RAYCAST: THREE.Object3D['raycast'] = () => {}
 
-function isUvInRect(u: number, v: number, rect: [number, number, number, number]): boolean {
-  return u >= rect[0] && u <= rect[2] && v >= rect[1] && v <= rect[3]
-}
-
 export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   theme,
   isPaused = false,
@@ -47,7 +52,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   onContentBoundsChange,
 }) => {
   const { gl, camera, size } = useThree()
-  const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
+  const maxAnisotropy = getClampedMaxAnisotropy(gl)
   const maxTextureSize = gl?.capabilities?.maxTextureSize ?? 4096
 
   const groupRef = useRef<THREE.Group>(null)
@@ -70,41 +75,21 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
 
   const reportContentBounds = (uvRect: [number, number, number, number]) => {
     if (!onContentBoundsChange) return
-    const cssW = size?.width || 1280
-    const cssH = size?.height || 800
-    const aspect = cssW / Math.max(1, cssH)
     const cam = camera as THREE.PerspectiveCamera | undefined
-    const fovDeg = cam?.fov ?? 46
-    const camZ = cam?.position?.z ?? 6.2
-    const camY = cam?.position?.y ?? 0
-    const camX = cam?.position?.x ?? 0
-    const dist = Math.max(0.5, camZ - positionZ)
-    const halfViewH = Math.tan((fovDeg * Math.PI) / 360) * dist
-    const halfViewW = halfViewH * aspect
+    const next = computeBioExcludeRect(uvRect, {
+      cssW: size?.width || 1280,
+      cssH: size?.height || 800,
+      fovDeg: cam?.fov ?? 46,
+      camX: cam?.position?.x ?? 0,
+      camY: cam?.position?.y ?? 0,
+      camZ: cam?.position?.z ?? 6.2,
+      positionY,
+      positionZ,
+      planeWidth,
+      planeHeight,
+    })
 
-    const [uMin, vMin, uMax, vMax] = uvRect
-    const worldLeft = (uMin - 0.5) * planeWidth - camX
-    const worldRight = (uMax - 0.5) * planeWidth - camX
-    const worldBottom = positionY + (vMin - 0.5) * planeHeight - camY
-    const worldTop = positionY + (vMax - 0.5) * planeHeight - camY
-
-    const padX = 2.5
-    const padY = 3.0
-    const next: SkyExcludeRect = {
-      left: THREE.MathUtils.clamp((0.5 + worldLeft / (2 * halfViewW)) * 100 - padX, 0, 100),
-      right: THREE.MathUtils.clamp((0.5 + worldRight / (2 * halfViewW)) * 100 + padX, 0, 100),
-      top: THREE.MathUtils.clamp((0.5 - worldTop / (2 * halfViewH)) * 100 - padY, 0, 100),
-      bottom: THREE.MathUtils.clamp((0.5 - worldBottom / (2 * halfViewH)) * 100 + padY, 0, 100),
-    }
-
-    const prev = lastReportedBoundsRef.current
-    if (
-      !prev ||
-      Math.abs(prev.top - next.top) >= 0.5 ||
-      Math.abs(prev.left - next.left) >= 0.5 ||
-      Math.abs(prev.right - next.right) >= 0.5 ||
-      Math.abs(prev.bottom - next.bottom) >= 0.5
-    ) {
+    if (hasBioExcludeRectChanged(lastReportedBoundsRef.current, next)) {
       lastReportedBoundsRef.current = next
       onContentBoundsChange(next)
     }
@@ -112,7 +97,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
 
   const paragraphs = useMemo(() => buildBioParagraphs(), [])
 
-  const uniforms = useMemo(
+  const uniforms = useMemo<BioUniformBag>(
     () => ({
       uMap: { value: null as THREE.Texture | null },
       uPrimaryColor: { value: new THREE.Color(theme.primary) },
@@ -174,31 +159,21 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       socialRegionsRef.current = built.socialRegions
       reportContentBounds(built.contentUvRect)
 
-      const syncRects = (targetUniforms: typeof uniforms) => {
-        targetUniforms.uMap.value = built.texture
-        targetUniforms.uLinkUvRect.value.set(
-          built.linkUvRect[0],
-          built.linkUvRect[1],
-          built.linkUvRect[2],
-          built.linkUvRect[3]
-        )
-        targetUniforms.uContentUvRect.value.set(
-          built.contentUvRect[0],
-          built.contentUvRect[1],
-          built.contentUvRect[2],
-          built.contentUvRect[3]
-        )
-        const r0 = built.socialRegions[0]?.uvRect ?? [0, 0, 0, 0]
-        const r1 = built.socialRegions[1]?.uvRect ?? [0, 0, 0, 0]
-        const r2 = built.socialRegions[2]?.uvRect ?? [0, 0, 0, 0]
-        targetUniforms.uSocialUvRect0.value.set(r0[0], r0[1], r0[2], r0[3])
-        targetUniforms.uSocialUvRect1.value.set(r1[0], r1[1], r1[2], r1[3])
-        targetUniforms.uSocialUvRect2.value.set(r2[0], r2[1], r2[2], r2[3])
-      }
-
-      syncRects(uniforms)
+      syncBioTextureUniforms(
+        uniforms,
+        built.texture,
+        built.linkUvRect,
+        built.contentUvRect,
+        built.socialRegions
+      )
       if (matRef.current?.uniforms) {
-        syncRects(matRef.current.uniforms as unknown as typeof uniforms)
+        syncBioTextureUniforms(
+          matRef.current.uniforms as unknown as BioUniformBag,
+          built.texture,
+          built.linkUvRect,
+          built.contentUvRect,
+          built.socialRegions
+        )
       }
       prevTex?.dispose()
     }
@@ -229,26 +204,15 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
 
   useEffect(() => {
     const aspect = planeWidth / Math.max(0.1, planeHeight)
-    uniforms.uPrimaryColor.value.set(theme.primary)
-    uniforms.uHighlightColor.value.set(theme.highlight)
-    uniforms.uAspect.value = aspect
-    uniforms.uSwellRadius.value = params.swellRadius
-    uniforms.uMaxBulge.value = params.swellBulge
-    uniforms.uRadialLensing.value = params.swellLensing
-    uniforms.uSwellRingOpacity.value = params.swellRingOpacity
-    uniforms.uSwellGlowOpacity.value = params.swellGlowOpacity
-    uniforms.uTextSharpness.value = params.textSharpness
-
+    syncBioParamUniforms(uniforms, theme.primary, theme.highlight, aspect, params)
     if (matRef.current?.uniforms) {
-      matRef.current.uniforms.uPrimaryColor.value.set(theme.primary)
-      matRef.current.uniforms.uHighlightColor.value.set(theme.highlight)
-      matRef.current.uniforms.uAspect.value = aspect
-      matRef.current.uniforms.uSwellRadius.value = params.swellRadius
-      matRef.current.uniforms.uMaxBulge.value = params.swellBulge
-      matRef.current.uniforms.uRadialLensing.value = params.swellLensing
-      matRef.current.uniforms.uSwellRingOpacity.value = params.swellRingOpacity
-      matRef.current.uniforms.uSwellGlowOpacity.value = params.swellGlowOpacity
-      matRef.current.uniforms.uTextSharpness.value = params.textSharpness
+      syncBioParamUniforms(
+        matRef.current.uniforms as unknown as BioUniformBag,
+        theme.primary,
+        theme.highlight,
+        aspect,
+        params
+      )
     }
   }, [theme.primary, theme.highlight, planeWidth, planeHeight, params, uniforms])
 
@@ -339,20 +303,8 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
     }
   }, [isDismissed])
 
-  const findHoveredTarget = (u: number, v: number) => {
-    const overDchc = isUvInRect(u, v, linkUvRectRef.current)
-    let socialIdx = -1
-    if (!overDchc) {
-      const regions = socialRegionsRef.current
-      for (let i = 0; i < regions.length; i++) {
-        if (isUvInRect(u, v, regions[i].uvRect)) {
-          socialIdx = i
-          break
-        }
-      }
-    }
-    return { overDchc, socialIdx }
-  }
+  const findHoveredTarget = (u: number, v: number) =>
+    findBioHoverTarget(u, v, linkUvRectRef.current, socialRegionsRef.current)
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     if (isDismissed || flyProgressRef.current > 0.25) return

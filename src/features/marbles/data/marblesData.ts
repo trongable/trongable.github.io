@@ -257,3 +257,16 @@ export function randomizeMarbleSpecs(
     }
   })
 }
+
+/**
+ * Selects a marble index strictly different from `excludeIndex` when multiple marbles exist.
+ */
+export function pickDistinctMarbleIndex(
+  excludeIndex: number,
+  totalCount: number,
+  rng: () => number = Math.random
+): number {
+  if (totalCount <= 1) return 0
+  const offset = 1 + Math.floor(rng() * (totalCount - 1))
+  return (excludeIndex + offset) % totalCount
+}

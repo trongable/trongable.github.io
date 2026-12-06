@@ -9,9 +9,14 @@ import {
 } from '@/features/gallery/chamber/panelShader'
 import {
   computeFullScreenPanelScale,
-  computeTitleFlightLayout,
   TitleFlightTarget,
 } from '@/features/gallery/chamber/panelLayoutMath'
+import {
+  PanelScreenUniforms,
+  TitleFlightSyncState,
+  syncPanelMaterialsAndUniforms,
+  syncPanelTitleFlight,
+} from '@/features/gallery/chamber/panelMotionStages'
 import type { MediaKind } from '@/features/gallery/data/galleryData'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 
@@ -58,15 +63,7 @@ interface UsePanelMotionOptions {
   playTriMatRef: React.RefObject<THREE.LineBasicMaterial | null>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   textRef: React.RefObject<any>
-  screenUniforms: {
-    uMap: { value: THREE.Texture | null }
-    uHasMap: { value: boolean }
-    uOpacity: { value: number }
-    uBrightness: { value: number }
-    uBlurVec: { value: THREE.Vector2 }
-    uUvScale: { value: THREE.Vector2 }
-    uTvBlink: { value: number }
-  }
+  screenUniforms: PanelScreenUniforms
 }
 
 /**
@@ -124,10 +121,12 @@ export function usePanelMotion({
   const tvBlinkClockRef = useRef(0)
   const wasWallModeRef = useRef(false)
   const lastDepthWriteRef = useRef<boolean | null>(null)
-  const lastTextCurveRef = useRef<number | null>(null)
-  const lastTextVisibleRef = useRef<boolean | null>(null)
-  const lastTextOpRef = useRef<number>(-1)
-  const lastTitleRestingRef = useRef<boolean>(true)
+  const titleFlightStateRef = useRef<TitleFlightSyncState>({
+    lastTitleResting: true,
+    lastTextCurve: null,
+    lastTextVisible: null,
+    lastTextOp: -1,
+  })
   const reducedMotionRef = useRef(isReducedMotionEnabled())
   const introExpand = useRef(reducedMotionRef.current || !introCollapse ? 0.0 : 1.0)
   const introElapsedRef = useRef(0)
@@ -345,132 +344,67 @@ export function usePanelMotion({
     }
 
     // 5. Sync screen shader uniforms, depthWrite, border, corner reticles, and video play icon
-    const uvScaleX = THREE.MathUtils.lerp(1.0, coverUvScale.x, wallFactor)
-    const uvScaleY = THREE.MathUtils.lerp(1.0, coverUvScale.y, wallFactor)
-    const blurX = smoothBlurRef.current.x
-    const blurY = smoothBlurRef.current.y
-    const nextDepthWrite = panelOpacity >= 0.98
-
-    screenUniforms.uOpacity.value = panelOpacity
-    screenUniforms.uBrightness.value = panelBrightness
-    screenUniforms.uBlurVec.value.set(blurX, blurY)
-    screenUniforms.uUvScale.value.set(uvScaleX, uvScaleY)
-    screenUniforms.uTvBlink.value = tvBlink
-
-    const screenMat = screenMatRef.current
-    if (screenMat) {
-      if (screenMat.uniforms) {
-        if (screenMat.uniforms.uOpacity) screenMat.uniforms.uOpacity.value = panelOpacity
-        if (screenMat.uniforms.uBrightness) screenMat.uniforms.uBrightness.value = panelBrightness
-        if (screenMat.uniforms.uBlurVec) screenMat.uniforms.uBlurVec.value.set(blurX, blurY)
-        if (screenMat.uniforms.uUvScale) screenMat.uniforms.uUvScale.value.set(uvScaleX, uvScaleY)
-        if (screenMat.uniforms.uTvBlink) screenMat.uniforms.uTvBlink.value = tvBlink
+    const { nextDepthWrite, nextReticleOpacity } = syncPanelMaterialsAndUniforms(
+      {
+        screenUniforms,
+        screenMat: screenMatRef.current,
+        backingMat: backingMatRef.current,
+        borderMat: borderMatRef.current,
+        reticleMat: reticleMatRef.current,
+        playRingMat: playRingMatRef.current,
+        playTriMat: playTriMatRef.current,
+      },
+      scratchThemeColor,
+      {
+        panelOpacity,
+        panelBrightness,
+        blurX: smoothBlurRef.current.x,
+        blurY: smoothBlurRef.current.y,
+        uvScaleX: THREE.MathUtils.lerp(1.0, coverUvScale.x, wallFactor),
+        uvScaleY: THREE.MathUtils.lerp(1.0, coverUvScale.y, wallFactor),
+        tvBlink,
+        lastDepthWrite: lastDepthWriteRef.current,
+        effectiveFocused,
+        isDimmed,
+        isSelected,
+        isWallMode,
+        focusReticles,
+        reticleOpacity: reticleOpacity.current,
+        fp,
+        delta,
+        itemType,
+        themeColorHex,
+        highlightColorHex,
       }
-      if (lastDepthWriteRef.current !== nextDepthWrite) {
-        screenMat.depthWrite = nextDepthWrite
-      }
-    }
-
-    if (backingMatRef.current) {
-      backingMatRef.current.opacity = panelOpacity
-      if (lastDepthWriteRef.current !== nextDepthWrite) {
-        backingMatRef.current.depthWrite = nextDepthWrite
-      }
-    }
+    )
     lastDepthWriteRef.current = nextDepthWrite
-
-    const isHighlighted = effectiveFocused && !isDimmed
-    if (borderMatRef.current) {
-      scratchThemeColor.set(isHighlighted ? highlightColorHex : themeColorHex)
-      borderMatRef.current.color.copy(scratchThemeColor)
-      const baseBorderOpacity = isHighlighted ? 0.95 : 0.40
-      borderMatRef.current.opacity = isSelected ? 0.50 : baseBorderOpacity * panelOpacity
-    }
-
-    const targetReticleOp = focusReticles && isHighlighted && !isWallMode ? 0.95 * panelOpacity : 0.0
-    reticleOpacity.current = THREE.MathUtils.damp(reticleOpacity.current, targetReticleOp, 14, delta)
-    if (reticleMatRef.current) {
-      scratchThemeColor.set(highlightColorHex)
-      reticleMatRef.current.color.copy(scratchThemeColor)
-      reticleMatRef.current.opacity = reticleOpacity.current
-    }
-
-    if (itemType === 'video') {
-      const playIconFactor = Math.max(0, 1.0 - fp * 2) * tvBlink
-      const playOpacity = (isHighlighted ? 1.0 : 0.65) * playIconFactor * panelOpacity
-      scratchThemeColor.set(isHighlighted ? highlightColorHex : themeColorHex)
-      if (playRingMatRef.current) {
-        playRingMatRef.current.color.copy(scratchThemeColor)
-        playRingMatRef.current.opacity = playOpacity
-      }
-      if (playTriMatRef.current) {
-        playTriMatRef.current.color.copy(scratchThemeColor)
-        playTriMatRef.current.opacity = playOpacity
-      }
-    }
+    reticleOpacity.current = nextReticleOpacity
 
     // 6. Seamless 3D-to-2D title flight: un-curve, match 2D HUD position/scale, and hand off cleanly
-    const restingTitleY = -panelHeight / 2 - 0.10
-    if (titleGroupRef.current?.position && titleGroupRef.current?.scale) {
-      if (fp > 0.001) {
-        lastTitleRestingRef.current = false
-        const winW = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 1280
-        const winH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 800
-        computeTitleFlightLayout(
-          fovDeg,
-          camAspect,
-          panelWidth,
-          panelHeight,
-          winW,
-          winH,
-          scratchTitleTarget
-        )
-        titleGroupRef.current.position.set(
-          0,
-          THREE.MathUtils.lerp(restingTitleY, scratchTitleTarget.localTargetY, fp),
-          0
-        )
-        const ts = THREE.MathUtils.lerp(1.0, scratchTitleTarget.localTargetScale, fp)
-        titleGroupRef.current.scale.set(ts, ts, ts)
-      } else if (!lastTitleRestingRef.current) {
-        lastTitleRestingRef.current = true
-        titleGroupRef.current.position.set(0, restingTitleY, 0)
-        titleGroupRef.current.scale.set(1, 1, 1)
+    syncPanelTitleFlight(
+      titleGroupRef.current,
+      textRef.current,
+      scratchTitleTarget,
+      scratchThemeColor,
+      scratchHighlightColor,
+      titleFlightStateRef.current,
+      {
+        fp,
+        fovDeg,
+        camAspect,
+        panelWidth,
+        panelHeight,
+        panelCurveRadius,
+        curveFactor,
+        wallFactor,
+        panelOpacity,
+        isSelected,
+        isOverlayActive,
+        isHighlighted: effectiveFocused && !isDimmed,
+        themeColorHex,
+        highlightColorHex,
       }
-    }
-
-    if (textRef.current) {
-      if ('curveRadius' in textRef.current) {
-        const nextCurve =
-          curveFactor <= 0.001 ? 0 : panelCurveRadius / Math.max(0.05, curveFactor)
-        if (lastTextCurveRef.current === null || Math.abs(nextCurve - lastTextCurveRef.current) > 0.001) {
-          lastTextCurveRef.current = nextCurve
-          textRef.current.curveRadius = nextCurve
-        }
-      }
-      const nextTextVisible = !(isSelected && isOverlayActive)
-      if (lastTextVisibleRef.current !== nextTextVisible) {
-        lastTextVisibleRef.current = nextTextVisible
-        textRef.current.visible = nextTextVisible
-      }
-      if (fp > 0.001) {
-        scratchThemeColor.set(isHighlighted ? highlightColorHex : themeColorHex)
-        scratchHighlightColor.set(highlightColorHex)
-        scratchThemeColor.lerp(scratchHighlightColor, fp)
-        textRef.current.color = scratchThemeColor
-      }
-      if (typeof textRef.current.fillOpacity === 'number') {
-        const textBaseOpacity = isHighlighted ? 1.0 : 0.75
-        const wallTitleFade = Math.max(0.0, 1.0 - wallFactor * 2.5)
-        const nextOp = isSelected
-          ? THREE.MathUtils.lerp(textBaseOpacity, 1.0, fp)
-          : textBaseOpacity * panelOpacity * wallTitleFade
-        if (Math.abs(nextOp - lastTextOpRef.current) > 0.002) {
-          lastTextOpRef.current = nextOp
-          textRef.current.fillOpacity = nextOp
-        }
-      }
-    }
+    )
   })
 
   const mountPosition = useMemo(

@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from '@/routes/Router'
-import { useTheme } from '@/context/ThemeContext'
-import { usePowerManager } from '@/hooks/usePowerManager'
 import { SceneContainer } from '@/features/scene/SceneContainer'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import { GeometryDispatcher } from '@/features/topologies/GeometryDispatcher'
@@ -15,10 +13,9 @@ import {
 } from '@/features/topologies/config/geometryConfig'
 import { useAngelContainer } from '@/features/angel/AngelContainerContext'
 import { useDebugDistance } from '@/context/DebugDistanceContext'
-import { useTuner } from '@/features/tuner/TunerContext'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
 import { playBadgeClickSound, preloadUiSounds } from '@/utils/buttonSounds'
-import { useGlitchScheduler } from '@/pages/home/useGlitchScheduler'
+import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import { useHomeCamera } from '@/pages/home/useHomeCamera'
 import { useHomeInteraction } from '@/pages/home/useHomeInteraction'
 import { useHomeQuerySync } from '@/pages/home/useHomeQuerySync'
@@ -26,43 +23,35 @@ import { useHomeConsoleCommands } from '@/pages/home/useHomeConsoleCommands'
 import { HomeHudOverlay } from '@/pages/home/HomeHudOverlay'
 import { HomeScreenReaderNav } from '@/pages/home/HomeScreenReaderNav'
 
-function readInitialStandaloneTuner(queryParams: Record<string, string>): boolean {
-  try {
-    if (
-      queryParams.tuner === 'true' ||
-      queryParams.tuner === '1' ||
-      queryParams.debug === 'true'
-    ) {
-      return true
-    }
-    return (
-      window.localStorage.getItem('trongngyn_tuner_visible') === 'true' ||
-      window.localStorage.getItem('antigravity_tuner_visible') === 'true'
-    )
-  } catch {
-    return false
-  }
-}
-
 export const HomePage: React.FC = () => {
   const { navigate, queryParams } = useRouter()
   const {
     currentTheme,
-    randomizeTheme,
     initializeRandomHomeTheme,
     setTheme,
     setCustomColor,
-    isThemeLocked,
     setIsThemeLocked,
-  } = useTheme()
-  const {
-    isDocumentVisible,
     powerMode,
     setPowerMode,
     targetFps,
     targetDpr,
     isSleeping,
-  } = usePowerManager()
+    isTunerVisible,
+    setIsTunerVisible,
+    isPauseParam,
+    isAnimationPaused,
+    setIsAnimationPaused,
+    isGlitching,
+    glitchDuration,
+    setGlitchInterval,
+    glitchImageRate,
+    setGlitchImageRate,
+    handleTriggerGlitchBurst,
+    tunerShellProps,
+  } = useScenePageShell({
+    queryParams,
+    standaloneTunerFallback: true,
+  })
   const { containerStyle: angelContainer, setContainerStyle: setAngelContainer } =
     useAngelContainer()
 
@@ -88,23 +77,6 @@ export const HomePage: React.FC = () => {
     ? queryParams.geo
     : DEFAULT_GEOMETRY_MODE
 
-  const tunerContext = useTuner()
-  const [localTunerVisible, setLocalTunerVisible] = useState<boolean>(() =>
-    readInitialStandaloneTuner(queryParams)
-  )
-
-  const isTunerVisible = tunerContext.isStandAlone ? localTunerVisible : tunerContext.isTunerVisible
-  const setIsTunerVisible = tunerContext.isStandAlone
-    ? setLocalTunerVisible
-    : tunerContext.setIsTunerVisible
-
-  const isPauseParam =
-    queryParams.paused === 'true' ||
-    queryParams.paused === '1' ||
-    queryParams.pause === 'true' ||
-    queryParams.pause === '1'
-
-  const [isAnimationPaused, setIsAnimationPaused] = useState<boolean>(() => isPauseParam)
   const isAnimationPausedRef = useRef(isAnimationPaused)
   isAnimationPausedRef.current = isAnimationPaused
 
@@ -178,21 +150,6 @@ export const HomePage: React.FC = () => {
     containerRef: sceneContainerRef,
     isExpanded,
     isPaused: isAnimationPaused,
-  })
-
-  const {
-    isGlitching,
-    glitchDuration,
-    glitchInterval,
-    setGlitchInterval,
-    glitchImageRate,
-    setGlitchImageRate,
-    handleTriggerGlitchBurst,
-  } = useGlitchScheduler({
-    isDocumentVisible,
-    isAnimationPaused,
-    isThemeLocked,
-    randomizeTheme,
   })
 
   useEffect(() => {
@@ -346,22 +303,6 @@ export const HomePage: React.FC = () => {
           params={geometryParams}
           onParamChange={handleParamChange}
           onResetParams={handleResetParams}
-          currentThemeId={currentTheme.id}
-          currentThemePrimary={currentTheme.primary}
-          currentThemeHighlight={currentTheme.highlight}
-          onThemeChange={setTheme}
-          onCustomColorChange={setCustomColor}
-          isThemeLocked={isThemeLocked}
-          onToggleThemeLock={setIsThemeLocked}
-          glitchInterval={glitchInterval}
-          onGlitchIntervalChange={setGlitchInterval}
-          imageRate={glitchImageRate}
-          onImageRateChange={setGlitchImageRate}
-          onTriggerGlitch={handleTriggerGlitchBurst}
-          powerMode={powerMode}
-          onPowerModeChange={setPowerMode}
-          targetFps={targetFps}
-          targetDpr={targetDpr}
           angelContainer={angelContainer}
           onAngelContainerChange={setAngelContainer}
           showDistance={showDistance}
@@ -377,10 +318,7 @@ export const HomePage: React.FC = () => {
           cameraAngles={cameraAngles}
           onCameraAnglesChange={setCameraAngles}
           onResetCameraAngles={handleResetCameraAngles}
-          isPaused={isAnimationPaused}
-          onTogglePause={(paused) =>
-            setIsAnimationPaused(typeof paused === 'boolean' ? paused : !isAnimationPaused)
-          }
+          {...tunerShellProps}
           onClose={() => {
             setIsTunerVisible(false)
             setIsAnimationPaused(false)

@@ -1,3 +1,78 @@
+import * as THREE from 'three'
+import type { MarbleSpec } from '@/features/marbles/data/marblesData'
+import {
+  DEFAULT_MARBLES_PARAMS,
+  MARBLE_WRAP_MODE_INDEX,
+  MarblesSceneParams,
+} from '@/features/marbles/data/marblesTunerConfig'
+
+export interface OrnamentMarbleUniforms {
+  [uniform: string]: THREE.IUniform<unknown>
+  uMap: { value: THREE.Texture | null }
+  uHasMap: { value: boolean }
+  uImageAspect: { value: number }
+  uSwirlPhase: { value: number }
+  uThemeColor: { value: THREE.Color }
+  uWrapMode: { value: number }
+  uWrapZoom: { value: number }
+  uFisheye: { value: number }
+  uSwirlIntensity: { value: number }
+  uGloss: { value: number }
+  uOpacity: { value: number }
+  uGlitchOffset: { value: THREE.Vector2 }
+  uGlitchIntensity: { value: number }
+}
+
+/**
+ * Creates the pre-allocated uniform bag shared by `MarbleBadge` and `MarbleMeshSlot`.
+ */
+export function createOrnamentMarbleUniforms(
+  spec: Pick<MarbleSpec, 'imageAspect' | 'swirlPhase'>,
+  primaryColorHex: string,
+  params: MarblesSceneParams = DEFAULT_MARBLES_PARAMS
+): OrnamentMarbleUniforms {
+  return {
+    uMap: { value: null },
+    uHasMap: { value: false },
+    uImageAspect: { value: spec.imageAspect },
+    uSwirlPhase: { value: spec.swirlPhase },
+    uThemeColor: { value: new THREE.Color(primaryColorHex).convertLinearToSRGB() },
+    uWrapMode: { value: MARBLE_WRAP_MODE_INDEX[params.marbleWrapMode] },
+    uWrapZoom: { value: params.marbleWrapZoom },
+    uFisheye: { value: params.marbleFisheye },
+    uSwirlIntensity: { value: params.marbleSwirlIntensity },
+    uGloss: { value: params.marbleGloss },
+    uOpacity: { value: 1.0 },
+    uGlitchOffset: { value: new THREE.Vector2(0, 0) },
+    uGlitchIntensity: { value: 0 },
+  }
+}
+
+/**
+ * Configures raw sRGB passthrough, trilinear mipmaps, and clamped anisotropy on a marble texture.
+ */
+export function configureMarbleTexture(tex: THREE.Texture, maxAnisotropy: number): void {
+  tex.colorSpace = THREE.NoColorSpace
+  tex.generateMipmaps = true
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
+  tex.anisotropy = maxAnisotropy
+}
+
+/**
+ * Updates `uThemeColor` in sRGB space on both the React uniform bag and live material uniforms.
+ */
+export function syncMarbleThemeUniform(
+  uniforms: OrnamentMarbleUniforms,
+  mat: THREE.ShaderMaterial | null,
+  primaryColorHex: string
+): void {
+  uniforms.uThemeColor.value.set(primaryColorHex).convertLinearToSRGB()
+  if (mat?.uniforms?.uThemeColor) {
+    ;(mat.uniforms.uThemeColor.value as THREE.Color).set(primaryColorHex).convertLinearToSRGB()
+  }
+}
+
 export const ORNAMENT_MARBLE_VERTEX_SHADER = `
 varying vec3 vWorldNormal;
 varying vec3 vViewNormal;

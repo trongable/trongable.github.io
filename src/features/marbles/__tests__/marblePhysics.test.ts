@@ -384,4 +384,159 @@ describe('marblePhysics', () => {
       })
     }
   })
+
+  it('sinks marbles accurately into a concave floor dip and keeps colliding pairs inside the dip', () => {
+    const bodies = createMarbleStates([MARBLE_SPECS[0], MARBLE_SPECS[1]])
+    bodies[0].x = -0.15
+    bodies[0].z = 1.5
+    bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
+    bodies[0].vx = 0
+    bodies[0].vy = 0
+    bodies[0].vz = 0
+    bodies[0].hasJoinedPile = true
+    bodies[0].isSleeping = true
+
+    bodies[1].x = 0.25
+    bodies[1].z = 1.5
+    bodies[1].y = ABOUT_FLOOR_Y + bodies[1].radius
+    bodies[1].vx = 0
+    bodies[1].vy = 0
+    bodies[1].vz = 0
+    bodies[1].hasJoinedPile = true
+    bodies[1].isSleeping = true
+
+    // Cursor activates a concave well directly under the sleeping pair (zero horizontal force to isolate slope + heightfield)
+    for (let i = 0; i < 120; i++) {
+      stepMarblePhysics(bodies, 1 / 60, {
+        floorY: ABOUT_FLOOR_Y,
+        cursorWorldX: 0,
+        cursorWorldZ: 1.5,
+        cursorActive: true,
+        gravityWellStrength: 0,
+        gravityWellRadius: 2.8,
+        floorLensMode: 'concave',
+        floorLensStrength: 0.9,
+        floorLensIntensity: 1,
+        // Keep floorLensAmp active even with gravityWellStrength=0 by testing via explicit floorLensStrength + default well
+      })
+    }
+    // Note: when gravityWellStrength=0, well depth scales to 0 (flat floor)
+    expect(bodies[0].y).toBeCloseTo(ABOUT_FLOOR_Y + bodies[0].radius, 3)
+
+    // With gravity well strength active (4.5 -> 1x floorLensStrength = -0.9 dip):
+    for (let i = 0; i < 180; i++) {
+      stepMarblePhysics(bodies, 1 / 60, {
+        floorY: ABOUT_FLOOR_Y,
+        cursorWorldX: 0,
+        cursorWorldZ: 1.5,
+        cursorActive: true,
+        gravityWellStrength: 4.5,
+        gravityWellRadius: 2.8,
+        floorLensMode: 'concave',
+        floorLensStrength: 0.9,
+        floorLensIntensity: 1,
+      })
+    }
+
+    bodies.forEach((b) => {
+      // Sunk deep below flat floor level (ABOUT_FLOOR_Y + b.radius) and not snapped up by collisions
+      expect(b.y).toBeLessThan(ABOUT_FLOOR_Y + b.radius - 0.65)
+      expect(b.y).toBeGreaterThanOrEqual(ABOUT_FLOOR_Y - 0.9 + b.radius - 0.01)
+    })
+
+    // Pair stays separated in 3D without snapping onto flat floor
+    const pairDist = Math.hypot(
+      bodies[1].x - bodies[0].x,
+      bodies[1].y - bodies[0].y,
+      bodies[1].z - bodies[0].z
+    )
+    expect(pairDist).toBeGreaterThanOrEqual(bodies[0].radius + bodies[1].radius - 0.005)
+  })
+
+  it('lifts marbles atop a convex floor dome and rolls off-center marbles down the slope', () => {
+    const bodies = createMarbleStates([MARBLE_SPECS[0], MARBLE_SPECS[1]])
+    // Marble 0 sits at the convex peak; Marble 1 sits slightly off-center on the +X slope
+    bodies[0].x = 0
+    bodies[0].z = 1.5
+    bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
+    bodies[0].vx = 0
+    bodies[0].vy = 0
+    bodies[0].vz = 0
+    bodies[0].hasJoinedPile = true
+    bodies[0].isSleeping = true
+
+    bodies[1].x = 0.6
+    bodies[1].z = 1.5
+    bodies[1].y = ABOUT_FLOOR_Y + bodies[1].radius
+    bodies[1].vx = 0
+    bodies[1].vy = 0
+    bodies[1].vz = 0
+    bodies[1].hasJoinedPile = true
+    bodies[1].isSleeping = true
+
+    for (let i = 0; i < 60; i++) {
+      stepMarblePhysics(bodies, 1 / 60, {
+        floorY: ABOUT_FLOOR_Y,
+        cursorWorldX: 0,
+        cursorWorldZ: 1.5,
+        cursorActive: true,
+        gravityWellStrength: 4.5,
+        gravityWellRadius: 2.8,
+        floorLensMode: 'convex',
+        floorLensStrength: 0.8,
+        floorLensIntensity: 1,
+      })
+    }
+
+    // Peak marble is lifted cleanly onto the +0.8 convex dome
+    expect(bodies[0].y).toBeCloseTo(ABOUT_FLOOR_Y + 0.8 + bodies[0].radius, 2)
+    // Off-center marble slides outward down the +X slope and stays on/above the dome
+    expect(bodies[1].x).toBeGreaterThan(0.75)
+    expect(bodies[1].y).toBeGreaterThan(ABOUT_FLOOR_Y + bodies[1].radius + 0.05)
+  })
+
+  it('conforms skatepark ramp contact height to curved floor displacement', () => {
+    const layout = generateSkateparkLayout(77)
+    const eastRamp = layout.ramps.find((r) => r.id === 'ramp-cardinal-east')!
+    const bodies = createMarbleStates([MARBLE_SPECS[0]])
+    bodies[0].x = eastRamp.x
+    bodies[0].z = eastRamp.z
+    bodies[0].y = ABOUT_FLOOR_Y + bodies[0].radius
+    bodies[0].vx = 6.0
+    bodies[0].vy = 0
+    bodies[0].vz = 0
+
+    stepMarblePhysics(bodies, 1 / 60, {
+      floorY: ABOUT_FLOOR_Y,
+      mayhemMode: true,
+      ramps: layout.ramps,
+      acceleratorPads: layout.pads,
+    })
+    const flatRampY = bodies[0].y
+
+    const bodiesConvex = createMarbleStates([MARBLE_SPECS[0]])
+    bodiesConvex[0].x = eastRamp.x
+    bodiesConvex[0].z = eastRamp.z
+    bodiesConvex[0].y = ABOUT_FLOOR_Y + 0.7 + bodiesConvex[0].radius
+    bodiesConvex[0].vx = 6.0
+    bodiesConvex[0].vy = 0
+    bodiesConvex[0].vz = 0
+
+    stepMarblePhysics(bodiesConvex, 1 / 60, {
+      floorY: ABOUT_FLOOR_Y,
+      mayhemMode: true,
+      ramps: layout.ramps,
+      acceleratorPads: layout.pads,
+      cursorWorldX: eastRamp.x,
+      cursorWorldZ: eastRamp.z,
+      cursorActive: true,
+      gravityWellStrength: 4.5,
+      gravityWellRadius: 2.8,
+      floorLensMode: 'convex',
+      floorLensStrength: 0.7,
+      floorLensIntensity: 1,
+    })
+
+    expect(bodiesConvex[0].y).toBeGreaterThan(flatRampY + 0.55)
+  })
 })

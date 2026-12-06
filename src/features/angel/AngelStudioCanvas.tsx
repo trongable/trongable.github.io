@@ -4,6 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { FrameGovernor } from '@/features/scene/FrameGovernor'
+import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
 import type { AngelAvatarConfig } from '@/features/angel/angelCatalog'
 import { AngelAvatarRig } from '@/features/angel/AngelAvatarRig'
 
@@ -62,7 +63,7 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
   canvasRef,
 }) => {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
-  const frameloopMode = isSleeping ? 'never' : isPaused || targetFps !== null ? 'demand' : 'always'
+  const frameloopMode = resolveCanvasFrameloop(isSleeping, isPaused, targetFps)
 
   return (
     <div

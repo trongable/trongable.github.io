@@ -1,13 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import { useRouter } from '@/routes/Router'
-import { useTheme } from '@/context/ThemeContext'
-import { usePowerManager } from '@/hooks/usePowerManager'
-import { useTuner } from '@/features/tuner/TunerContext'
 import { Tuner } from '@/features/tuner/Tuner'
-import { useGlitchScheduler } from '@/features/effects/useGlitchScheduler'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 import { AboutSceneCanvas } from '@/features/about/scene/AboutSceneCanvas'
+import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import {
   ABOUT_SOCIAL_LINKS,
   buildBioParagraphs,
@@ -19,30 +16,18 @@ import {
 
 export const AboutPage: React.FC = () => {
   const { navigate, queryParams } = useRouter()
-  const { isTunerVisible, setIsTunerVisible } = useTuner()
   const {
     currentTheme,
-    randomizeTheme,
-    setTheme,
-    setCustomColor,
-    isThemeLocked,
-    setIsThemeLocked,
-  } = useTheme()
-  const {
-    isDocumentVisible,
-    powerMode,
-    setPowerMode,
     targetFps,
     targetDpr,
     isSleeping,
-  } = usePowerManager()
-
-  const isPauseParam =
-    queryParams?.paused === 'true' ||
-    queryParams?.paused === '1' ||
-    queryParams?.pause === 'true' ||
-    queryParams?.pause === '1'
-  const [isAnimationPaused, setIsAnimationPaused] = useState<boolean>(() => isPauseParam)
+    isTunerVisible,
+    isAnimationPaused,
+    isGlitching,
+    glitchDuration,
+    glitchImageRate,
+    tunerShellProps,
+  } = useScenePageShell({ queryParams })
 
   const [aboutParams, setAboutParams] = useState<AboutBioParams>(DEFAULT_ABOUT_BIO_PARAMS)
   const [bioExcludeRect, setBioExcludeRect] = useState<SkyExcludeRect>({
@@ -50,21 +35,6 @@ export const AboutPage: React.FC = () => {
     left: 18,
     right: 82,
     bottom: 82,
-  })
-
-  const {
-    isGlitching,
-    glitchDuration,
-    glitchInterval,
-    setGlitchInterval,
-    glitchImageRate,
-    setGlitchImageRate,
-    handleTriggerGlitchBurst,
-  } = useGlitchScheduler({
-    isDocumentVisible,
-    isAnimationPaused,
-    isThemeLocked,
-    randomizeTheme,
   })
 
   const handleAboutParamChange = useCallback(
@@ -162,27 +132,7 @@ export const AboutPage: React.FC = () => {
           aboutParams={aboutParams}
           onAboutParamChange={handleAboutParamChange}
           onResetAboutParams={handleResetAboutParams}
-          onClose={() => setIsTunerVisible(false)}
-          currentThemeId={currentTheme.id}
-          currentThemePrimary={currentTheme.primary}
-          currentThemeHighlight={currentTheme.highlight}
-          onThemeChange={setTheme}
-          onCustomColorChange={setCustomColor}
-          isThemeLocked={isThemeLocked}
-          onToggleThemeLock={setIsThemeLocked}
-          glitchInterval={glitchInterval}
-          onGlitchIntervalChange={setGlitchInterval}
-          imageRate={glitchImageRate}
-          onImageRateChange={setGlitchImageRate}
-          onTriggerGlitch={handleTriggerGlitchBurst}
-          powerMode={powerMode}
-          onPowerModeChange={setPowerMode}
-          targetFps={targetFps}
-          targetDpr={targetDpr}
-          isPaused={isAnimationPaused}
-          onTogglePause={(paused) =>
-            setIsAnimationPaused(typeof paused === 'boolean' ? paused : !isAnimationPaused)
-          }
+          {...tunerShellProps}
         />
       )}
     </main>

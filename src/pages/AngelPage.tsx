@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from '@/routes/Router'
-import { useTheme } from '@/context/ThemeContext'
-import { usePowerManager } from '@/hooks/usePowerManager'
-import { useTuner } from '@/features/tuner/TunerContext'
 import { Tuner } from '@/features/tuner/Tuner'
+import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import {
   ANGEL_AVATAR_STORAGE_KEY,
   AngelAvatarConfig,
@@ -20,12 +18,19 @@ import { AngelCustomizerPanel } from '@/features/angel/AngelCustomizerPanel'
 
 export const AngelPage: React.FC = () => {
   const { navigate, queryParams } = useRouter()
-  const { currentTheme, setTheme, setCustomColor, isThemeLocked, setIsThemeLocked } = useTheme()
-  const { powerMode, setPowerMode, targetFps, targetDpr, isSleeping } =
-    usePowerManager()
-  const { isTunerVisible, setIsTunerVisible } = useTuner()
-
-  const isPaused = queryParams?.paused === 'true'
+  const {
+    currentTheme,
+    targetFps,
+    targetDpr,
+    isSleeping,
+    isTunerVisible,
+    isAnimationPaused: isPaused,
+    tunerBaseProps,
+  } = useScenePageShell({
+    queryParams,
+    enableGlitch: false,
+    initialPaused: queryParams?.paused === 'true',
+  })
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   const [config, setConfig] = useState<AngelAvatarConfig>(() => {
@@ -129,22 +134,7 @@ export const AngelPage: React.FC = () => {
       />
 
       {/* Global Tuner HUD (z-[60]) */}
-      {isTunerVisible && (
-        <Tuner
-          onClose={() => setIsTunerVisible(false)}
-          currentThemeId={currentTheme.id}
-          currentThemePrimary={currentTheme.primary}
-          currentThemeHighlight={currentTheme.highlight}
-          onThemeChange={setTheme}
-          onCustomColorChange={setCustomColor}
-          isThemeLocked={isThemeLocked}
-          onToggleThemeLock={setIsThemeLocked}
-          powerMode={powerMode}
-          onPowerModeChange={setPowerMode}
-          targetFps={targetFps}
-          targetDpr={targetDpr}
-        />
-      )}
+      {isTunerVisible && <Tuner {...tunerBaseProps} />}
     </main>
   )
 }

@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { usePowerManager, getStoredPowerMode } from '../usePowerManager'
+import {
+  usePowerManager,
+  getStoredPowerMode,
+  resolveCanvasFrameloop,
+} from '../usePowerManager'
 
 describe('usePowerManager', () => {
   beforeEach(() => {
@@ -97,5 +101,12 @@ describe('usePowerManager', () => {
     expect(result.current.powerMode).toBe('standard')
     expect(result.current.targetFps).toBeNull() // Uncapped FPS
     expect(result.current.targetDpr).toEqual([1, 2]) // Full Retina DPR
+  })
+
+  it('resolves canvas frameloop across sleeping, paused, capped, and uncapped states', () => {
+    expect(resolveCanvasFrameloop(true, false, null)).toBe('never')
+    expect(resolveCanvasFrameloop(false, true, null)).toBe('demand')
+    expect(resolveCanvasFrameloop(false, false, 60)).toBe('demand')
+    expect(resolveCanvasFrameloop(false, false, null)).toBe('always')
   })
 })

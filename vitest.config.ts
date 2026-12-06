@@ -38,7 +38,6 @@ export default defineConfig({
         'src/vite-env.d.ts',
         '**/*.test.{ts,tsx}',
         'src/testUtils/**',
-        'src/features/topologies/index.ts',
       ],
       thresholds: {
         lines: 85,

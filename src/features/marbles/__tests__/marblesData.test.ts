@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   MARBLE_SPECS,
+  pickDistinctMarbleIndex,
   randomizeMarbleSpecs,
 } from '../data/marblesData'
 
@@ -38,5 +39,15 @@ describe('marblesData', () => {
         expect(m.spawnY).toBeGreaterThan(randomized[idx - 1].spawnY)
       }
     })
+  })
+
+  it('picks a strictly distinct marble index when totalCount > 1', () => {
+    expect(pickDistinctMarbleIndex(0, 1)).toBe(0)
+    for (let current = 0; current < MARBLE_SPECS.length; current++) {
+      const next = pickDistinctMarbleIndex(current, MARBLE_SPECS.length)
+      expect(next).not.toBe(current)
+      expect(next).toBeGreaterThanOrEqual(0)
+      expect(next).toBeLessThan(MARBLE_SPECS.length)
+    }
   })
 })

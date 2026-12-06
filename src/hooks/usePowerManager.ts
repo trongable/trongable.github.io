@@ -1,6 +1,19 @@
 import { useState, useEffect, useCallback } from 'react'
 
 export type PowerMode = 'standard' | 'eco'
+export type CanvasFrameloopMode = 'always' | 'demand' | 'never'
+
+/**
+ * Resolves the R3F `<Canvas frameloop>` mode from tab sleep, pause state, and optional FPS cap.
+ */
+export function resolveCanvasFrameloop(
+  isSleeping: boolean,
+  isPaused: boolean,
+  targetFps: number | null
+): CanvasFrameloopMode {
+  if (isSleeping) return 'never'
+  return isPaused || targetFps !== null ? 'demand' : 'always'
+}
 
 export interface PowerState {
   isDocumentVisible: boolean

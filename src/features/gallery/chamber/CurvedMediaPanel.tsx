@@ -19,6 +19,7 @@ import {
 import { usePanelTexture } from '@/features/gallery/chamber/usePanelTexture'
 import { usePanelTitleScramble } from '@/features/gallery/chamber/usePanelTitleScramble'
 import { usePanelMotion } from '@/features/gallery/chamber/usePanelMotion'
+import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 
 export interface CurvedMediaPanelProps {
   video: GalleryItem
@@ -69,7 +70,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
 }) => {
   const { currentTheme } = useTheme()
   const { gl } = useThree()
-  const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
+  const maxAnisotropy = getClampedMaxAnisotropy(gl)
   const themeColorHex = currentTheme.primary
   const highlightColorHex = currentTheme.highlight
 

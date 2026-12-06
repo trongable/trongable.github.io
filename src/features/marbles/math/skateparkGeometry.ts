@@ -96,30 +96,43 @@ export function buildRampGeometries(ramp: RampSpec): RampGeometries {
     }
   }
 
-  // Solid opaque back wall at z = +hl
-  const backPositions = new Float32Array([
-    -hw, 0, hl,
-    -hw, ramp.height, hl,
-    hw, ramp.height, hl,
-    -hw, 0, hl,
-    hw, ramp.height, hl,
-    hw, 0, hl,
-  ])
+  // Subdivided solid opaque back wall at z = +hl so wide ramps conform smoothly to floor curvature
+  const backWidthSegs = 8
+  const backPositions: number[] = []
+  const lipPoints: THREE.Vector3[] = []
+  for (let s = 0; s < backWidthSegs; s++) {
+    const x0 = -hw + (s / backWidthSegs) * ramp.width
+    const x1 = -hw + ((s + 1) / backWidthSegs) * ramp.width
+    backPositions.push(
+      x0, 0, hl,
+      x0, ramp.height, hl,
+      x1, ramp.height, hl,
+      x0, 0, hl,
+      x1, ramp.height, hl,
+      x1, 0, hl
+    )
+    lipPoints.push(
+      new THREE.Vector3(x0, ramp.height, hl),
+      new THREE.Vector3(x1, ramp.height, hl)
+    )
+    wirePoints.push(
+      new THREE.Vector3(x0, 0, hl),
+      new THREE.Vector3(x1, 0, hl),
+      new THREE.Vector3(x0, 0, -hl),
+      new THREE.Vector3(x1, 0, -hl)
+    )
+  }
 
-  // Bottom and vertical back outline wires
+  // Bottom side edges and vertical back outline wires
   wirePoints.push(
     new THREE.Vector3(-hw, 0, -hl),
     new THREE.Vector3(-hw, 0, hl),
     new THREE.Vector3(hw, 0, -hl),
     new THREE.Vector3(hw, 0, hl),
     new THREE.Vector3(-hw, 0, hl),
-    new THREE.Vector3(hw, 0, hl),
-    new THREE.Vector3(-hw, 0, hl),
     new THREE.Vector3(-hw, ramp.height, hl),
     new THREE.Vector3(hw, 0, hl),
-    new THREE.Vector3(hw, ramp.height, hl),
-    new THREE.Vector3(-hw, 0, -hl),
-    new THREE.Vector3(hw, 0, -hl)
+    new THREE.Vector3(hw, ramp.height, hl)
   )
 
   const deckGeo = new THREE.BufferGeometry()
@@ -137,16 +150,32 @@ export function buildRampGeometries(ramp: RampSpec): RampGeometries {
   sideWallsGeo.computeVertexNormals()
 
   const backWallGeo = new THREE.BufferGeometry()
-  backWallGeo.setAttribute('position', new THREE.BufferAttribute(backPositions, 3))
+  backWallGeo.setAttribute('position', new THREE.Float32BufferAttribute(backPositions, 3))
   backWallGeo.computeVertexNormals()
 
   const wireGeo = new THREE.BufferGeometry().setFromPoints(wirePoints)
-  const lipGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-hw, ramp.height, hl),
-    new THREE.Vector3(hw, ramp.height, hl),
-  ])
+  const lipGeo = new THREE.BufferGeometry().setFromPoints(lipPoints)
 
   return { deckGeo, boostStripGeo, sideWallsGeo, backWallGeo, wireGeo, lipGeo }
+}
+
+function pushSubdividedLine(
+  points: THREE.Vector3[],
+  x0: number,
+  y: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  segments: number
+): void {
+  for (let i = 0; i < segments; i++) {
+    const t0 = i / segments
+    const t1 = (i + 1) / segments
+    points.push(
+      new THREE.Vector3(x0 + (x1 - x0) * t0, y, z0 + (z1 - z0) * t0),
+      new THREE.Vector3(x0 + (x1 - x0) * t1, y, z0 + (z1 - z0) * t1)
+    )
+  }
 }
 
 /**
@@ -160,27 +189,21 @@ export function buildArenaBorderAndHubGeometry(
   const hx = SKATEPARK_ARENA_HALF_X
   const minZ = SKATEPARK_ARENA_MIN_Z
   const maxZ = SKATEPARK_ARENA_MAX_Z
+  const points: THREE.Vector3[] = []
 
-  return new THREE.BufferGeometry().setFromPoints([
-    // Center cardinal hub square frame
-    new THREE.Vector3(centerX - s, 0.025, centerZ - s),
-    new THREE.Vector3(centerX + s, 0.025, centerZ - s),
-    new THREE.Vector3(centerX + s, 0.025, centerZ - s),
-    new THREE.Vector3(centerX + s, 0.025, centerZ + s),
-    new THREE.Vector3(centerX + s, 0.025, centerZ + s),
-    new THREE.Vector3(centerX - s, 0.025, centerZ + s),
-    new THREE.Vector3(centerX - s, 0.025, centerZ + s),
-    new THREE.Vector3(centerX - s, 0.025, centerZ - s),
-    // Outer physical arena boundary rails
-    new THREE.Vector3(-hx, 0.03, minZ),
-    new THREE.Vector3(hx, 0.03, minZ),
-    new THREE.Vector3(hx, 0.03, minZ),
-    new THREE.Vector3(hx, 0.03, maxZ),
-    new THREE.Vector3(hx, 0.03, maxZ),
-    new THREE.Vector3(-hx, 0.03, maxZ),
-    new THREE.Vector3(-hx, 0.03, maxZ),
-    new THREE.Vector3(-hx, 0.03, minZ),
-  ])
+  // Center cardinal hub square frame (subdivided so lines bend with curved floor wells)
+  pushSubdividedLine(points, centerX - s, 0.025, centerZ - s, centerX + s, centerZ - s, 8)
+  pushSubdividedLine(points, centerX + s, 0.025, centerZ - s, centerX + s, centerZ + s, 8)
+  pushSubdividedLine(points, centerX + s, 0.025, centerZ + s, centerX - s, centerZ + s, 8)
+  pushSubdividedLine(points, centerX - s, 0.025, centerZ + s, centerX - s, centerZ - s, 8)
+
+  // Outer physical arena boundary rails
+  pushSubdividedLine(points, -hx, 0.03, minZ, hx, minZ, 16)
+  pushSubdividedLine(points, hx, 0.03, minZ, hx, maxZ, 16)
+  pushSubdividedLine(points, hx, 0.03, maxZ, -hx, maxZ, 16)
+  pushSubdividedLine(points, -hx, 0.03, maxZ, -hx, minZ, 16)
+
+  return new THREE.BufferGeometry().setFromPoints(points)
 }
 
 export interface MergedSkateparkBatches {

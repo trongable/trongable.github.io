@@ -4,15 +4,24 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
-import { INITIAL_WIDTHS, ANGEL_FRAMES, DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
+import { INITIAL_WIDTHS } from '@/features/topologies/badge/badgeConstants'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import {
   TelemetryScratch,
   computeBadgeCameraDistance,
   syncTelemetryLabel,
-  pickRandomGlitchHex,
   applyTextBadgeTint,
 } from '@/features/topologies/badge/badgeTelemetry'
+import { useBadgeFrameTextures } from '@/features/topologies/badge/useBadgeFrameTextures'
+import {
+  SwapImagePhase,
+  applyProbeSphereTint,
+  applyTextGroupJitter,
+  resolveBadgeAlpha,
+  syncImageDioramaFrame,
+  syncSwapImageFrame,
+  updateSwapPhase,
+} from '@/features/topologies/badge/badgeFrameHelpers'
 
 interface UseBadgeAnimationOptions {
   label: string
@@ -85,16 +94,6 @@ export function useBadgeAnimation({
     () => INITIAL_WIDTHS[label] || label.length * 0.08 + 0.14
   )
 
-  const isImageBadge = kind !== 'text' && Boolean(imageUrl || (imageFrames && imageFrames.length > 0))
-  const resolvedFrames = useMemo(() => {
-    if (imageFrames && imageFrames.length > 0) return imageFrames
-    if (label === 'angel' || (imageUrl && imageUrl.includes('angel'))) return ANGEL_FRAMES
-    if (label === 'dchc') return DCHC_FRAMES
-    if (imageUrl) return [imageUrl]
-    return []
-  }, [imageFrames, imageUrl, label])
-  const hasSwapImageFrames = !isImageBadge && resolvedFrames.length > 0
-
   const baseBadgeColor = useMemo(() => new THREE.Color(primaryColorHex), [primaryColorHex])
   const highlightBadgeColor = useMemo(() => new THREE.Color(highlightColorHex), [highlightColorHex])
   const dimBadgeColor = useMemo(
@@ -123,7 +122,7 @@ export function useBadgeAnimation({
   const wasGlitchedOrHoveredRef = useRef(false)
   const wasHoveredRef = useRef(false)
   const wasSwapGlitchingRef = useRef(false)
-  const swapPhaseRef = useRef<'idle' | 'hover-enter' | 'hover-hold' | 'hover-exit'>('idle')
+  const swapPhaseRef = useRef<SwapImagePhase>('idle')
   const hoverTransitionTimerRef = useRef(0)
   const persistedHoverIdxRef = useRef(0)
 
@@ -138,52 +137,17 @@ export function useBadgeAnimation({
     []
   )
 
-  // Note: resolvedFrames and imageTextures defined above with hasSwapImageFrames
+  const { isImageBadge, hasSwapImageFrames, imageTextures } = useBadgeFrameTextures({
+    label,
+    kind,
+    imageUrl,
+    imageFrames,
+    imgMeshRef,
+    imgMaterialRef,
+    frameIndexRef,
+  })
 
-  const syncImageAspect = (tex: THREE.Texture | null | undefined) => {
-    const mesh = imgMeshRef.current
-    if (!mesh || !tex) return
-    const img = tex.image as { width?: number; height?: number } | undefined
-    const iw = img?.width ?? 0
-    const ih = img?.height ?? 0
-    if (iw <= 0 || ih <= 0) {
-      mesh.scale.set(1, 1, 1)
-      return
-    }
-    const baseAspect = 0.39 / 0.69
-    const texAspect = iw / ih
-    // Keep Angel's calibrated 0.39x0.69 silhouette pixel-identical
-    if (Math.abs(texAspect - baseAspect) < 0.08) {
-      mesh.scale.set(1, 1, 1)
-      return
-    }
-    const targetW = texAspect >= 1 ? 0.58 : Math.min(0.48, 0.64 * texAspect)
-    const targetH = targetW / texAspect
-    mesh.scale.set(targetW / 0.39, targetH / 0.69, 1)
-  }
-
-  const imageTextures = useMemo(() => {
-    if (resolvedFrames.length === 0 || typeof window === 'undefined') return []
-    const loader = new THREE.TextureLoader()
-    const cache = new Map<string, THREE.Texture>()
-    return resolvedFrames.map((src) => {
-      const existing = cache.get(src)
-      if (existing) return existing
-      const tex = loader.load(src, (loaded) => {
-        if (resolvedFrames[frameIndexRef.current] === src) {
-          syncImageAspect(loaded)
-          if (imgMaterialRef.current) {
-            imgMaterialRef.current.needsUpdate = true
-          }
-        }
-      })
-      tex.colorSpace = THREE.SRGBColorSpace
-      cache.set(src, tex)
-      return tex
-    })
-  }, [resolvedFrames])
-
-  // Explicit WebGL GPU memory cleanup
+  // Explicit WebGL material disposal
   useEffect(() => {
     return () => {
       bgMaterialRef.current?.dispose()
@@ -194,9 +158,8 @@ export function useBadgeAnimation({
       imgShaderMaterialRef.current?.dispose()
       sphereMaterialRef.current?.dispose()
       sphereWireMaterialRef.current?.dispose()
-      new Set(imageTextures).forEach((tex) => tex.dispose())
     }
-  }, [imageTextures])
+  }, [])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleSync = (troika: any) => {
@@ -236,7 +199,7 @@ export function useBadgeAnimation({
       clearInterval(interval)
       setDisplayLabel(label)
     }
-  }, [isHovered, isGlitching, label, isImageBadge, effectiveShowDistance])
+  }, [isHovered, isGlitching, label, isImageBadge, hasSwapImageFrames, effectiveShowDistance])
 
   useFrame(({ camera }, delta) => {
     if (!itemGroupRef.current) return
@@ -260,56 +223,33 @@ export function useBadgeAnimation({
     // Normalized depth: 1.0 = closest foreground (~3.6 units), 0.0 = furthest background (~8.4 units)
     const computedDepth = THREE.MathUtils.clamp((8.4 - distToCamera) / 4.8, 0, 1)
     const currentDepth = typeof normalizedDepth === 'number' ? normalizedDepth : computedDepth
-
     const reducedMotion = isReducedMotionEnabled()
 
-    // Drive hover-enter glitch -> persistent hover hold -> hover-exit glitch for swap badges (dchc)
-    if (hasSwapImageFrames && imageTextures.length > 0) {
-      if (isHovered && !wasHoveredRef.current) {
-        persistedHoverIdxRef.current = Math.floor(Math.random() * imageTextures.length)
-        if (!reducedMotion) {
-          swapPhaseRef.current = 'hover-enter'
-          hoverTransitionTimerRef.current = 0.22
-          frameTimerRef.current = 0.06
-        } else {
-          swapPhaseRef.current = 'hover-hold'
-          hoverTransitionTimerRef.current = 0
-        }
-      } else if (!isHovered && wasHoveredRef.current) {
-        if (!reducedMotion) {
-          swapPhaseRef.current = 'hover-exit'
-          hoverTransitionTimerRef.current = 0.22
-          frameTimerRef.current = 0.06
-        } else {
-          swapPhaseRef.current = 'idle'
-          hoverTransitionTimerRef.current = 0
-        }
-      }
-      wasHoveredRef.current = isHovered
-
-      if (swapPhaseRef.current === 'hover-enter') {
-        hoverTransitionTimerRef.current -= delta
-        if (hoverTransitionTimerRef.current <= 0) {
-          swapPhaseRef.current = isHovered ? 'hover-hold' : 'hover-exit'
-        }
-      } else if (swapPhaseRef.current === 'hover-exit') {
-        hoverTransitionTimerRef.current -= delta
-        if (hoverTransitionTimerRef.current <= 0) {
-          swapPhaseRef.current = 'idle'
-        }
-      }
-    } else if (hasSwapImageFrames) {
-      swapPhaseRef.current = 'idle'
-      wasHoveredRef.current = isHovered
+    const swapStateRefs = {
+      wasHoveredRef,
+      wasSwapGlitchingRef,
+      swapPhaseRef,
+      hoverTransitionTimerRef,
+      persistedHoverIdxRef,
+      frameTimerRef,
+      frameIndexRef,
+      chromaticTimerRef,
     }
 
+    const showSwapImage = updateSwapPhase(
+      swapStateRefs,
+      hasSwapImageFrames,
+      imageTextures.length,
+      isHovered,
+      isGlitching,
+      reducedMotion,
+      delta
+    )
+
     const isGlitchedOrHovered = isGlitching || isHovered
-    const showSwapImage =
-      hasSwapImageFrames &&
-      imageTextures.length > 0 &&
-      (isGlitching || swapPhaseRef.current !== 'idle')
     const hoverScaleMult =
-      (isImageBadge || showSwapImage || effectiveShowDistance) && (isGlitchedOrHovered || showSwapImage)
+      (isImageBadge || showSwapImage || effectiveShowDistance) &&
+      (isGlitchedOrHovered || showSwapImage)
         ? 1.12
         : 1.0
     // Pure optical perspective scaling; Angel image badge is scaled to 75% base size
@@ -336,256 +276,79 @@ export function useBadgeAnimation({
       }
     }
 
-    // Dynamic shearing and translation distortion (strictly upright, NO angular tilt for text)
-    if (textGroupRef.current) {
-      if (isImageBadge || showSwapImage) {
-        if ((isGlitchedOrHovered || showSwapImage) && !reducedMotion) {
-          textGroupRef.current.position.set(
-            THREE.MathUtils.randFloatSpread(0.04),
-            THREE.MathUtils.randFloatSpread(0.02),
-            0
-          )
-        } else {
-          textGroupRef.current.position.set(0, 0, 0)
-        }
-        textGroupRef.current.scale.set(1, 1, 1)
-      } else if (isGlitching) {
-        textGroupRef.current.position.set(
-          THREE.MathUtils.randFloatSpread(0.19),
-          THREE.MathUtils.randFloatSpread(0.08),
-          0
-        )
-        textGroupRef.current.rotation.set(0, 0, 0)
-        textGroupRef.current.scale.set(
-          1 + THREE.MathUtils.randFloatSpread(0.75),
-          1 + THREE.MathUtils.randFloatSpread(0.35),
-          1
-        )
-      } else if (isHovered) {
-        if (Math.random() > 0.30) {
-          textGroupRef.current.position.set(
-            THREE.MathUtils.randFloatSpread(0.038),
-            THREE.MathUtils.randFloatSpread(0.016),
-            0
-          )
-          textGroupRef.current.scale.set(
-            1 + THREE.MathUtils.randFloatSpread(0.24),
-            1 + THREE.MathUtils.randFloatSpread(0.10),
-            1
-          )
-        } else {
-          textGroupRef.current.position.set(0, 0, 0)
-          textGroupRef.current.scale.set(1, 1, 1)
-        }
-        textGroupRef.current.rotation.set(0, 0, 0)
-      } else {
-        textGroupRef.current.position.set(0, 0, 0)
-        textGroupRef.current.rotation.set(0, 0, 0)
-        textGroupRef.current.scale.set(1, 1, 1)
-      }
-    }
+    applyTextGroupJitter(
+      textGroupRef.current,
+      isImageBadge || showSwapImage,
+      isGlitchedOrHovered || showSwapImage,
+      isGlitching,
+      isHovered,
+      reducedMotion
+    )
 
-    const alpha =
-      typeof opacity === 'object' && opacity !== null && 'current' in opacity
-        ? (opacity as React.MutableRefObject<number>).current
-        : typeof opacity === 'number'
-        ? opacity
-        : 1
+    const alpha = resolveBadgeAlpha(opacity)
 
-    // Distance Telemetry Probe Mode
     if (effectiveShowDistance) {
-      if (sphereMaterialRef.current) {
-        if (isGlitchedOrHovered && Math.random() > 0.45) {
-          sphereColor.current.set(pickRandomGlitchHex())
-        } else if (isGlitchedOrHovered) {
-          sphereColor.current.set(highlightColorHex)
-        } else {
-          sphereColor.current.lerpColors(dimBadgeColor, baseBadgeColor, currentDepth)
-        }
-        sphereMaterialRef.current.color.copy(sphereColor.current)
-        sphereMaterialRef.current.opacity = alpha * (isHovered ? 0.65 : 0.35)
-        sphereMaterialRef.current.transparent = true
-        sphereMaterialRef.current.depthWrite = false
-        sphereMaterialRef.current.depthTest = true
-      }
-
-      if (sphereWireMaterialRef.current) {
-        sphereWireColor.current.set(isGlitchedOrHovered ? highlightColorHex : baseBadgeColor)
-        sphereWireMaterialRef.current.color.copy(sphereWireColor.current)
-        sphereWireMaterialRef.current.opacity = alpha * (isHovered ? 0.50 : 0.25)
-        sphereWireMaterialRef.current.transparent = true
-        sphereWireMaterialRef.current.depthWrite = false
-        sphereWireMaterialRef.current.depthTest = true
-      }
+      applyProbeSphereTint(
+        sphereMaterialRef.current,
+        sphereWireMaterialRef.current,
+        sphereColor.current,
+        sphereWireColor.current,
+        alpha,
+        isHovered,
+        isGlitchedOrHovered,
+        highlightColorHex,
+        dimBadgeColor,
+        baseBadgeColor,
+        currentDepth
+      )
       return
     }
 
     if (hasSwapImageFrames) {
-      if (showSwapImage) {
-        let activeSwapIdx = persistedHoverIdxRef.current
-
-        if (isGlitching && !reducedMotion) {
-          // Global screen glitches cycle through DCHC_FRAMES more slowly (120ms per frame)
-          if (!wasSwapGlitchingRef.current) {
-            frameTimerRef.current = 0
-            frameIndexRef.current = (frameIndexRef.current + 1) % imageTextures.length
-          } else {
-            frameTimerRef.current += delta
-            if (frameTimerRef.current >= 0.12) {
-              frameTimerRef.current = 0
-              frameIndexRef.current = (frameIndexRef.current + 1) % imageTextures.length
-            }
-          }
-          wasSwapGlitchingRef.current = true
-          activeSwapIdx = frameIndexRef.current
-        } else {
-          wasSwapGlitchingRef.current = false
-          if (swapPhaseRef.current === 'hover-enter' || swapPhaseRef.current === 'hover-exit') {
-            frameTimerRef.current += delta
-            if (frameTimerRef.current >= 0.055) {
-              frameTimerRef.current = 0
-              frameIndexRef.current = (frameIndexRef.current + 1) % imageTextures.length
-            }
-            activeSwapIdx = frameIndexRef.current
-          } else {
-            // Persisted hover hold: keep the chosen single image while jittering & splitting RGB
-            activeSwapIdx = persistedHoverIdxRef.current
-            frameIndexRef.current = activeSwapIdx
-          }
-        }
-
-        const tex = imageTextures[activeSwapIdx] ?? imageTextures[0]
-        if (tex) {
-          swapUniforms.uMap.value = tex
-          if (imgShaderMaterialRef.current?.uniforms) {
-            imgShaderMaterialRef.current.uniforms.uMap.value = tex
-          }
-          syncImageAspect(tex)
-        }
-
-        swapUniforms.uOpacity.value = alpha
-        swapUniforms.uColor.value.set('#ffffff')
-
-        if (!reducedMotion) {
-          chromaticTimerRef.current += delta
-          if (chromaticTimerRef.current >= 0.045 || swapUniforms.uGlitchIntensity.value === 0) {
-            chromaticTimerRef.current = 0
-            swapUniforms.uGlitchIntensity.value = 1.0
-            swapUniforms.uGlitchOffset.value.set(
-              THREE.MathUtils.randFloatSpread(0.055),
-              THREE.MathUtils.randFloatSpread(0.024)
-            )
-          }
-        } else {
-          swapUniforms.uGlitchIntensity.value = 0
-          swapUniforms.uGlitchOffset.value.set(0, 0)
-        }
-
-        if (imgShaderMaterialRef.current?.uniforms) {
-          imgShaderMaterialRef.current.uniforms.uOpacity.value = swapUniforms.uOpacity.value
-          imgShaderMaterialRef.current.uniforms.uColor.value.copy(swapUniforms.uColor.value)
-          imgShaderMaterialRef.current.uniforms.uGlitchIntensity.value =
-            swapUniforms.uGlitchIntensity.value
-          imgShaderMaterialRef.current.uniforms.uGlitchOffset.value.copy(
-            swapUniforms.uGlitchOffset.value
-          )
-        }
-      } else {
-        wasSwapGlitchingRef.current = false
-        swapUniforms.uGlitchIntensity.value = 0
-        swapUniforms.uGlitchOffset.value.set(0, 0)
-        if (imgShaderMaterialRef.current?.uniforms) {
-          imgShaderMaterialRef.current.uniforms.uGlitchIntensity.value = 0
-          imgShaderMaterialRef.current.uniforms.uGlitchOffset.value.set(0, 0)
-        }
-      }
-
-      if (bgMeshRef.current) bgMeshRef.current.visible = !showSwapImage
-      if (textRef.current) textRef.current.visible = !showSwapImage
-      if (imgMeshRef.current) imgMeshRef.current.visible = showSwapImage
+      syncSwapImageFrame(
+        swapStateRefs,
+        showSwapImage,
+        imageTextures,
+        swapUniforms,
+        imgShaderMaterialRef.current,
+        imgMeshRef.current,
+        bgMeshRef.current,
+        textRef.current,
+        alpha,
+        isGlitching,
+        reducedMotion,
+        delta
+      )
       if (showSwapImage) return
     }
 
     if (isImageBadge) {
-      // Flipbook animation: unified 45ms rate on hover and glitch
-      if (isGlitchedOrHovered && imageTextures.length > 1) {
-        frameTimerRef.current += delta
-        if (frameTimerRef.current >= 0.045) {
-          frameTimerRef.current = 0
-          frameIndexRef.current = (frameIndexRef.current + 1) % imageTextures.length
-          if (imgMaterialRef.current && imageTextures[frameIndexRef.current]) {
-            imgMaterialRef.current.map = imageTextures[frameIndexRef.current]
-            imgMaterialRef.current.needsUpdate = true
-            syncImageAspect(imageTextures[frameIndexRef.current])
-          }
-        }
-      } else if (!isGlitchedOrHovered && wasGlitchedOrHoveredRef.current && imageTextures.length > 1) {
-        const randomIndex = Math.floor(Math.random() * imageTextures.length)
-        frameIndexRef.current = randomIndex
-        frameTimerRef.current = 0
-        if (imgMaterialRef.current && imageTextures[randomIndex]) {
-          imgMaterialRef.current.map = imageTextures[randomIndex]
-          imgMaterialRef.current.needsUpdate = true
-          syncImageAspect(imageTextures[randomIndex])
-        }
-      }
-      wasGlitchedOrHoveredRef.current = isGlitchedOrHovered
-
-      if (imgMaterialRef.current) {
-        imgMaterialRef.current.opacity = alpha
-        imgMaterialRef.current.transparent = true
-        imgMaterialRef.current.depthWrite = false
-        imgMaterialRef.current.depthTest = true
-        imgMaterialRef.current.color.set(
-          isGlitchedOrHovered && Math.random() > 0.45 ? pickRandomGlitchHex() : '#ffffff'
-        )
-      }
-    }
-
-    if (isImageBadge) {
-
-      if (isGlitchedOrHovered && Math.random() > 0.45) {
-        dioramaColor.current.set(pickRandomGlitchHex())
-      } else if (isGlitchedOrHovered) {
-        dioramaColor.current.set(highlightColorHex)
-      } else {
-        dioramaColor.current.lerpColors(dimBadgeColor, baseBadgeColor, currentDepth)
-      }
-
-      if (bgMaterialRef.current) {
-        bgMaterialRef.current.opacity = alpha
-        bgMaterialRef.current.transparent = alpha < 0.99
-        bgMaterialRef.current.depthWrite = true
-        bgMaterialRef.current.depthTest = true
-        bgMaterialRef.current.color.copy(dioramaColor.current)
-      }
-
-      if (floorMaterialRef.current) {
-        floorColor.current.copy(dioramaColor.current).multiplyScalar(0.78)
-        floorMaterialRef.current.opacity = alpha
-        floorMaterialRef.current.transparent = alpha < 0.99
-        floorMaterialRef.current.depthWrite = true
-        floorMaterialRef.current.depthTest = true
-        floorMaterialRef.current.color.copy(floorColor.current)
-      }
-
-      if (accentMaterialRef.current) {
-        accentColor.current.copy(isGlitchedOrHovered ? dioramaColor.current : highlightBadgeColor)
-        accentMaterialRef.current.opacity = alpha
-        accentMaterialRef.current.transparent = alpha < 0.99
-        accentMaterialRef.current.depthWrite = false
-        accentMaterialRef.current.depthTest = true
-        accentMaterialRef.current.color.copy(accentColor.current)
-      }
-
-      if (glassMaterialRef.current) {
-        glassColor.current.copy(dioramaColor.current)
-        glassMaterialRef.current.opacity = alpha * 0.16
-        glassMaterialRef.current.transparent = true
-        glassMaterialRef.current.depthWrite = false
-        glassMaterialRef.current.depthTest = true
-        glassMaterialRef.current.color.copy(glassColor.current)
-      }
+      syncImageDioramaFrame(
+        {
+          imgMat: imgMaterialRef.current,
+          bgMat: bgMaterialRef.current,
+          floorMat: floorMaterialRef.current,
+          accentMat: accentMaterialRef.current,
+          glassMat: glassMaterialRef.current,
+          dioramaColor: dioramaColor.current,
+          floorColor: floorColor.current,
+          accentColor: accentColor.current,
+          glassColor: glassColor.current,
+        },
+        imgMeshRef.current,
+        imageTextures,
+        frameTimerRef,
+        frameIndexRef,
+        wasGlitchedOrHoveredRef,
+        isGlitchedOrHovered,
+        alpha,
+        highlightColorHex,
+        highlightBadgeColor,
+        dimBadgeColor,
+        baseBadgeColor,
+        currentDepth,
+        delta
+      )
       return
     }
 

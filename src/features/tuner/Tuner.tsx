@@ -15,6 +15,49 @@ import { TunerHudPill } from '@/features/tuner/TunerHudPill'
 
 export type { TunerProps }
 
+type TunerDomainKey = 'gallery' | 'about' | 'marbles' | 'home'
+
+const TUNER_DOMAIN_META: Record<
+  TunerDomainKey,
+  { geoSubtitle: string; vfxSubtitle: string; geoTabLabel: string; vfxTabLabel: string }
+> = {
+  gallery: {
+    geoSubtitle: 'Gallery Chamber 3D Laboratory',
+    vfxSubtitle: 'VFX & Theme Controls',
+    geoTabLabel: 'Gallery Chamber',
+    vfxTabLabel: 'VFX & Theme',
+  },
+  about: {
+    geoSubtitle: 'About 3D Text Laboratory',
+    vfxSubtitle: 'VFX & Theme Controls',
+    geoTabLabel: 'About Scene',
+    vfxTabLabel: 'VFX & Theme',
+  },
+  marbles: {
+    geoSubtitle: 'Marbles 3D Physics Laboratory',
+    vfxSubtitle: 'VFX & Theme Controls',
+    geoTabLabel: 'Marbles Scene',
+    vfxTabLabel: 'VFX & Theme',
+  },
+  home: {
+    geoSubtitle: '',
+    vfxSubtitle: 'VFX & Glitch Controls',
+    geoTabLabel: '3D Topologies',
+    vfxTabLabel: 'VFX & Glitch',
+  },
+}
+
+function resolveTunerDomainKey(
+  isGallery: boolean,
+  isAbout: boolean,
+  isMarbles: boolean
+): TunerDomainKey {
+  if (isGallery) return 'gallery'
+  if (isAbout) return 'about'
+  if (isMarbles) return 'marbles'
+  return 'home'
+}
+
 export const Tuner: React.FC<TunerProps> = ({
   activeMode = 'halo',
   onModeChange = () => {},
@@ -77,6 +120,8 @@ export const Tuner: React.FC<TunerProps> = ({
   const isEffectiveGallery = Boolean(isGalleryPage)
   const isEffectiveAbout = Boolean(isAboutPage)
   const isEffectiveMarbles = Boolean(isMarblesPage)
+  const domainKey = resolveTunerDomainKey(isEffectiveGallery, isEffectiveAbout, isEffectiveMarbles)
+  const domainMeta = TUNER_DOMAIN_META[domainKey]
   const {
     isTerminalOpen,
     isOpen,
@@ -145,16 +190,10 @@ export const Tuner: React.FC<TunerProps> = ({
               <span className="font-bold tracking-wider uppercase text-[11px]">System Tuner</span>
               <p className="text-[10px] opacity-70 mt-0.5">
                 {activeTab === 'geo'
-                  ? isEffectiveGallery
-                    ? 'Gallery Chamber 3D Laboratory'
-                    : isEffectiveAbout
-                    ? 'About 3D Text Laboratory'
-                    : isEffectiveMarbles
-                    ? 'Marbles 3D Physics Laboratory'
-                    : currentMeta.name
-                  : isEffectiveGallery || isEffectiveAbout || isEffectiveMarbles
-                  ? 'VFX & Theme Controls'
-                  : 'VFX & Glitch Controls'}
+                  ? domainKey === 'home'
+                    ? currentMeta.name
+                    : domainMeta.geoSubtitle
+                  : domainMeta.vfxSubtitle}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -162,15 +201,13 @@ export const Tuner: React.FC<TunerProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (isEffectiveGallery) {
-                      onResetVideoParams?.()
-                    } else if (isEffectiveAbout) {
-                      onResetAboutParams?.()
-                    } else if (isEffectiveMarbles) {
-                      onResetMarblesParams?.()
-                    } else if (onResetParams && activeMode) {
-                      onResetParams(activeMode)
+                    const resetHandlers: Record<TunerDomainKey, (() => void) | undefined> = {
+                      gallery: onResetVideoParams,
+                      about: onResetAboutParams,
+                      marbles: onResetMarblesParams,
+                      home: activeMode ? () => onResetParams?.(activeMode) : undefined,
                     }
+                    resetHandlers[domainKey]?.()
                   }}
                   className="text-[10px] uppercase tracking-wider opacity-60 hover:opacity-100 hover:text-[var(--theme-highlight)] cursor-pointer"
                   title="Reset to default parameters"
@@ -200,13 +237,7 @@ export const Tuner: React.FC<TunerProps> = ({
                   : 'border-transparent opacity-60 hover:opacity-100'
               }`}
             >
-              {isEffectiveGallery
-                ? 'Gallery Chamber'
-                : isEffectiveAbout
-                ? 'About Scene'
-                : isEffectiveMarbles
-                ? 'Marbles Scene'
-                : '3D Topologies'}
+              {domainMeta.geoTabLabel}
             </button>
             <button
               type="button"
@@ -217,9 +248,7 @@ export const Tuner: React.FC<TunerProps> = ({
                   : 'border-transparent opacity-60 hover:opacity-100'
               }`}
             >
-              {isEffectiveGallery || isEffectiveAbout || isEffectiveMarbles
-                ? 'VFX & Theme'
-                : 'VFX & Glitch'}
+              {domainMeta.vfxTabLabel}
             </button>
           </div>
 

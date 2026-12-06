@@ -3,16 +3,16 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import type { DistanceMetric } from '@/context/DebugDistanceContext'
-import { MARBLE_SPECS } from '@/features/marbles/data/marblesData'
-import {
-  DEFAULT_MARBLES_PARAMS,
-  MARBLE_WRAP_MODE_INDEX,
-} from '@/features/marbles/data/marblesTunerConfig'
+import { MARBLE_SPECS, pickDistinctMarbleIndex } from '@/features/marbles/data/marblesData'
 import {
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
+  configureMarbleTexture,
+  createOrnamentMarbleUniforms,
+  syncMarbleThemeUniform,
 } from '@/features/marbles/shaders/ornamentMarbleShader'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
+import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import {
   TelemetryScratch,
   computeBadgeCameraDistance,
@@ -32,19 +32,6 @@ export interface MarbleBadgeProps {
   effectiveMetric?: DistanceMetric
   onSelect: (path: string) => void
   onHover: (hover: boolean) => void
-}
-
-/**
- * Selects a marble index strictly different from `excludeIndex` when multiple marbles exist.
- */
-export function pickDistinctMarbleIndex(
-  excludeIndex: number,
-  totalCount: number,
-  rng: () => number = Math.random
-): number {
-  if (totalCount <= 1) return 0
-  const offset = 1 + Math.floor(rng() * (totalCount - 1))
-  return (excludeIndex + offset) % totalCount
 }
 
 const MARBLE_RADIUS = 0.21
@@ -71,7 +58,7 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
   onHover,
 }) => {
   const { gl } = useThree()
-  const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
+  const maxAnisotropy = getClampedMaxAnisotropy(gl)
   const primaryColorHex = theme?.primary ?? '#e2f872'
 
   const itemGroupRef = useRef<THREE.Group>(null)
@@ -123,21 +110,7 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
 
   const initialSpec = MARBLE_SPECS[activeIndex] ?? MARBLE_SPECS[0]
   const uniforms = useMemo(
-    () => ({
-      uMap: { value: null as THREE.Texture | null },
-      uHasMap: { value: false },
-      uImageAspect: { value: initialSpec.imageAspect },
-      uSwirlPhase: { value: initialSpec.swirlPhase },
-      uThemeColor: { value: new THREE.Color(primaryColorHex).convertLinearToSRGB() },
-      uWrapMode: { value: MARBLE_WRAP_MODE_INDEX[DEFAULT_MARBLES_PARAMS.marbleWrapMode] },
-      uWrapZoom: { value: DEFAULT_MARBLES_PARAMS.marbleWrapZoom },
-      uFisheye: { value: DEFAULT_MARBLES_PARAMS.marbleFisheye },
-      uSwirlIntensity: { value: DEFAULT_MARBLES_PARAMS.marbleSwirlIntensity },
-      uGloss: { value: DEFAULT_MARBLES_PARAMS.marbleGloss },
-      uOpacity: { value: 1.0 },
-      uGlitchOffset: { value: new THREE.Vector2(0, 0) },
-      uGlitchIntensity: { value: 0 },
-    }),
+    () => createOrnamentMarbleUniforms(initialSpec, primaryColorHex),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
@@ -176,11 +149,7 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
             tex.dispose()
             return
           }
-          tex.colorSpace = THREE.NoColorSpace
-          tex.generateMipmaps = true
-          tex.minFilter = THREE.LinearMipmapLinearFilter
-          tex.magFilter = THREE.LinearFilter
-          tex.anisotropy = maxAnisotropy
+          configureMarbleTexture(tex, maxAnisotropy)
           marbleTexturesRef.current[idx] = tex
           if (idx === activeIndexRef.current) {
             applyMarbleTexture(idx)
@@ -202,10 +171,7 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
   }, [maxAnisotropy, sphereGeo])
 
   useEffect(() => {
-    uniforms.uThemeColor.value.set(primaryColorHex).convertLinearToSRGB()
-    if (matRef.current?.uniforms) {
-      matRef.current.uniforms.uThemeColor.value.set(primaryColorHex).convertLinearToSRGB()
-    }
+    syncMarbleThemeUniform(uniforms, matRef.current, primaryColorHex)
   }, [primaryColorHex, uniforms])
 
   // Swap marble image on glitch/hover start & settle onto a new resting marble on end

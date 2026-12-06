@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { AboutBioParams, DEFAULT_ABOUT_BIO_PARAMS } from '@/features/about/data/aboutTunerConfig'
 import { FrameGovernor } from '@/features/scene/FrameGovernor'
+import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { GravitationalBioText } from '@/features/about/scene/GravitationalBioText'
 import type { BioLayoutMode } from '@/features/about/shaders/bioTextShader'
@@ -81,11 +82,7 @@ export const AboutSceneCanvas: React.FC<AboutSceneCanvasProps> = ({
   isPaused = false,
   onContentBoundsChange,
 }) => {
-  const frameloopMode = isSleeping
-    ? 'never'
-    : isPaused || targetFps !== null
-      ? 'demand'
-      : 'always'
+  const frameloopMode = resolveCanvasFrameloop(isSleeping, isPaused, targetFps)
 
   return (
     <div

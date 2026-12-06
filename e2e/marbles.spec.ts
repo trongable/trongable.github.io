@@ -104,4 +104,31 @@ test.describe('Marbles Page (/marbles)', () => {
       }
     }).toPass({ timeout: 5000 })
   })
+
+  test('switches between concave and convex floor lensing with skatepark active and zero console errors', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (err) => errors.push(err.message))
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    await page.goto('/#/marbles?tuner=true')
+    const canvas = page.locator('canvas')
+    await expect(canvas).toBeVisible()
+    const box = await canvas.boundingBox()
+    expect(box).not.toBeNull()
+
+    await page.getByRole('button', { name: 'Toggle parameter drawer' }).click()
+    await page.getByRole('button', { name: 'concave', exact: true }).click()
+    await page.mouse.move(box!.x + box!.width * 0.5, box!.y + box!.height * 0.6)
+    await page.waitForTimeout(200)
+
+    await page.getByLabel('Skatepark Mayhem').check()
+    await page.waitForTimeout(200)
+    await page.getByRole('button', { name: 'convex', exact: true }).click()
+    await page.mouse.move(box!.x + box!.width * 0.45, box!.y + box!.height * 0.55)
+    await page.waitForTimeout(200)
+
+    expect(errors).toEqual([])
+  })
 })

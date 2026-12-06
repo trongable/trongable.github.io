@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { MarbleBadge, pickDistinctMarbleIndex } from '@/features/topologies/badge/MarbleBadge'
-import { MARBLE_SPECS } from '@/features/marbles/data/marblesData'
+import { MarbleBadge } from '@/features/topologies/badge/MarbleBadge'
+import { MARBLE_SPECS, pickDistinctMarbleIndex } from '@/features/marbles/data/marblesData'
 import { ORNAMENT_MARBLE_FRAGMENT_SHADER } from '@/features/marbles/shaders/ornamentMarbleShader'
 import { clearFrameRegistry, runFrames, stepFrame } from '@/testUtils/r3fTestUtils'
 

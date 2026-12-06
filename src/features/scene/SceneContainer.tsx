@@ -5,6 +5,7 @@ import type { ThemeColor } from '@/context/ThemeContext'
 import type { CameraElevation } from '@/context/DebugDistanceContext'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { FrameGovernor } from '@/features/scene/FrameGovernor'
+import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
 import {
   CameraController,
   CameraAngles,
@@ -45,7 +46,7 @@ export const SceneContainer: React.FC<SceneContainerProps> = ({
   onPointerDown,
   onBackgroundClick,
 }) => {
-  const frameloopMode = isSleeping ? 'never' : (isPaused || targetFps !== null ? 'demand' : 'always')
+  const frameloopMode = resolveCanvasFrameloop(isSleeping, isPaused, targetFps)
   const initialCameraPos =
     cameraElevation === 'eye-level' ? EYE_LEVEL_CAMERA_POS : ELEVATED_CAMERA_POS
 

@@ -4,6 +4,11 @@ import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import {
+  DEFAULT_MARBLES_PARAMS,
+  MarblesSceneParams,
+} from '@/features/marbles/data/marblesTunerConfig'
+import type { FloorCursorState } from '@/features/marbles/scene/MeshFloor'
+import {
   AcceleratorPadSpec,
   SkateparkLayout,
 } from '@/features/marbles/math/marbleSkatepark'
@@ -11,13 +16,22 @@ import {
   buildArenaBorderAndHubGeometry,
   buildMergedSkateparkBatches,
 } from '@/features/marbles/math/skateparkGeometry'
-import { createPadMaterial } from '@/features/marbles/shaders/skateparkShaders'
+import {
+  createPadMaterial,
+  createSkateparkWarpMaterial,
+} from '@/features/marbles/shaders/skateparkShaders'
+import {
+  syncFloorLensConfigUniforms,
+  syncFloorLensFrameUniforms,
+} from '@/features/marbles/shaders/floorLensShader'
 
 export interface SkateparkArenaProps {
   layout: SkateparkLayout
   theme: ThemeColor
   floorY?: number
   isPaused?: boolean
+  floorCursorRef?: React.RefObject<FloorCursorState>
+  params?: MarblesSceneParams
 }
 
 const AcceleratorPadMesh: React.FC<{
@@ -41,19 +55,22 @@ const AcceleratorPadMesh: React.FC<{
 /**
  * Renders the spacious orthogonal procedural skatepark ramps (solid themed side/back walls
  * + integrated curved deck booster chevrons) and accelerator pads (center 4-cardinal hub,
- * feeder strips, and inward-pointing perimeter border lining).
+ * feeder strips, and inward-pointing perimeter border lining), conforming to curved floor lensing.
  */
 export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
   layout,
   theme,
   floorY = ABOUT_FLOOR_Y,
   isPaused = false,
+  floorCursorRef,
+  params = DEFAULT_MARBLES_PARAMS,
 }) => {
   const arenaGroupRef = useRef<THREE.Group>(null)
   const scaleYRef = useRef(0.01)
 
   const padGeo = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(1, 1, 1, 1)
+    // Subdivided quad so booster pads curve cleanly across floor gravity wells
+    const geo = new THREE.PlaneGeometry(1, 1, 6, 6)
     // Rotate -PI/2 around X (upward +Y normal) then PI around Y so vUv.y = 1 points along +Z
     geo.rotateX(-Math.PI / 2)
     geo.rotateY(Math.PI)
@@ -61,70 +78,72 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
   }, [])
 
   const padMat = useMemo(
-    () => createPadMaterial(theme, 1.0),
+    () => createPadMaterial(theme, 1.0, params),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
   const borderPadMat = useMemo(
-    () => createPadMaterial(theme, 5.0),
+    () => createPadMaterial(theme, 5.0, params),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
-
   const sideWallMat = useMemo(
     () =>
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#1c1b22').lerp(new THREE.Color(theme.primary), 0.34),
+      createSkateparkWarpMaterial(new THREE.Color('#1c1b22').lerp(new THREE.Color(theme.primary), 0.34), {
         side: THREE.DoubleSide,
+        params,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
   const backWallMat = useMemo(
     () =>
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#1c1b22').lerp(new THREE.Color(theme.primary), 0.48),
+      createSkateparkWarpMaterial(new THREE.Color('#1c1b22').lerp(new THREE.Color(theme.primary), 0.48), {
         side: THREE.DoubleSide,
+        params,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
   const deckMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: '#17161e', side: THREE.DoubleSide }),
+    () => createSkateparkWarpMaterial('#17161e', { side: THREE.DoubleSide, params }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
   const wireMat = useMemo(
     () =>
-      new THREE.LineBasicMaterial({
-        color: theme.primary,
-        transparent: true,
+      createSkateparkWarpMaterial(theme.primary, {
         opacity: 0.82,
-        toneMapped: false,
+        transparent: true,
+        params,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
   const lipMat = useMemo(
     () =>
-      new THREE.LineBasicMaterial({
-        color: theme.highlight,
-        transparent: true,
+      createSkateparkWarpMaterial(theme.highlight, {
         opacity: 0.98,
-        toneMapped: false,
+        transparent: true,
+        params,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
   const borderLineMat = useMemo(
     () =>
-      new THREE.LineBasicMaterial({
-        color: theme.highlight,
-        transparent: true,
+      createSkateparkWarpMaterial(theme.highlight, {
         opacity: 0.62,
-        toneMapped: false,
+        transparent: true,
+        params,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
+  )
+
+  const allMaterials = useMemo(
+    () => [padMat, borderPadMat, sideWallMat, backWallMat, deckMat, wireMat, lipMat, borderLineMat],
+    [padMat, borderPadMat, sideWallMat, backWallMat, deckMat, wireMat, lipMat, borderLineMat]
   )
 
   const borderAndHubGeo = useMemo(
@@ -147,11 +166,15 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
     padMat.uniforms.uHighlightColor.value.set(theme.highlight)
     borderPadMat.uniforms.uPrimaryColor.value.set(theme.primary)
     borderPadMat.uniforms.uHighlightColor.value.set(theme.highlight)
-    sideWallMat.color.set('#1c1b22').lerp(new THREE.Color(theme.primary), 0.34)
-    backWallMat.color.set('#1c1b22').lerp(new THREE.Color(theme.primary), 0.48)
-    wireMat.color.set(theme.primary)
-    lipMat.color.set(theme.highlight)
-    borderLineMat.color.set(theme.highlight)
+    ;(sideWallMat.uniforms.uColor.value as THREE.Color)
+      .set('#1c1b22')
+      .lerp(new THREE.Color(theme.primary), 0.34)
+    ;(backWallMat.uniforms.uColor.value as THREE.Color)
+      .set('#1c1b22')
+      .lerp(new THREE.Color(theme.primary), 0.48)
+    ;(wireMat.uniforms.uColor.value as THREE.Color).set(theme.primary)
+    ;(lipMat.uniforms.uColor.value as THREE.Color).set(theme.highlight)
+    ;(borderLineMat.uniforms.uColor.value as THREE.Color).set(theme.highlight)
   }, [
     theme.primary,
     theme.highlight,
@@ -165,34 +188,29 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
   ])
 
   useEffect(() => {
+    for (let i = 0; i < allMaterials.length; i++) {
+      syncFloorLensConfigUniforms(allMaterials[i].uniforms, params)
+    }
+  }, [
+    allMaterials,
+    params,
+    params.floorLensMode,
+    params.floorLensStrength,
+    params.floorLensRadius,
+    params.floorGravityWellStrength,
+  ])
+
+  useEffect(() => {
     scaleYRef.current = 0.01
   }, [layout.seed])
 
   useEffect(() => {
     return () => {
       padGeo.dispose()
-      padMat.dispose()
-      borderPadMat.dispose()
-      sideWallMat.dispose()
-      backWallMat.dispose()
-      deckMat.dispose()
-      wireMat.dispose()
-      lipMat.dispose()
-      borderLineMat.dispose()
+      allMaterials.forEach((mat) => mat.dispose())
       borderAndHubGeo.dispose()
     }
-  }, [
-    padGeo,
-    padMat,
-    borderPadMat,
-    sideWallMat,
-    backWallMat,
-    deckMat,
-    wireMat,
-    lipMat,
-    borderLineMat,
-    borderAndHubGeo,
-  ])
+  }, [padGeo, allMaterials, borderAndHubGeo])
 
   useEffect(() => {
     return () => {
@@ -220,6 +238,15 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
     if (!isPaused) {
       padMat.uniforms.uTime.value += dt
       borderPadMat.uniforms.uTime.value += dt
+    }
+
+    const cursor = floorCursorRef?.current
+    const isActive = Boolean(cursor?.active) && params.floorLensMode !== 'off'
+    const intensity = cursor?.intensity ?? (isActive ? 1 : 0)
+    const cx = cursor?.x ?? 0
+    const cz = cursor?.z ?? 0
+    for (let i = 0; i < allMaterials.length; i++) {
+      syncFloorLensFrameUniforms(allMaterials[i].uniforms, intensity, cx, cz, Boolean(cursor && isActive))
     }
   })
 

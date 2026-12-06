@@ -7,6 +7,9 @@ import { MarblesSceneParams, MARBLE_WRAP_MODE_INDEX } from '@/features/marbles/d
 import {
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
+  configureMarbleTexture,
+  createOrnamentMarbleUniforms,
+  syncMarbleThemeUniform,
 } from '@/features/marbles/shaders/ornamentMarbleShader'
 
 const _raySphere = new THREE.Sphere()
@@ -77,21 +80,7 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
   onTexMountRef.current = onTexMount
 
   const uniforms = useMemo(
-    () => ({
-      uMap: { value: null as THREE.Texture | null },
-      uHasMap: { value: false },
-      uImageAspect: { value: spec.imageAspect },
-      uSwirlPhase: { value: spec.swirlPhase },
-      uThemeColor: { value: new THREE.Color(theme.primary).convertLinearToSRGB() },
-      uWrapMode: { value: MARBLE_WRAP_MODE_INDEX[params.marbleWrapMode] },
-      uWrapZoom: { value: params.marbleWrapZoom },
-      uFisheye: { value: params.marbleFisheye },
-      uSwirlIntensity: { value: params.marbleSwirlIntensity },
-      uGloss: { value: params.marbleGloss },
-      uOpacity: { value: 1.0 },
-      uGlitchOffset: { value: new THREE.Vector2(0, 0) },
-      uGlitchIntensity: { value: 0 },
-    }),
+    () => createOrnamentMarbleUniforms(spec, theme.primary, params),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [spec.imageAspect, spec.swirlPhase]
   )
@@ -109,11 +98,7 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
             loadedTex.dispose()
             return
           }
-          loadedTex.colorSpace = THREE.NoColorSpace
-          loadedTex.generateMipmaps = true
-          loadedTex.minFilter = THREE.LinearMipmapLinearFilter
-          loadedTex.magFilter = THREE.LinearFilter
-          loadedTex.anisotropy = maxAnisotropy
+          configureMarbleTexture(loadedTex, maxAnisotropy)
 
           texRef.current = loadedTex
           onTexMountRef.current?.(slotIndex, loadedTex)
@@ -145,7 +130,7 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
 
   useEffect(() => {
     const wrapIdx = MARBLE_WRAP_MODE_INDEX[params.marbleWrapMode]
-    uniforms.uThemeColor.value.set(theme.primary).convertLinearToSRGB()
+    syncMarbleThemeUniform(uniforms, localMatRef.current, theme.primary)
     uniforms.uWrapMode.value = wrapIdx
     uniforms.uWrapZoom.value = params.marbleWrapZoom
     uniforms.uFisheye.value = params.marbleFisheye
@@ -153,7 +138,6 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
     uniforms.uGloss.value = params.marbleGloss
 
     if (localMatRef.current?.uniforms) {
-      localMatRef.current.uniforms.uThemeColor.value.set(theme.primary).convertLinearToSRGB()
       localMatRef.current.uniforms.uWrapMode.value = wrapIdx
       localMatRef.current.uniforms.uWrapZoom.value = params.marbleWrapZoom
       localMatRef.current.uniforms.uFisheye.value = params.marbleFisheye

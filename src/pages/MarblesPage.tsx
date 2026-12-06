@@ -1,13 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from '@/routes/Router'
-import { useTheme } from '@/context/ThemeContext'
-import { usePowerManager } from '@/hooks/usePowerManager'
-import { useTuner } from '@/features/tuner/TunerContext'
 import { Tuner } from '@/features/tuner/Tuner'
-import { useGlitchScheduler } from '@/features/effects/useGlitchScheduler'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import { preloadUiSounds } from '@/utils/buttonSounds'
 import { MarblesSceneCanvas } from '@/features/marbles/scene/MarblesSceneCanvas'
+import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import {
   MARBLE_SPECS,
   MarbleSpec,
@@ -20,30 +17,18 @@ import {
 
 export const MarblesPage: React.FC = () => {
   const { navigate, queryParams } = useRouter()
-  const { isTunerVisible, setIsTunerVisible } = useTuner()
   const {
     currentTheme,
-    randomizeTheme,
-    setTheme,
-    setCustomColor,
-    isThemeLocked,
-    setIsThemeLocked,
-  } = useTheme()
-  const {
-    isDocumentVisible,
-    powerMode,
-    setPowerMode,
     targetFps,
     targetDpr,
     isSleeping,
-  } = usePowerManager()
-
-  const isPauseParam =
-    queryParams?.paused === 'true' ||
-    queryParams?.paused === '1' ||
-    queryParams?.pause === 'true' ||
-    queryParams?.pause === '1'
-  const [isAnimationPaused, setIsAnimationPaused] = useState<boolean>(() => isPauseParam)
+    isTunerVisible,
+    isAnimationPaused,
+    isGlitching,
+    glitchDuration,
+    glitchImageRate,
+    tunerShellProps,
+  } = useScenePageShell({ queryParams })
 
   const [marblesParams, setMarblesParams] = useState<MarblesSceneParams>(DEFAULT_MARBLES_PARAMS)
   const [marbleSpecs, setMarbleSpecs] = useState<MarbleSpec[]>(() => {
@@ -71,21 +56,6 @@ export const MarblesPage: React.FC = () => {
   const [skateparkSeed, setSkateparkSeed] = useState<number>(() =>
     Math.max(1, Math.floor(Math.random() * 100000))
   )
-
-  const {
-    isGlitching,
-    glitchDuration,
-    glitchInterval,
-    setGlitchInterval,
-    glitchImageRate,
-    setGlitchImageRate,
-    handleTriggerGlitchBurst,
-  } = useGlitchScheduler({
-    isDocumentVisible,
-    isAnimationPaused,
-    isThemeLocked,
-    randomizeTheme,
-  })
 
   const handleMarblesParamChange = useCallback(
     <K extends keyof MarblesSceneParams>(key: K, val: MarblesSceneParams[K]) => {
@@ -181,27 +151,7 @@ export const MarblesPage: React.FC = () => {
           onToggleSkatepark={(active) => setIsSkateparkActive(active)}
           onToggleArenaZoom={(zoomed) => setIsArenaZoomed(zoomed)}
           onRegenerateSkatepark={handleRegenerateSkatepark}
-          onClose={() => setIsTunerVisible(false)}
-          currentThemeId={currentTheme.id}
-          currentThemePrimary={currentTheme.primary}
-          currentThemeHighlight={currentTheme.highlight}
-          onThemeChange={setTheme}
-          onCustomColorChange={setCustomColor}
-          isThemeLocked={isThemeLocked}
-          onToggleThemeLock={setIsThemeLocked}
-          glitchInterval={glitchInterval}
-          onGlitchIntervalChange={setGlitchInterval}
-          imageRate={glitchImageRate}
-          onImageRateChange={setGlitchImageRate}
-          onTriggerGlitch={handleTriggerGlitchBurst}
-          powerMode={powerMode}
-          onPowerModeChange={setPowerMode}
-          targetFps={targetFps}
-          targetDpr={targetDpr}
-          isPaused={isAnimationPaused}
-          onTogglePause={(paused) =>
-            setIsAnimationPaused(typeof paused === 'boolean' ? paused : !isAnimationPaused)
-          }
+          {...tunerShellProps}
         />
       )}
     </main>

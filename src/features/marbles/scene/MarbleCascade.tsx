@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
-import { MARBLE_SPECS, MarbleSpec } from '@/features/marbles/data/marblesData'
+import { MARBLE_SPECS, MarbleSpec, pickDistinctMarbleIndex } from '@/features/marbles/data/marblesData'
 import { MarblesSceneParams, DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
 import {
   ABOUT_FLOOR_Y,
@@ -14,11 +14,12 @@ import {
   stepMarblePhysics,
 } from '@/features/marbles/math/marblePhysics'
 import type { AcceleratorPadSpec, RampSpec } from '@/features/marbles/math/marbleSkatepark'
+import type { FloorCursorState } from '@/features/marbles/scene/MeshFloor'
 import { useMarbleTiltSensor } from '@/features/marbles/hooks/useMarbleTiltSensor'
 import { useButtonSounds } from 'button-sounds/react'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import '@/utils/buttonSounds'
-import { pickDistinctMarbleIndex } from '@/features/topologies/badge/MarbleBadge'
+import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import { MarbleMeshSlot } from '@/features/marbles/scene/MarbleMeshSlot'
 
 export interface MarbleCascadeProps {
@@ -30,7 +31,7 @@ export interface MarbleCascadeProps {
   floorY?: number
   laneHalfWidth?: number
   params?: MarblesSceneParams
-  floorCursorRef?: React.RefObject<{ x: number; z: number; active: boolean }>
+  floorCursorRef?: React.RefObject<FloorCursorState>
   mayhemMode?: boolean
   ramps?: RampSpec[]
   acceleratorPads?: AcceleratorPadSpec[]
@@ -77,7 +78,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   onTriggerMayhem,
 }) => {
   const { gl } = useThree()
-  const maxAnisotropy = Math.min(4, gl?.capabilities?.getMaxAnisotropy?.() ?? 2)
+  const maxAnisotropy = getClampedMaxAnisotropy(gl)
 
   const sharedSphereGeo = useMemo(() => new THREE.SphereGeometry(1, 36, 26), [])
   const meshRefs = useRef<(THREE.Mesh | null)[]>([])
@@ -214,6 +215,9 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
         gravityWellStrength: params.floorGravityWellStrength,
         gravityWellRadius: params.floorLensRadius,
         gravityWellSign: params.floorLensMode === 'concave' ? 1 : -1,
+        floorLensMode: params.floorLensMode,
+        floorLensStrength: params.floorLensStrength,
+        floorLensIntensity: floorCursorRef?.current?.intensity,
         mayhemMode,
         ramps,
         acceleratorPads,

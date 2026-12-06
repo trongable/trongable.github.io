@@ -1,11 +1,22 @@
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
+import {
+  DEFAULT_MARBLES_PARAMS,
+  MarblesSceneParams,
+} from '@/features/marbles/data/marblesTunerConfig'
+import {
+  FLOOR_LENS_UNIFORMS_GLSL,
+  createFloorLensUniforms,
+} from '@/features/marbles/shaders/floorLensShader'
 
 export const PAD_VERTEX_SHADER = `
 varying vec2 vUv;
+${FLOOR_LENS_UNIFORMS_GLSL}
 void main() {
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  wp.y += computeFloorLensDisplacement(wp.xz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `
 
@@ -37,11 +48,33 @@ void main() {
 }
 `
 
+const SKATEPARK_SOLID_VERTEX_SHADER = `
+${FLOOR_LENS_UNIFORMS_GLSL}
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  wp.y += computeFloorLensDisplacement(wp.xz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`
+
+const SKATEPARK_SOLID_FRAGMENT_SHADER = `
+uniform vec3 uColor;
+uniform float uOpacity;
+void main() {
+  gl_FragColor = vec4(uColor, uOpacity);
+  #include <colorspace_fragment>
+}
+`
+
 /**
  * Creates a transparent animated chevron pad `ShaderMaterial` for skatepark
- * accelerator pads and ramp boost strips.
+ * accelerator pads and ramp boost strips that conforms to curved floor lensing.
  */
-export function createPadMaterial(theme: ThemeColor, repeatX: number): THREE.ShaderMaterial {
+export function createPadMaterial(
+  theme: ThemeColor,
+  repeatX: number,
+  params: MarblesSceneParams = DEFAULT_MARBLES_PARAMS
+): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: PAD_VERTEX_SHADER,
     fragmentShader: PAD_FRAGMENT_SHADER,
@@ -50,10 +83,37 @@ export function createPadMaterial(theme: ThemeColor, repeatX: number): THREE.Sha
       uHighlightColor: { value: new THREE.Color(theme.highlight) },
       uTime: { value: 0 },
       uRepeatX: { value: repeatX },
+      ...createFloorLensUniforms(params),
     },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    toneMapped: false,
+  })
+}
+
+/**
+ * Creates a solid or wireframe skatepark `ShaderMaterial` that conforms to curved floor lensing.
+ */
+export function createSkateparkWarpMaterial(
+  color: THREE.ColorRepresentation,
+  options: {
+    opacity?: number
+    transparent?: boolean
+    side?: THREE.Side
+    params?: MarblesSceneParams
+  } = {}
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: SKATEPARK_SOLID_VERTEX_SHADER,
+    fragmentShader: SKATEPARK_SOLID_FRAGMENT_SHADER,
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uOpacity: { value: options.opacity ?? 1.0 },
+      ...createFloorLensUniforms(options.params ?? DEFAULT_MARBLES_PARAMS),
+    },
+    transparent: options.transparent ?? false,
+    side: options.side ?? THREE.FrontSide,
     toneMapped: false,
   })
 }

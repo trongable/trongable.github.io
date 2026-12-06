@@ -4,11 +4,18 @@ import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import { MarblesSceneParams, DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
+import {
+  FLOOR_LENS_UNIFORMS_GLSL,
+  createFloorLensUniforms,
+  syncFloorLensConfigUniforms,
+  syncFloorLensFrameUniforms,
+} from '@/features/marbles/shaders/floorLensShader'
 
 export interface FloorCursorState {
   x: number
   z: number
   active: boolean
+  intensity?: number
 }
 
 export interface MeshFloorProps {
@@ -21,24 +28,11 @@ export interface MeshFloorProps {
 
 const FLOOR_VERTEX_SHADER = `
 varying vec3 vWorldPos;
-uniform vec2 uCursorXZ;
-uniform float uCursorActive;
-uniform float uLensStrength;
-uniform float uLensRadius;
-uniform float uLensSign;
+${FLOOR_LENS_UNIFORMS_GLSL}
 
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
-
-  if (uCursorActive > 0.001) {
-    // Gaussian displacement around cursor
-    float dist = length(wp.xz - uCursorXZ);
-    float r = max(0.5, uLensRadius);
-    float gaussian = exp(-(dist * dist) / (2.0 * r * r));
-    float displacement = gaussian * uLensStrength * uCursorActive * uLensSign;
-    wp.y += displacement;
-  }
-
+  wp.y += computeFloorLensDisplacement(wp.xz);
   vWorldPos = wp.xyz;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
@@ -60,6 +54,15 @@ void main() {
 }
 `
 
+const FLOOR_BACKING_FRAGMENT_SHADER = `
+uniform vec3 uBackingColor;
+uniform float uOpacity;
+void main() {
+  gl_FragColor = vec4(uBackingColor, uOpacity);
+  #include <colorspace_fragment>
+}
+`
+
 export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
   theme,
   floorY = ABOUT_FLOOR_Y,
@@ -67,20 +70,39 @@ export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
   params = DEFAULT_MARBLES_PARAMS,
   skateparkActive = false,
 }) => {
-  const gridMatRef = useRef<THREE.ShaderMaterial>(null)
-  const backingMatRef = useRef<THREE.MeshBasicMaterial>(null)
   const cursorActiveRef = useRef(0)
 
-  const uniforms = useMemo(
-    () => ({
-      uColor: { value: new THREE.Color(theme.primary) },
-      uFadeExpansion: { value: skateparkActive ? 1.0 : 0.0 },
-      uCursorXZ: { value: new THREE.Vector2(0, 0) },
-      uCursorActive: { value: 0 },
-      uLensStrength: { value: params.floorLensStrength },
-      uLensRadius: { value: params.floorLensRadius },
-      uLensSign: { value: params.floorLensMode === 'concave' ? -1.0 : 1.0 },
-    }),
+  const gridMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: FLOOR_VERTEX_SHADER,
+        fragmentShader: FLOOR_FRAGMENT_SHADER,
+        uniforms: {
+          uColor: { value: new THREE.Color(theme.primary) },
+          uFadeExpansion: { value: skateparkActive ? 1.0 : 0.0 },
+          ...createFloorLensUniforms(params),
+        },
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
+
+  const backingMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: FLOOR_VERTEX_SHADER,
+        fragmentShader: FLOOR_BACKING_FRAGMENT_SHADER,
+        uniforms: {
+          uBackingColor: { value: new THREE.Color('#15141a') },
+          uOpacity: { value: 0.85 },
+          ...createFloorLensUniforms(params),
+        },
+        transparent: true,
+        depthWrite: false,
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
@@ -106,47 +128,43 @@ export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
     }
 
     const gGeo = new THREE.BufferGeometry().setFromPoints(points)
-    const bGeo = new THREE.PlaneGeometry(halfW * 2, maxZ - minZ, 1, 1)
+    // Subdivide backing plane to match grid curvature so concave dips never occlude sunken marbles
+    const bGeo = new THREE.PlaneGeometry(halfW * 2, maxZ - minZ, 48, 42)
     bGeo.rotateX(-Math.PI / 2)
 
     return { gridGeo: gGeo, backingGeo: bGeo }
   }, [])
 
   useEffect(() => {
-    uniforms.uColor.value.set(theme.primary)
-    if (gridMatRef.current?.uniforms) {
-      gridMatRef.current.uniforms.uColor.value.set(theme.primary)
-    }
-  }, [theme.primary, uniforms])
+    ;(gridMat.uniforms.uColor.value as THREE.Color).set(theme.primary)
+  }, [theme.primary, gridMat])
 
   useEffect(() => {
-    const isOff = params.floorLensMode === 'off'
-    const sign = params.floorLensMode === 'concave' ? -1.0 : 1.0
-
-    uniforms.uLensStrength.value = isOff ? 0 : params.floorLensStrength
-    uniforms.uLensRadius.value = params.floorLensRadius
-    uniforms.uLensSign.value = sign
-
-    if (gridMatRef.current?.uniforms) {
-      gridMatRef.current.uniforms.uLensStrength.value = isOff ? 0 : params.floorLensStrength
-      gridMatRef.current.uniforms.uLensRadius.value = params.floorLensRadius
-      gridMatRef.current.uniforms.uLensSign.value = sign
-    }
-  }, [params.floorLensMode, params.floorLensStrength, params.floorLensRadius, uniforms])
+    syncFloorLensConfigUniforms(gridMat.uniforms, params)
+    syncFloorLensConfigUniforms(backingMat.uniforms, params)
+  }, [
+    params,
+    params.floorLensMode,
+    params.floorLensStrength,
+    params.floorLensRadius,
+    params.floorGravityWellStrength,
+    gridMat,
+    backingMat,
+  ])
 
   useEffect(() => {
     return () => {
       gridGeo.dispose()
       backingGeo.dispose()
-      gridMatRef.current?.dispose()
-      backingMatRef.current?.dispose()
+      gridMat.dispose()
+      backingMat.dispose()
     }
-  }, [gridGeo, backingGeo])
+  }, [gridGeo, backingGeo, gridMat, backingMat])
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
     const cursor = floorCursorRef?.current
-    const isActive = cursor?.active && params.floorLensMode !== 'off'
+    const isActive = Boolean(cursor?.active) && params.floorLensMode !== 'off'
     const targetCursor = isActive ? 1 : 0
     if (Math.abs(targetCursor - cursorActiveRef.current) > 0.0005) {
       cursorActiveRef.current = THREE.MathUtils.damp(
@@ -159,48 +177,44 @@ export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
       cursorActiveRef.current = targetCursor
     }
 
-    if (gridMatRef.current?.uniforms) {
-      const targetFade = skateparkActive ? 1.0 : 0.0
-      const curFade = gridMatRef.current.uniforms.uFadeExpansion.value
-      if (Math.abs(targetFade - curFade) > 0.0005) {
-        gridMatRef.current.uniforms.uFadeExpansion.value = THREE.MathUtils.damp(
-          curFade,
-          targetFade,
-          5,
-          dt
-        )
-      } else {
-        gridMatRef.current.uniforms.uFadeExpansion.value = targetFade
-      }
-      gridMatRef.current.uniforms.uCursorActive.value = cursorActiveRef.current
-      if (cursor && isActive) {
-        gridMatRef.current.uniforms.uCursorXZ.value.set(cursor.x, cursor.z)
-      }
+    if (cursor) {
+      cursor.intensity = cursorActiveRef.current
     }
+
+    const targetFade = skateparkActive ? 1.0 : 0.0
+    const curFade = gridMat.uniforms.uFadeExpansion.value as number
+    if (Math.abs(targetFade - curFade) > 0.0005) {
+      gridMat.uniforms.uFadeExpansion.value = THREE.MathUtils.damp(curFade, targetFade, 5, dt)
+    } else {
+      gridMat.uniforms.uFadeExpansion.value = targetFade
+    }
+
+    const updateXZ = Boolean(cursor && isActive)
+    syncFloorLensFrameUniforms(
+      gridMat.uniforms,
+      cursorActiveRef.current,
+      cursor?.x ?? 0,
+      cursor?.z ?? 0,
+      updateXZ
+    )
+    syncFloorLensFrameUniforms(
+      backingMat.uniforms,
+      cursorActiveRef.current,
+      cursor?.x ?? 0,
+      cursor?.z ?? 0,
+      updateXZ
+    )
   })
 
   return (
     <group position={[0, floorY, 0]} data-testid="marbles-mesh-floor">
-      <mesh geometry={backingGeo} position={[0, -0.005, -4]} renderOrder={0}>
-        <meshBasicMaterial
-          ref={backingMatRef}
-          color="#15141a"
-          transparent={true}
-          opacity={0.85}
-          depthWrite={false}
-        />
-      </mesh>
-      <lineSegments geometry={gridGeo} renderOrder={1}>
-        <shaderMaterial
-          ref={gridMatRef}
-          vertexShader={FLOOR_VERTEX_SHADER}
-          fragmentShader={FLOOR_FRAGMENT_SHADER}
-          uniforms={uniforms}
-          transparent={true}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </lineSegments>
+      <mesh
+        geometry={backingGeo}
+        material={backingMat}
+        position={[0, -0.005, -4]}
+        renderOrder={0}
+      />
+      <lineSegments geometry={gridGeo} material={gridMat} renderOrder={1} />
     </group>
   )
 })

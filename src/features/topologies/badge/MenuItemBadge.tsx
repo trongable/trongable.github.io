@@ -11,13 +11,20 @@ import { TextBadge } from '@/features/topologies/badge/TextBadge'
 export { ANGEL_FRAMES, DCHC_FRAMES }
 export type { MenuItemBadgeProps }
 
-export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
+interface StandardMenuBadgeProps extends MenuItemBadgeProps {
+  effectiveContainer: AngelContainerStyle
+  effectiveShowDistance: boolean
+  effectiveMetric: DistanceMetric
+  effectiveShowCoords: boolean
+  effectiveCoordFrame: CoordFrame
+}
+
+const StandardMenuBadge: React.FC<StandardMenuBadgeProps> = ({
   label,
   path,
   kind,
   imageUrl,
   imageFrames,
-  containerStyle,
   position,
   scale = 1,
   opacity = 1,
@@ -25,30 +32,16 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
   isHovered,
   isExpanded,
   isGlitching = false,
-  isPaused = false,
   theme,
-  showDistance,
-  distanceMetric,
-  showCoordinates,
-  coordFrame,
   vertexTag,
   onSelect,
   onHover,
+  effectiveContainer,
+  effectiveShowDistance,
+  effectiveMetric,
+  effectiveShowCoords,
+  effectiveCoordFrame,
 }) => {
-  const { containerStyle: globalContainerStyle } = useAngelContainer()
-  const effectiveContainer: AngelContainerStyle = containerStyle ?? globalContainerStyle ?? 'capsule'
-  const {
-    showDistance: globalShowDistance,
-    distanceMetric: globalMetric,
-    showCoordinates: globalShowCoords,
-    coordFrame: globalCoordFrame,
-  } = useDebugDistance()
-
-  const effectiveShowDistance = showDistance ?? globalShowDistance ?? false
-  const effectiveMetric: DistanceMetric = distanceMetric ?? globalMetric ?? 'euclid'
-  const effectiveShowCoords = showCoordinates ?? globalShowCoords ?? true
-  const effectiveCoordFrame: CoordFrame = coordFrame ?? globalCoordFrame ?? 'view'
-
   const primaryColorHex = theme?.primary ?? '#e2f872'
   const highlightColorHex = theme?.highlight ?? '#f5ff9e'
 
@@ -134,26 +127,6 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
     )
   }
 
-  if (kind === 'marble') {
-    return (
-      <MarbleBadge
-        path={path}
-        position={position}
-        scale={scale}
-        opacity={opacity}
-        normalizedDepth={normalizedDepth}
-        isHovered={isHovered}
-        isExpanded={isExpanded}
-        isGlitching={isGlitching}
-        isPaused={isPaused}
-        theme={theme}
-        effectiveMetric={effectiveMetric}
-        onSelect={onSelect}
-        onHover={onHover}
-      />
-    )
-  }
-
   if (isImageBadge) {
     return (
       <ImageBadge
@@ -198,6 +171,54 @@ export const MenuItemBadge: React.FC<MenuItemBadgeProps> = ({
       onClick={handleBadgeClick}
       onPointerOver={handleBadgePointerOver}
       onPointerOut={handleBadgePointerOut}
+    />
+  )
+}
+
+export const MenuItemBadge: React.FC<MenuItemBadgeProps> = (props) => {
+  const { containerStyle: globalContainerStyle } = useAngelContainer()
+  const effectiveContainer: AngelContainerStyle =
+    props.containerStyle ?? globalContainerStyle ?? 'capsule'
+  const {
+    showDistance: globalShowDistance,
+    distanceMetric: globalMetric,
+    showCoordinates: globalShowCoords,
+    coordFrame: globalCoordFrame,
+  } = useDebugDistance()
+
+  const effectiveShowDistance = props.showDistance ?? globalShowDistance ?? false
+  const effectiveMetric: DistanceMetric = props.distanceMetric ?? globalMetric ?? 'euclid'
+  const effectiveShowCoords = props.showCoordinates ?? globalShowCoords ?? true
+  const effectiveCoordFrame: CoordFrame = props.coordFrame ?? globalCoordFrame ?? 'view'
+
+  if (props.kind === 'marble' && !effectiveShowDistance) {
+    return (
+      <MarbleBadge
+        path={props.path}
+        position={props.position}
+        scale={props.scale}
+        opacity={props.opacity}
+        normalizedDepth={props.normalizedDepth}
+        isHovered={props.isHovered}
+        isExpanded={props.isExpanded}
+        isGlitching={props.isGlitching}
+        isPaused={props.isPaused}
+        theme={props.theme}
+        effectiveMetric={effectiveMetric}
+        onSelect={props.onSelect}
+        onHover={props.onHover}
+      />
+    )
+  }
+
+  return (
+    <StandardMenuBadge
+      {...props}
+      effectiveContainer={effectiveContainer}
+      effectiveShowDistance={effectiveShowDistance}
+      effectiveMetric={effectiveMetric}
+      effectiveShowCoords={effectiveShowCoords}
+      effectiveCoordFrame={effectiveCoordFrame}
     />
   )
 }

@@ -23,7 +23,7 @@ flowchart TD
         Dispatcher --> Guide["ProceduralGuide + guideGeometry"]
         Dispatcher --> Badge["MenuItemBadge + features/angel/AngelContainers"]
         Home --> HomeHUD["HomeHudOverlay + HomeScreenReaderNav"]
-        Home --> HomeHooks["useGlitchScheduler + useHomeCamera + useHomeQuerySync + useHomeConsoleCommands"]
+        Home --> HomeHooks["useHomeCamera + useHomeInteraction + useHomeQuerySync + useHomeConsoleCommands"]
         Home --> TunerHome["features/tuner (Tuner, CompactInspectDock, TunerGeometryTab, TunerVfxTab)"]
     end
 

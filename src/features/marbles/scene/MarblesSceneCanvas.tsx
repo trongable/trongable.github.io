@@ -5,6 +5,7 @@ import type { ThemeColor } from '@/context/ThemeContext'
 import type { MarbleSpec } from '@/features/marbles/data/marblesData'
 import { MarblesSceneParams, DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
 import { FrameGovernor } from '@/features/scene/FrameGovernor'
+import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { FloorCursorState, MeshFloor } from '@/features/marbles/scene/MeshFloor'
 import { MarbleCascade } from '@/features/marbles/scene/MarbleCascade'
@@ -246,6 +247,8 @@ const MarblesSceneContent: React.FC<{
           theme={theme}
           floorY={ABOUT_FLOOR_Y}
           isPaused={isPaused}
+          floorCursorRef={floorCursorRef}
+          params={marblesParams}
         />
       )}
       <MarbleCascade
@@ -285,11 +288,7 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
   onSkyHorizonChange,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
-  const frameloopMode = isSleeping
-    ? 'never'
-    : isPaused || targetFps !== null
-      ? 'demand'
-      : 'always'
+  const frameloopMode = resolveCanvasFrameloop(isSleeping, isPaused, targetFps)
 
   useMarblesPinchGesture({
     containerRef,
