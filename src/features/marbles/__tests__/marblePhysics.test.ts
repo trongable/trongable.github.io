@@ -539,4 +539,45 @@ describe('marblePhysics', () => {
 
     expect(bodiesConvex[0].y).toBeGreaterThan(flatRampY + 0.55)
   })
+
+  it('lets sleeping marbles roll smoothly without premature sleep-latch braking when woken by a gravity well', () => {
+    const bodies = createMarbleStates([MARBLE_SPECS[0]])
+    const b = bodies[0]
+    b.x = -0.7
+    b.z = 1.5
+    b.y = ABOUT_FLOOR_Y + b.radius
+    b.vx = 0
+    b.vy = 0
+    b.vz = 0
+    b.hasJoinedPile = true
+    b.isSleeping = true
+
+    // Brief concave pulse pulls the marble toward the cursor, then cursor leaves so it coasts across the floor
+    for (let i = 0; i < 12; i++) {
+      stepMarblePhysics(bodies, 1 / 60, {
+        floorY: ABOUT_FLOOR_Y,
+        cursorWorldX: 0.4,
+        cursorWorldZ: 1.5,
+        cursorActive: true,
+        gravityWellStrength: 8.0,
+        gravityWellRadius: 2.0,
+        gravityWellSign: 1,
+        floorLensMode: 'concave',
+        floorLensStrength: 0.55,
+        floorLensIntensity: 1,
+      })
+    }
+
+    const xAfterPulse = b.x
+    const speedAfterPulse = Math.hypot(b.vx, b.vz)
+    expect(speedAfterPulse).toBeGreaterThan(0.5)
+
+    // Coast for 1 full second with no cursor active: marble keeps rolling smoothly (> 40% distance beyond pulse)
+    for (let i = 0; i < 60; i++) {
+      stepMarblePhysics(bodies, 1 / 60, { floorY: ABOUT_FLOOR_Y })
+    }
+
+    expect(b.x - xAfterPulse).toBeGreaterThan(0.35)
+    expect(b.isSleeping).toBe(false)
+  })
 })

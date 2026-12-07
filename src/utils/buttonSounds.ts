@@ -1,8 +1,14 @@
-import { load, press, setPath } from 'button-sounds'
+import { useCallback, useRef } from 'react'
+import { load, setPath } from 'button-sounds'
+import { useButtonSounds, type SoundName, type WireUpOptions } from 'button-sounds/react'
+import { useSound } from '@/context/SoundContext'
 
 const rawBase = import.meta.env.BASE_URL || '/'
 const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`
 export const BUTTON_SOUNDS_BASE_PATH = `${normalizedBase}sounds/btn`
+
+export const DEFAULT_SOUND_VOLUME = 0.45
+export const DEFAULT_PITCH_VARIATION = 0.1
 
 setPath(BUTTON_SOUNDS_BASE_PATH)
 
@@ -25,23 +31,54 @@ export function preloadUiSounds(): void {
   try {
     load('hi75-medium')
     load('tonal-on')
+    load('hi75-knob')
   } catch {
     // Ignore audio initialization failures in restricted environments
   }
 }
 
-function triggerButtonSound(name: 'hi75-medium' | 'tonal-on', volume = 0.45): void {
-  if (!canUseWebAudioRuntime()) return
-  try {
-    press(name, { volume })
-  } catch {
-    // Ignore playback errors (e.g. blocked autoplay or headless environments)
-  }
+export interface WrappedButtonSoundsOptions extends Omit<WireUpOptions, 'pitchVariation'> {
+  pitchVariation?: WireUpOptions['pitchVariation']
 }
 
 /**
- * Plays the tactile mechanical switch sound when clicking any badge on the Home scene.
+ * Unified wrapper around `useButtonSounds` that enforces `pitchVariation: 0.1`
+ * and checks the global mute/unmute sound toggle before playing any button sound.
  */
-export function playBadgeClickSound(): void {
-  triggerButtonSound('hi75-medium', 0.45)
+export function useWrappedButtonSounds(
+  name: SoundName,
+  options: WrappedButtonSoundsOptions = {}
+): {
+  play: () => void
+  triggerRef: React.RefObject<HTMLButtonElement | null>
+} {
+  const { isMuted } = useSound()
+  const isMutedRef = useRef(isMuted)
+  isMutedRef.current = isMuted
+
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const nullRef = useRef<HTMLButtonElement | null>(null)
+  if (!triggerRef.current && typeof document !== 'undefined') {
+    triggerRef.current = document.createElement('button')
+  }
+
+  const volume = options.volume ?? DEFAULT_SOUND_VOLUME
+  const pitchVariation = options.pitchVariation ?? DEFAULT_PITCH_VARIATION
+
+  useButtonSounds(isMuted ? nullRef : triggerRef, name, {
+    ...options,
+    volume: isMuted ? 0 : volume,
+    pitchVariation,
+  })
+
+  const play = useCallback(() => {
+    if (isMutedRef.current) return
+    try {
+      triggerRef.current?.dispatchEvent(new Event('pointerdown'))
+    } catch {
+      // Ignore playback errors in restricted environments
+    }
+  }, [])
+
+  return { play, triggerRef }
 }

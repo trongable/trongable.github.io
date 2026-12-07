@@ -14,6 +14,7 @@ import {
 } from '@/features/gallery/data/galleryTunerConfig'
 import { Tuner } from '@/features/tuner/Tuner'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
+import { preloadUiSounds } from '@/utils/buttonSounds'
 import { preloadAndDecodeImage } from '@/utils/imagePreload'
 
 export const GalleryPage: React.FC = () => {
@@ -59,6 +60,10 @@ export const GalleryPage: React.FC = () => {
     ]
   )
   const transitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    preloadUiSounds()
+  }, [])
 
   // Sync with URL query parameter ?item=<id> or ?v=<id> if present on initial load
   useEffect(() => {

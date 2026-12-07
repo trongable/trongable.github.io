@@ -36,26 +36,52 @@ export function buildRampGeometries(ramp: RampSpec): RampGeometries {
   const wirePoints: THREE.Vector3[] = []
 
   const stripHalfW = hw * 0.64
+  const deckXs = [
+    -hw,
+    -stripHalfW,
+    -stripHalfW * 0.5,
+    0,
+    stripHalfW * 0.5,
+    stripHalfW,
+    hw,
+  ]
+  const stripXs = [-stripHalfW, -stripHalfW * 0.5, 0, stripHalfW * 0.5, stripHalfW]
+  const deckCols = deckXs.length
+  const stripCols = stripXs.length
 
   for (let i = 0; i <= segs; i++) {
     const u = i / segs
     const z = -hl + u * ramp.length
     const y = evaluateRampHeight(ramp, u)
-    deckPositions.push(-hw, y, z, hw, y, z)
+    for (let c = 0; c < deckCols; c++) {
+      deckPositions.push(deckXs[c], y, z)
+    }
 
-    const stripY = y + 0.012
+    const stripY = y + 0.022
     const stripV = Math.max(0, Math.min(1, (u - 0.04) / 0.92))
-    stripPositions.push(-stripHalfW, stripY, z, stripHalfW, stripY, z)
-    stripUvs.push(0, stripV, 1, stripV)
+    for (let c = 0; c < stripCols; c++) {
+      const sx = stripXs[c]
+      const su = (sx + stripHalfW) / (2 * stripHalfW)
+      stripPositions.push(sx, stripY, z)
+      stripUvs.push(su, stripV)
+    }
   }
 
   for (let i = 0; i < segs; i++) {
-    const a = i * 2
-    const b = i * 2 + 1
-    const c = (i + 1) * 2
-    const d = (i + 1) * 2 + 1
-    deckIndices.push(a, c, b, b, c, d)
-    stripIndices.push(a, c, b, b, c, d)
+    for (let c = 0; c < deckCols - 1; c++) {
+      const a = i * deckCols + c
+      const b = a + 1
+      const cIdx = (i + 1) * deckCols + c
+      const d = cIdx + 1
+      deckIndices.push(a, cIdx, b, b, cIdx, d)
+    }
+    for (let c = 0; c < stripCols - 1; c++) {
+      const a = i * stripCols + c
+      const b = a + 1
+      const cIdx = (i + 1) * stripCols + c
+      const d = cIdx + 1
+      stripIndices.push(a, cIdx, b, b, cIdx, d)
+    }
 
     const u0 = i / segs
     const u1 = (i + 1) / segs

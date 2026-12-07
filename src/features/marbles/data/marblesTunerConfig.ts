@@ -37,10 +37,10 @@ export const DEFAULT_MARBLES_PARAMS: MarblesSceneParams = {
   marbleGravity: 9.8,
   marbleRestitution: 0.50,
   marblePileStopZ: 2.28,
-  floorLensMode: 'convex',
+  floorLensMode: 'concave',
   floorLensStrength: 0.55,
-  floorLensRadius: 2.8,
-  floorGravityWellStrength: 4.5,
+  floorLensRadius: 2.0,
+  floorGravityWellStrength: 8.0,
 }
 
 export const MARBLES_PARAM_BOUNDS = {

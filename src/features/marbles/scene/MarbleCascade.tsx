@@ -16,11 +16,22 @@ import {
 import type { AcceleratorPadSpec, RampSpec } from '@/features/marbles/math/marbleSkatepark'
 import type { FloorCursorState } from '@/features/marbles/scene/MeshFloor'
 import { useMarbleTiltSensor } from '@/features/marbles/hooks/useMarbleTiltSensor'
-import { useButtonSounds } from 'button-sounds/react'
+import { POV_BULLET_TIME_SCALE } from '@/features/marbles/hooks/useMarblePovOrbit'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
-import '@/utils/buttonSounds'
+import { useWrappedButtonSounds } from '@/utils/buttonSounds'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import { MarbleMeshSlot } from '@/features/marbles/scene/MarbleMeshSlot'
+
+export interface MarblePovTelemetry {
+  index: number | null
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  radius: number
+}
 
 export interface MarbleCascadeProps {
   theme: ThemeColor
@@ -35,6 +46,11 @@ export interface MarbleCascadeProps {
   mayhemMode?: boolean
   ramps?: RampSpec[]
   acceleratorPads?: AcceleratorPadSpec[]
+  focusedMarbleIndex?: number | null
+  isBulletTime?: boolean
+  povTelemetryRef?: React.RefObject<MarblePovTelemetry>
+  wasOrbitDragRef?: React.RefObject<boolean>
+  onSelectPovMarble?: (idx: number) => void
   onTriggerMayhem?: () => void
 }
 
@@ -75,6 +91,11 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   mayhemMode = false,
   ramps,
   acceleratorPads,
+  focusedMarbleIndex = null,
+  isBulletTime = false,
+  povTelemetryRef,
+  wasOrbitDragRef,
+  onSelectPovMarble,
   onTriggerMayhem,
 }) => {
   const { gl } = useThree()
@@ -95,14 +116,25 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   const prevGlitchingRef = useRef<boolean>(false)
   const glitchFrameElapsedRef = useRef<number>(0)
   const tiltRef = useMarbleTiltSensor(!isPaused)
-  const marbleSoundTriggerRef = useRef<HTMLButtonElement | null>(null)
-  if (!marbleSoundTriggerRef.current && typeof document !== 'undefined') {
-    marbleSoundTriggerRef.current = document.createElement('button')
-  }
-  useButtonSounds(marbleSoundTriggerRef, 'tonal-on', { volume: 0.45, pitchVariation: 0.1 })
+  const timeScaleRef = useRef(1.0)
+  const pendingTapRef = useRef<{ idx: number; x: number; y: number } | null>(null)
+  const lastPointerTapRef = useRef<{ idx: number; at: number }>({ idx: -1, at: -Infinity })
+  const { play: playMarbleSound } = useWrappedButtonSounds('tonal-on')
 
-  const interactionStateRef = useRef({ isPaused, mayhemMode, onTriggerMayhem })
-  interactionStateRef.current = { isPaused, mayhemMode, onTriggerMayhem }
+  const interactionStateRef = useRef({
+    isPaused,
+    mayhemMode,
+    focusedMarbleIndex,
+    onSelectPovMarble,
+    onTriggerMayhem,
+  })
+  interactionStateRef.current = {
+    isPaused,
+    mayhemMode,
+    focusedMarbleIndex,
+    onSelectPovMarble,
+    onTriggerMayhem,
+  }
 
   const handleSlotMeshMount = useCallback((idx: number, el: THREE.Mesh | null) => {
     meshRefs.current[idx] = el
@@ -113,20 +145,91 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   const handleSlotTexMount = useCallback((idx: number, tex: THREE.Texture | null) => {
     slotTexturesRef.current[idx] = tex
   }, [])
-  const handleSlotKnock = useCallback((idx: number, e: ThreeEvent<PointerEvent>) => {
-    const state = interactionStateRef.current
-    if (state.isPaused) return
-    e.stopPropagation()
-    marbleSoundTriggerRef.current?.dispatchEvent(new Event('pointerdown'))
-    knockMarble(bodiesRef.current, idx, e.point)
-    if (!state.mayhemMode) {
+  const commitPovSelection = useCallback(
+    (idx: number) => {
+      playMarbleSound()
+      const b = bodiesRef.current[idx]
+      if (b && povTelemetryRef?.current) {
+        povTelemetryRef.current.index = idx
+        povTelemetryRef.current.x = b.x
+        povTelemetryRef.current.y = b.y
+        povTelemetryRef.current.z = b.z
+        povTelemetryRef.current.vx = b.vx
+        povTelemetryRef.current.vy = b.vy
+        povTelemetryRef.current.vz = b.vz
+        povTelemetryRef.current.radius = b.radius
+      }
+      interactionStateRef.current.onSelectPovMarble?.(idx)
+    },
+    [playMarbleSound, povTelemetryRef]
+  )
+
+  const handleSlotKnock = useCallback(
+    (idx: number, e: ThreeEvent<PointerEvent>) => {
+      const state = interactionStateRef.current
+      if (state.isPaused) return
+      e.stopPropagation()
+      if (state.mayhemMode) {
+        pendingTapRef.current = {
+          idx,
+          x: e.nativeEvent?.clientX ?? 0,
+          y: e.nativeEvent?.clientY ?? 0,
+        }
+        return
+      }
+      playMarbleSound()
+      knockMarble(bodiesRef.current, idx, e.point)
       marbleClickCountRef.current += 1
       if (marbleClickCountRef.current >= 3) {
         marbleClickCountRef.current = 0
         state.onTriggerMayhem?.()
       }
+    },
+    [playMarbleSound]
+  )
+
+  const handleSlotSelect = useCallback(
+    (idx: number, e: ThreeEvent<MouseEvent>) => {
+      const state = interactionStateRef.current
+      if (state.isPaused || !state.mayhemMode) return
+      if (wasOrbitDragRef?.current) return
+      e.stopPropagation()
+      // Avoid double-triggering if pointerup already committed this exact marble tap
+      if (
+        lastPointerTapRef.current.idx === idx &&
+        performance.now() - lastPointerTapRef.current.at < 80
+      ) {
+        lastPointerTapRef.current.at = -Infinity
+        return
+      }
+      commitPovSelection(idx)
+    },
+    [commitPovSelection, wasOrbitDragRef]
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const handleWindowPointerUp = (e: PointerEvent) => {
+      const pending = pendingTapRef.current
+      pendingTapRef.current = null
+      if (!pending) return
+      const state = interactionStateRef.current
+      if (state.isPaused || !state.mayhemMode || wasOrbitDragRef?.current) return
+      const dist = Math.hypot((e.clientX ?? 0) - pending.x, (e.clientY ?? 0) - pending.y)
+      if (dist >= 6) return
+      lastPointerTapRef.current = { idx: pending.idx, at: performance.now() }
+      commitPovSelection(pending.idx)
     }
-  }, [])
+    const handleWindowPointerCancel = () => {
+      pendingTapRef.current = null
+    }
+    window.addEventListener('pointerup', handleWindowPointerUp)
+    window.addEventListener('pointercancel', handleWindowPointerCancel)
+    return () => {
+      window.removeEventListener('pointerup', handleWindowPointerUp)
+      window.removeEventListener('pointercancel', handleWindowPointerCancel)
+    }
+  }, [commitPovSelection, wasOrbitDragRef])
 
   useEffect(() => {
     if (lastDropTriggerRef.current !== dropTrigger || bodiesRef.current.length !== specs.length) {
@@ -194,13 +297,18 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
 
   useFrame((_, delta) => {
     const bodies = bodiesRef.current
+    const rawDt = Math.min(Math.max(delta, 0), 0.05)
 
     if (!isPaused) {
+      const targetTimeScale = mayhemMode && isBulletTime ? POV_BULLET_TIME_SCALE : 1.0
+      timeScaleRef.current = THREE.MathUtils.damp(timeScaleRef.current, targetTimeScale, 8, rawDt)
+      const simDelta = rawDt * timeScaleRef.current
+
       const tilt = tiltRef.current
       const shakeImpulseY = tilt.shakeImpulseY
       tilt.shakeImpulseY = 0
 
-      stepMarblePhysics(bodies, delta, {
+      stepMarblePhysics(bodies, simDelta, {
         floorY,
         laneHalfWidth,
         gravity: params.marbleGravity,
@@ -222,6 +330,22 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
         ramps,
         acceleratorPads,
       })
+    }
+
+    if (povTelemetryRef?.current) {
+      if (focusedMarbleIndex !== null && bodies[focusedMarbleIndex]) {
+        const fb = bodies[focusedMarbleIndex]
+        povTelemetryRef.current.index = focusedMarbleIndex
+        povTelemetryRef.current.x = fb.x
+        povTelemetryRef.current.y = fb.y
+        povTelemetryRef.current.z = fb.z
+        povTelemetryRef.current.vx = fb.vx
+        povTelemetryRef.current.vy = fb.vy
+        povTelemetryRef.current.vz = fb.vz
+        povTelemetryRef.current.radius = fb.radius
+      } else {
+        povTelemetryRef.current.index = null
+      }
     }
 
     const glitchBurstActive = isGlitching && !isPaused && !isReducedMotionEnabled()
@@ -324,6 +448,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
           onMatMount={handleSlotMatMount}
           onTexMount={handleSlotTexMount}
           onKnockSlot={handleSlotKnock}
+          onSelectSlot={handleSlotSelect}
         />
       ))}
     </group>

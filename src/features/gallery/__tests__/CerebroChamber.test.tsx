@@ -1,10 +1,19 @@
+import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as THREE from 'three'
 import { render, screen, fireEvent, act } from '@testing-library/react'
+
+vi.mock('button-sounds/react', () => ({
+  useButtonSounds: vi.fn(),
+}))
+
+import { useButtonSounds } from 'button-sounds/react'
 import { CerebroChamber } from '@/features/gallery/chamber/CerebroChamber'
 import { VIDEOS_DATA, GALLERY_DATA } from '@/features/gallery/data/galleryData'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
 import { ThemeProvider } from '@/context/ThemeContext'
+import { SoundProvider } from '@/context/SoundContext'
+import { SoundToggle } from '@/components/SoundToggle'
 import { clearFrameRegistry, runFrames, setMockThreeState, currentThreeState } from '@/testUtils/r3fTestUtils'
 import { resetHapticCooldown } from '@/utils/haptics'
 
@@ -621,6 +630,16 @@ describe('CerebroChamber Component', () => {
   it('triggers haptic feedback when reticle switches to a new thumbnail after initial mount', () => {
     vi.useFakeTimers()
     resetHapticCooldown()
+    const knobSpy = vi.fn()
+    vi.mocked(useButtonSounds).mockImplementation((ref) => {
+      React.useEffect(() => {
+        const el = ref.current
+        if (!el) return
+        el.addEventListener('pointerdown', knobSpy)
+        return () => el.removeEventListener('pointerdown', knobSpy)
+      }, [ref])
+    })
+
     const vibrateMock = vi.fn().mockReturnValue(true)
     Object.defineProperty(navigator, 'vibrate', {
       value: vibrateMock,
@@ -631,24 +650,36 @@ describe('CerebroChamber Component', () => {
     try {
       render(
         <ThemeProvider>
-          <CerebroChamber activeVideo={null} onSelectVideo={vi.fn()} />
+          <SoundProvider>
+            <SoundToggle />
+            <CerebroChamber activeVideo={null} onSelectVideo={vi.fn()} />
+          </SoundProvider>
         </ThemeProvider>
       )
 
-      // Initial frame establishes center-gaze reticle without firing haptics
+      expect(useButtonSounds).toHaveBeenCalledWith(
+        expect.objectContaining({ current: expect.any(HTMLButtonElement) }),
+        'hi75-knob',
+        expect.objectContaining({ volume: 0.25, pitchVariation: 0.1 })
+      )
+
+      // Initial frame establishes center-gaze reticle without firing haptics or knob sound
       act(() => {
         runFrames(2, 0.016)
       })
       expect(vibrateMock).not.toHaveBeenCalled()
+      expect(knobSpy).not.toHaveBeenCalled()
 
       // Touch pointerOver is ignored so touch dragging doesn't double-fire haptics
       const firstMesh = screen.getByTestId(`curved-video-mesh-${VIDEOS_DATA[0].id}`)
       fireEvent.pointerOver(firstMesh, { pointerType: 'touch' })
       expect(vibrateMock).not.toHaveBeenCalled()
+      expect(knobSpy).not.toHaveBeenCalled()
 
-      // Hovering a different panel with mouse triggers a single haptic tick
+      // Hovering a different panel with mouse triggers a single haptic tick + hi75-knob sound
       fireEvent.pointerOver(firstMesh, { pointerType: 'mouse' })
       expect(vibrateMock).toHaveBeenCalledWith(12)
+      expect(knobSpy).toHaveBeenCalledTimes(1)
       const countAfterFirstHover = vibrateMock.mock.calls.length
 
       // Advance past 80ms cooldown, then hover a second distinct panel
@@ -656,6 +687,13 @@ describe('CerebroChamber Component', () => {
       const secondMesh = screen.getByTestId(`curved-video-mesh-${VIDEOS_DATA[1].id}`)
       fireEvent.pointerOver(secondMesh, { pointerType: 'mouse' })
       expect(vibrateMock.mock.calls.length).toBeGreaterThan(countAfterFirstHover)
+      expect(knobSpy).toHaveBeenCalledTimes(2)
+
+      // Mute sound toggle -> haptic still triggers, hi75-knob stays silent
+      fireEvent.click(screen.getByTestId('sound-toggle-button'))
+      vi.advanceTimersByTime(100)
+      fireEvent.pointerOver(firstMesh, { pointerType: 'mouse' })
+      expect(knobSpy).toHaveBeenCalledTimes(2)
     } finally {
       vi.useRealTimers()
       Reflect.deleteProperty(navigator, 'vibrate')

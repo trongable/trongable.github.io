@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 export interface UseMarblesPinchGestureOptions {
   containerRef: React.RefObject<HTMLDivElement | null>
   isPaused?: boolean
+  isDisabled?: boolean
   onPinchOut: () => void
   onPinchIn: () => void
 }
@@ -22,6 +23,7 @@ function getTwoPointerDistance(pointers: Map<number, { x: number; y: number }>):
 export function useMarblesPinchGesture({
   containerRef,
   isPaused = false,
+  isDisabled = false,
   onPinchOut,
   onPinchIn,
 }: UseMarblesPinchGestureOptions) {
@@ -33,9 +35,11 @@ export function useMarblesPinchGesture({
   const onPinchOutRef = useRef(onPinchOut)
   const onPinchInRef = useRef(onPinchIn)
   const isPausedRef = useRef(isPaused)
+  const isDisabledRef = useRef(isDisabled)
   onPinchOutRef.current = onPinchOut
   onPinchInRef.current = onPinchIn
   isPausedRef.current = isPaused
+  isDisabledRef.current = isDisabled
 
   useEffect(() => {
     const container = containerRef.current
@@ -55,7 +59,7 @@ export function useMarblesPinchGesture({
       pt.x = e.clientX
       pt.y = e.clientY
 
-      if (activePointersRef.current.size < 2 || isPausedRef.current) return
+      if (activePointersRef.current.size < 2 || isPausedRef.current || isDisabledRef.current) return
 
       const dist = getTwoPointerDistance(activePointersRef.current)
       if (pinchBaseDistRef.current && pinchBaseDistRef.current > 0 && dist > 0) {
@@ -80,7 +84,7 @@ export function useMarblesPinchGesture({
     }
 
     const handleWheel = (e: WheelEvent) => {
-      if (isPausedRef.current) return
+      if (isPausedRef.current || isDisabledRef.current) return
       const target = e.target as HTMLElement | null
       if (target?.closest('[data-testid="geometry-tuner"]')) return
 

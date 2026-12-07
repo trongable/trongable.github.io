@@ -1,6 +1,8 @@
 import React, { Suspense, lazy } from 'react'
 import { RouterProvider, useRouter } from '@/routes/Router'
 import { ThemeProvider } from '@/context/ThemeContext'
+import { SoundProvider } from '@/context/SoundContext'
+import { SoundToggle } from '@/components/SoundToggle'
 import { TunerProvider } from '@/features/tuner/TunerContext'
 import { AngelContainerProvider } from '@/features/angel/AngelContainerContext'
 import { DebugDistanceProvider } from '@/context/DebugDistanceContext'
@@ -102,6 +104,7 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="relative w-full h-full min-h-dvh bg-[#1c1b22] text-[var(--theme-primary)] font-sans selection:bg-neutral-800">
+      <SoundToggle />
       {renderCurrentPage()}
     </div>
   )
@@ -112,14 +115,16 @@ export const App: React.FC = () => {
     <RootErrorBoundary>
       <RouterProvider>
         <ThemeProvider>
-          <TunerProvider>
-            <AngelContainerProvider>
-              <DebugDistanceProvider>
-                <AppContent />
-                <CyberTerminalLine />
-              </DebugDistanceProvider>
-            </AngelContainerProvider>
-          </TunerProvider>
+          <SoundProvider>
+            <TunerProvider>
+              <AngelContainerProvider>
+                <DebugDistanceProvider>
+                  <AppContent />
+                  <CyberTerminalLine />
+                </DebugDistanceProvider>
+              </AngelContainerProvider>
+            </TunerProvider>
+          </SoundProvider>
         </ThemeProvider>
       </RouterProvider>
     </RootErrorBoundary>

@@ -410,6 +410,6 @@ export function stepMarblePhysics(
 
   // Sleep latch: once a marble in the pile stays calm for SLEEP_SETTLE_SECONDS, lock it still
   if (!cfg.hasActiveTilt && !cfg.mayhemMode) {
-    updateSleepLatch(bodies, dt)
+    updateSleepLatch(bodies, dt, cfg)
   }
 }

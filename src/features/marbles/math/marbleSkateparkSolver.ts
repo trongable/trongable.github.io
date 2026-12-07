@@ -58,7 +58,7 @@ export function applyCursorGravityWell(
 
   const r = cfg.gravityWellRadius
   const gaussian = Math.exp(-(wdist * wdist) / (2 * r * r))
-  if (b.isSleeping && gaussian > 0.15) {
+  if (b.isSleeping && gaussian > 0.03) {
     wakeMarbleBody(b)
   }
   if (!b.isSleeping) {
@@ -157,8 +157,9 @@ export function resolveFloorContactAndDrive(
     return
   }
 
-  // Normal rolling friction once in or resting against the pile
-  const damp = Math.exp(-dt * 3.5)
+  // Smooth hard-floor rolling friction (lower during active gravity-well/lens rolling)
+  const rollingDrag = cfg.hasActiveWell || cfg.hasActiveFloorLens ? 0.45 : 1.15
+  const damp = Math.exp(-dt * rollingDrag)
   b.vx *= damp
   b.vz *= damp
 }

@@ -23,6 +23,7 @@ import {
 } from '@/features/gallery/data/galleryTunerConfig'
 import { useTheme } from '@/context/ThemeContext'
 import { triggerSelectionHaptic } from '@/utils/haptics'
+import { useWrappedButtonSounds } from '@/utils/buttonSounds'
 
 export interface CerebroChamberProps {
   activeVideo?: GalleryItem | null
@@ -76,6 +77,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   const effectiveReticleId = !isDimmed && params.focusReticles ? activeFocusId : null
   const hasSettledInitialReticleRef = useRef(false)
   const prevReticleIdRef = useRef<string | null>(null)
+  const { play: playKnobSound } = useWrappedButtonSounds('hi75-knob', { volume: 0.25 })
 
   useEffect(() => {
     if (isDimmed) return
@@ -88,10 +90,12 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
     }
     hasSettledInitialReticleRef.current = true
     if (effectiveReticleId && effectiveReticleId !== prevReticleIdRef.current) {
-      triggerSelectionHaptic()
+      if (triggerSelectionHaptic()) {
+        playKnobSound()
+      }
     }
     prevReticleIdRef.current = effectiveReticleId
-  }, [effectiveReticleId, isDimmed, hoveredId])
+  }, [effectiveReticleId, isDimmed, hoveredId, playKnobSound])
 
   const clearHover = useCallback(() => setHoveredId(null), [])
   const handleHoverChange = useCallback((id: string, hovered: boolean) => {

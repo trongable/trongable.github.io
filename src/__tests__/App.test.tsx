@@ -18,26 +18,30 @@ describe('App Component', () => {
     window.location.hash = ''
   })
 
-  it('renders HomePage on root path', () => {
+  it('renders HomePage and top-right sound toggle on root path', () => {
     render(<App />)
     expect(screen.getByTestId('welcome-trigger')).toBeInTheDocument()
+    expect(screen.getByTestId('sound-toggle-button')).toBeInTheDocument()
   })
 
-  it('renders AboutPage on #/about', () => {
+  it('renders AboutPage and sound toggle on #/about', () => {
     window.location.hash = '#/about'
     render(<App />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('about')
+    expect(screen.getByTestId('sound-toggle-button')).toBeInTheDocument()
   })
 
-  it('renders MarblesPage on #/marbles', () => {
+  it('renders MarblesPage and sound toggle on #/marbles', () => {
     window.location.hash = '#/marbles'
     render(<App />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('marbles')
+    expect(screen.getByTestId('sound-toggle-button')).toBeInTheDocument()
   })
 
-  it('renders MorePage on #/more', () => {
+  it('renders MorePage and sound toggle on #/more', () => {
     window.location.hash = '#/more'
     render(<App />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('more')
+    expect(screen.getByTestId('sound-toggle-button')).toBeInTheDocument()
   })
 })

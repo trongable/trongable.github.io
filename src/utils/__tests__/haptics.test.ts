@@ -20,18 +20,18 @@ describe('haptics utility', () => {
       writable: true,
     })
 
-    triggerSelectionHaptic(12)
+    expect(triggerSelectionHaptic(12)).toBe(true)
     expect(vibrateMock).toHaveBeenCalledTimes(1)
     expect(vibrateMock).toHaveBeenCalledWith(12)
 
     // Immediate second call within 80ms is suppressed
     vi.advanceTimersByTime(40)
-    triggerSelectionHaptic(12)
+    expect(triggerSelectionHaptic(12)).toBe(false)
     expect(vibrateMock).toHaveBeenCalledTimes(1)
 
     // After cooldown expires (>= 80ms), next pulse fires cleanly
     vi.advanceTimersByTime(45)
-    triggerSelectionHaptic(12)
+    expect(triggerSelectionHaptic(12)).toBe(true)
     expect(vibrateMock).toHaveBeenCalledTimes(2)
   })
 

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
+import { POV_BULLET_TIME_SCALE } from '@/features/marbles/hooks/useMarblePovOrbit'
 import {
   DEFAULT_MARBLES_PARAMS,
   MarblesSceneParams,
@@ -30,6 +31,7 @@ export interface SkateparkArenaProps {
   theme: ThemeColor
   floorY?: number
   isPaused?: boolean
+  isBulletTime?: boolean
   floorCursorRef?: React.RefObject<FloorCursorState>
   params?: MarblesSceneParams
 }
@@ -62,11 +64,13 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
   theme,
   floorY = ABOUT_FLOOR_Y,
   isPaused = false,
+  isBulletTime = false,
   floorCursorRef,
   params = DEFAULT_MARBLES_PARAMS,
 }) => {
   const arenaGroupRef = useRef<THREE.Group>(null)
   const scaleYRef = useRef(0.01)
+  const timeScaleRef = useRef(1.0)
 
   const padGeo = useMemo(() => {
     // Subdivided quad so booster pads curve cleanly across floor gravity wells
@@ -106,7 +110,14 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
     []
   )
   const deckMat = useMemo(
-    () => createSkateparkWarpMaterial('#17161e', { side: THREE.DoubleSide, params }),
+    () =>
+      createSkateparkWarpMaterial('#17161e', {
+        side: THREE.DoubleSide,
+        params,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
@@ -236,8 +247,11 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
       }
     }
     if (!isPaused) {
-      padMat.uniforms.uTime.value += dt
-      borderPadMat.uniforms.uTime.value += dt
+      const targetScale = isBulletTime ? POV_BULLET_TIME_SCALE : 1.0
+      timeScaleRef.current = THREE.MathUtils.damp(timeScaleRef.current, targetScale, 8, dt)
+      const simDt = dt * timeScaleRef.current
+      padMat.uniforms.uTime.value += simDt
+      borderPadMat.uniforms.uTime.value += simDt
     }
 
     const cursor = floorCursorRef?.current

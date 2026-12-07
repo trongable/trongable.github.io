@@ -14,7 +14,7 @@ import {
 import { useAngelContainer } from '@/features/angel/AngelContainerContext'
 import { useDebugDistance } from '@/context/DebugDistanceContext'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
-import { playBadgeClickSound, preloadUiSounds } from '@/utils/buttonSounds'
+import { preloadUiSounds, useWrappedButtonSounds } from '@/utils/buttonSounds'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import { useHomeCamera } from '@/pages/home/useHomeCamera'
 import { useHomeInteraction } from '@/pages/home/useHomeInteraction'
@@ -79,6 +79,7 @@ export const HomePage: React.FC = () => {
 
   const isAnimationPausedRef = useRef(isAnimationPaused)
   isAnimationPausedRef.current = isAnimationPaused
+  const { play: playBadgeClickSound } = useWrappedButtonSounds('hi75-medium')
 
   useEffect(() => {
     initializeRandomHomeTheme()

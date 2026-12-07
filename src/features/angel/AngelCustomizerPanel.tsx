@@ -70,7 +70,7 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
   return (
     <aside
       data-testid="angel-customizer-panel"
-      className="fixed bottom-0 inset-x-0 md:inset-x-auto md:right-6 md:top-6 md:bottom-6 md:w-80 z-30 flex flex-col bg-[#131217]/90 backdrop-blur-md border-t md:border border-[var(--theme-primary)]/30 md:rounded-xl text-[var(--theme-primary)] font-mono text-xs select-none max-h-[46dvh] md:max-h-none"
+      className="fixed bottom-0 inset-x-0 md:inset-x-auto md:right-6 md:top-14 md:bottom-6 md:w-80 z-30 flex flex-col bg-[#131217]/90 backdrop-blur-md border-t md:border border-[var(--theme-primary)]/30 md:rounded-xl text-[var(--theme-primary)] font-mono text-xs select-none max-h-[46dvh] md:max-h-none"
     >
       {/* Top Studio Controls */}
       <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--theme-primary)]/20">

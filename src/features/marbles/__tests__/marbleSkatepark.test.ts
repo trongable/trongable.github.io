@@ -7,6 +7,7 @@ import {
   evaluateRampSlope,
   generateSkateparkLayout,
 } from '../math/marbleSkatepark'
+import { buildRampGeometries } from '../math/skateparkGeometry'
 
 describe('marbleSkatepark', () => {
   it('generates a center square of 4 cardinal pads and inward-pointing border pads along all 4 walls', () => {
@@ -72,5 +73,39 @@ describe('marbleSkatepark', () => {
     expect(evaluateRampHeight(sample, 0)).toBe(0)
     expect(evaluateRampHeight(sample, 1)).toBeCloseTo(sample.height, 5)
     expect(evaluateRampSlope(sample, 1)).toBeGreaterThan(evaluateRampSlope(sample, 0.1))
+  })
+
+  it('subdivides ramp deck and chevron boost strip on a shared inner X grid to prevent convex lens occlusion', () => {
+    const layout = generateSkateparkLayout(1337)
+    const ramp = layout.ramps[0]
+    const built = buildRampGeometries(ramp)
+
+    const deckPos = built.deckGeo.getAttribute('position')
+    const stripPos = built.boostStripGeo.getAttribute('position')
+
+    // 13 length rows * 7 width columns for deck, 13 * 5 shared inner columns for strip
+    expect(deckPos.count).toBe(13 * 7)
+    expect(stripPos.count).toBe(13 * 5)
+
+    // Every boost strip vertex matches an exact (x, z) vertex on the deck with +0.022 vertical clearance
+    const deckLookup = new Map<string, number>()
+    for (let i = 0; i < deckPos.count; i++) {
+      const key = `${deckPos.getX(i).toFixed(5)},${deckPos.getZ(i).toFixed(5)}`
+      deckLookup.set(key, deckPos.getY(i))
+    }
+
+    for (let i = 0; i < stripPos.count; i++) {
+      const key = `${stripPos.getX(i).toFixed(5)},${stripPos.getZ(i).toFixed(5)}`
+      const deckY = deckLookup.get(key)
+      expect(deckY).toBeDefined()
+      expect(stripPos.getY(i) - deckY!).toBeCloseTo(0.022, 5)
+    }
+
+    built.deckGeo.dispose()
+    built.boostStripGeo.dispose()
+    built.sideWallsGeo.dispose()
+    built.backWallGeo.dispose()
+    built.wireGeo.dispose()
+    built.lipGeo.dispose()
   })
 })

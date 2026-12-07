@@ -8,12 +8,23 @@ import { FrameGovernor } from '@/features/scene/FrameGovernor'
 import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { FloorCursorState, MeshFloor } from '@/features/marbles/scene/MeshFloor'
-import { MarbleCascade } from '@/features/marbles/scene/MarbleCascade'
+import { MarbleCascade, MarblePovTelemetry } from '@/features/marbles/scene/MarbleCascade'
 import { SkateparkArena } from '@/features/marbles/scene/SkateparkArena'
 import { createPadMaterial } from '@/features/marbles/shaders/skateparkShaders'
 import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import { generateSkateparkLayout } from '@/features/marbles/math/marbleSkatepark'
 import { useMarblesPinchGesture } from '@/features/marbles/hooks/useMarblesPinchGesture'
+import {
+  MarblePovOrbitState,
+  POV_CAMERA_DISTANCE,
+  POV_DEFAULT_PITCH,
+  clampPovPitch,
+  computeLowerThirdLookTarget,
+  computeRubberBandPitch,
+  computeTravelBehindYaw,
+  unwrapShortestAngle,
+  useMarblePovOrbit,
+} from '@/features/marbles/hooks/useMarblePovOrbit'
 
 export interface MarblesSceneCanvasProps {
   theme: ThemeColor
@@ -28,6 +39,10 @@ export interface MarblesSceneCanvasProps {
   isArenaZoomed?: boolean
   isSkateparkActive?: boolean
   skateparkSeed?: number
+  focusedMarbleIndex?: number | null
+  isBulletTime?: boolean
+  onSelectPovMarble?: (idx: number) => void
+  onExitPov?: () => void
   onPinchOut?: () => void
   onPinchIn?: () => void
   onSkyHorizonChange?: (percentFromTop: number) => void
@@ -55,8 +70,20 @@ const MarblesCameraRig: React.FC<{
   isSkateparkActive: boolean
   isPaused: boolean
   aspect: number
+  focusedMarbleIndex: number | null
+  povTelemetryRef: React.RefObject<MarblePovTelemetry>
+  orbitRef: React.RefObject<MarblePovOrbitState>
   onSkyHorizonChange?: (percentFromTop: number) => void
-}> = ({ isArenaZoomed, isSkateparkActive, isPaused, aspect, onSkyHorizonChange }) => {
+}> = ({
+  isArenaZoomed,
+  isSkateparkActive,
+  isPaused,
+  aspect,
+  focusedMarbleIndex,
+  povTelemetryRef,
+  orbitRef,
+  onSkyHorizonChange,
+}) => {
   const { camera } = useThree()
   const lookAtRef = useRef(new THREE.Vector3(0, -0.55, -0.4))
   const targetPosRef = useRef(new THREE.Vector3(0, 0.35, 6.2))
@@ -64,6 +91,12 @@ const MarblesCameraRig: React.FC<{
   const lastHorizonPctRef = useRef<number>(-1)
   const delayRef = useRef(0)
   const prevZoomedRef = useRef(isArenaZoomed)
+  const prevFocusedRef = useRef<number | null>(null)
+  const povLagOffsetRef = useRef(new THREE.Vector3())
+  const povDistanceRef = useRef(POV_CAMERA_DISTANCE)
+  const povTargetFocusRef = useRef(new THREE.Vector3())
+  const povMarbleFocusRef = useRef(new THREE.Vector3())
+  const povLowerThirdWeightRef = useRef(0)
 
   const reportSkyHorizon = () => {
     if (!onSkyHorizonChange) return
@@ -91,6 +124,102 @@ const MarblesCameraRig: React.FC<{
   useFrame((_, delta) => {
     if (isPaused) return
     const dt = Math.min(delta, 0.05)
+
+    if (focusedMarbleIndex !== null) {
+      const telemetry = povTelemetryRef.current
+      const orbit = orbitRef.current
+      if (telemetry && orbit) {
+        const focusTargetY = telemetry.y + telemetry.radius * 0.35
+        povTargetFocusRef.current.set(telemetry.x, focusTargetY, telemetry.z)
+
+        if (prevFocusedRef.current !== focusedMarbleIndex) {
+          const dxCam = camera.position.x - telemetry.x
+          const dzCam = camera.position.z - telemetry.z
+          const dyCam = camera.position.y - focusTargetY
+          const fallbackYaw = Math.atan2(dxCam, dzCam)
+          const desiredYaw = computeTravelBehindYaw(telemetry.vx, telemetry.vz, fallbackYaw)
+
+          if (prevFocusedRef.current === null) {
+            const horizDist = Math.hypot(dxCam, dzCam)
+            orbit.yaw = fallbackYaw
+            orbit.rawPitch = clampPovPitch(Math.atan2(dyCam, Math.max(0.1, horizDist)))
+            povDistanceRef.current = Math.max(
+              POV_CAMERA_DISTANCE,
+              Math.hypot(dxCam, dyCam, dzCam)
+            )
+            povLowerThirdWeightRef.current = 0
+          } else {
+            povLowerThirdWeightRef.current = 1
+          }
+          orbit.targetYaw = unwrapShortestAngle(orbit.yaw, desiredYaw)
+          orbit.targetRawPitch = POV_DEFAULT_PITCH
+          povLagOffsetRef.current.copy(lookAtRef.current).sub(povTargetFocusRef.current)
+          prevFocusedRef.current = focusedMarbleIndex
+        }
+
+        // Smoothly damp focus lag to zero for zero tracking lag on fast marbles
+        povLagOffsetRef.current.x = THREE.MathUtils.damp(povLagOffsetRef.current.x, 0, 7.5, dt)
+        povLagOffsetRef.current.y = THREE.MathUtils.damp(povLagOffsetRef.current.y, 0, 7.5, dt)
+        povLagOffsetRef.current.z = THREE.MathUtils.damp(povLagOffsetRef.current.z, 0, 7.5, dt)
+        povDistanceRef.current = THREE.MathUtils.damp(
+          povDistanceRef.current,
+          POV_CAMERA_DISTANCE,
+          6.5,
+          dt
+        )
+        povLowerThirdWeightRef.current = THREE.MathUtils.damp(
+          povLowerThirdWeightRef.current,
+          1,
+          7.5,
+          dt
+        )
+
+        const isActivelyPanning = orbit.isDragging || orbit.isWheelPanning
+        if (!isActivelyPanning) {
+          const clampedTarget = clampPovPitch(orbit.targetRawPitch)
+          orbit.targetRawPitch = THREE.MathUtils.damp(
+            orbit.targetRawPitch,
+            clampedTarget,
+            14,
+            dt
+          )
+        }
+
+        orbit.yaw = THREE.MathUtils.damp(orbit.yaw, orbit.targetYaw, isActivelyPanning ? 26 : 8, dt)
+        orbit.rawPitch = THREE.MathUtils.damp(
+          orbit.rawPitch,
+          orbit.targetRawPitch,
+          isActivelyPanning ? 26 : 10,
+          dt
+        )
+
+        const effectivePitch = computeRubberBandPitch(orbit.rawPitch)
+        const cosP = Math.cos(effectivePitch)
+        const sinP = Math.sin(effectivePitch)
+        const dist = povDistanceRef.current
+
+        povMarbleFocusRef.current.copy(povTargetFocusRef.current).add(povLagOffsetRef.current)
+        camera.position.set(
+          povMarbleFocusRef.current.x + dist * cosP * Math.sin(orbit.yaw),
+          Math.max(ABOUT_FLOOR_Y + 0.22, povMarbleFocusRef.current.y + dist * sinP),
+          povMarbleFocusRef.current.z + dist * cosP * Math.cos(orbit.yaw)
+        )
+        const activeFov = (camera as THREE.PerspectiveCamera).fov ?? MARBLES_CAMERA_CONFIG.fov
+        computeLowerThirdLookTarget(
+          povMarbleFocusRef.current,
+          camera.position,
+          activeFov,
+          lookAtRef.current,
+          povLowerThirdWeightRef.current
+        )
+        camera.lookAt(lookAtRef.current)
+        camera.updateMatrixWorld?.()
+        reportSkyHorizon()
+      }
+      return
+    }
+
+    prevFocusedRef.current = null
 
     if (isArenaZoomed !== prevZoomedRef.current) {
       delayRef.current = isArenaZoomed ? 0.12 : 0
@@ -151,6 +280,11 @@ const MarblesSceneContent: React.FC<{
   isArenaZoomed: boolean
   isSkateparkActive: boolean
   skateparkSeed: number
+  focusedMarbleIndex: number | null
+  isBulletTime: boolean
+  orbitRef: React.RefObject<MarblePovOrbitState>
+  wasOrbitDragRef: React.RefObject<boolean>
+  onSelectPovMarble?: (idx: number) => void
   onTriggerMayhem?: () => void
   onSkyHorizonChange?: (percentFromTop: number) => void
 }> = React.memo(({
@@ -163,6 +297,11 @@ const MarblesSceneContent: React.FC<{
   isArenaZoomed,
   isSkateparkActive,
   skateparkSeed,
+  focusedMarbleIndex,
+  isBulletTime,
+  orbitRef,
+  wasOrbitDragRef,
+  onSelectPovMarble,
   onTriggerMayhem,
   onSkyHorizonChange,
 }) => {
@@ -175,6 +314,16 @@ const MarblesSceneContent: React.FC<{
 
   const laneHalfWidth = isMobilePortrait ? Math.max(1.15, refViewportWidth * 0.45) : 2.7
   const floorCursorRef = useRef<FloorCursorState>({ x: 0, z: 0, active: false })
+  const povTelemetryRef = useRef<MarblePovTelemetry>({
+    index: null,
+    x: 0,
+    y: ABOUT_FLOOR_Y + 0.3,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    radius: 0.3,
+  })
   const warmedPadShaderRef = useRef(false)
 
   // Pre-compile skatepark pad GLSL once when idle so zooming into Mayhem never stalls on shader compile
@@ -217,13 +366,6 @@ const MarblesSceneContent: React.FC<{
 
   return (
     <>
-      <MarblesCameraRig
-        isArenaZoomed={isArenaZoomed}
-        isSkateparkActive={isSkateparkActive}
-        isPaused={isPaused}
-        aspect={aspect}
-        onSkyHorizonChange={onSkyHorizonChange}
-      />
       <ParticleField count={420} theme={theme} isPaused={isPaused} />
       <MeshFloor
         theme={theme}
@@ -247,6 +389,7 @@ const MarblesSceneContent: React.FC<{
           theme={theme}
           floorY={ABOUT_FLOOR_Y}
           isPaused={isPaused}
+          isBulletTime={isBulletTime}
           floorCursorRef={floorCursorRef}
           params={marblesParams}
         />
@@ -264,7 +407,23 @@ const MarblesSceneContent: React.FC<{
         mayhemMode={isSkateparkActive}
         ramps={skateparkLayout?.ramps}
         acceleratorPads={skateparkLayout?.pads}
+        focusedMarbleIndex={focusedMarbleIndex}
+        isBulletTime={isBulletTime}
+        povTelemetryRef={povTelemetryRef}
+        wasOrbitDragRef={wasOrbitDragRef}
+        onSelectPovMarble={onSelectPovMarble}
         onTriggerMayhem={onTriggerMayhem}
+      />
+      {/* Mounted after MarbleCascade so camera reads up-to-date marble pose in the same frame */}
+      <MarblesCameraRig
+        isArenaZoomed={isArenaZoomed}
+        isSkateparkActive={isSkateparkActive}
+        isPaused={isPaused}
+        aspect={aspect}
+        focusedMarbleIndex={focusedMarbleIndex}
+        povTelemetryRef={povTelemetryRef}
+        orbitRef={orbitRef}
+        onSkyHorizonChange={onSkyHorizonChange}
       />
     </>
   )
@@ -283,16 +442,29 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
   isArenaZoomed = false,
   isSkateparkActive = false,
   skateparkSeed = 1337,
+  focusedMarbleIndex = null,
+  isBulletTime = false,
+  onSelectPovMarble,
+  onExitPov,
   onPinchOut,
   onPinchIn,
   onSkyHorizonChange,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const frameloopMode = resolveCanvasFrameloop(isSleeping, isPaused, targetFps)
+  const isPovActive = isSkateparkActive && focusedMarbleIndex !== null
+
+  const { orbitRef, wasOrbitDragRef } = useMarblePovOrbit({
+    containerRef,
+    isActive: isPovActive,
+    isPaused,
+    onExitPov,
+  })
 
   useMarblesPinchGesture({
     containerRef,
     isPaused,
+    isDisabled: isPovActive,
     onPinchOut: () => onPinchOut?.(),
     onPinchIn: () => onPinchIn?.(),
   })
@@ -322,6 +494,11 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
             isArenaZoomed={isArenaZoomed}
             isSkateparkActive={isSkateparkActive}
             skateparkSeed={skateparkSeed}
+            focusedMarbleIndex={focusedMarbleIndex}
+            isBulletTime={isBulletTime}
+            orbitRef={orbitRef}
+            wasOrbitDragRef={wasOrbitDragRef}
+            onSelectPovMarble={onSelectPovMarble}
             onTriggerMayhem={onPinchOut}
             onSkyHorizonChange={onSkyHorizonChange}
           />

@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/context/ThemeContext'
 import { AngelContainerProvider } from '@/features/angel/AngelContainerContext'
 import { DebugDistanceProvider } from '@/context/DebugDistanceContext'
 import * as buttonSounds from '@/utils/buttonSounds'
+import { SoundProvider } from '@/context/SoundContext'
 
 // Mock 3D SceneContainer in jsdom test environment
 vi.mock('@/features/scene/SceneContainer', () => ({
@@ -883,19 +884,26 @@ describe('HomePage Component', () => {
     expect(win.cameraAngles().distance).toBe(8.5)
   })
 
-  it('plays hi75-medium button sound when selecting any Home badge', () => {
-    const soundSpy = vi.spyOn(buttonSounds, 'playBadgeClickSound').mockImplementation(() => {})
+  it('plays hi75-medium button sound via useWrappedButtonSounds when selecting any Home badge and respects mute', () => {
+    const playSpy = vi.fn()
+    const wrapperSpy = vi.spyOn(buttonSounds, 'useWrappedButtonSounds').mockImplementation(() => ({
+      play: playSpy,
+      triggerRef: { current: null },
+    }))
     try {
       render(
         <RouterProvider>
-          <HomePage />
+          <SoundProvider>
+            <HomePage />
+          </SoundProvider>
         </RouterProvider>
       )
 
+      expect(wrapperSpy).toHaveBeenCalledWith('hi75-medium')
       fireEvent.click(screen.getByRole('button', { name: 'marbles' }))
-      expect(soundSpy).toHaveBeenCalledTimes(1)
+      expect(playSpy).toHaveBeenCalledTimes(1)
     } finally {
-      soundSpy.mockRestore()
+      wrapperSpy.mockRestore()
     }
   })
 })

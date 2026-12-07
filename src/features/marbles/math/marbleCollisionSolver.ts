@@ -15,6 +15,11 @@ import {
 
 const SPHERE_RESTITUTION_THRESHOLD = 0.75
 const SLEEP_SETTLE_SECONDS = 0.35
+const WELL_PINNED_SETTLE_SECONDS = 0.5
+const CALM_HORIZ_SPEED_THRESHOLD = 0.045
+const CALM_VERT_SPEED_THRESHOLD = 0.12
+const WELL_PINNED_SPEED_THRESHOLD = 0.025
+const WELL_INFLUENCE_GAUSSIAN_THRESHOLD = 0.03
 
 const CONTACT_NORMAL_SCRATCH = { x: 0, y: 1, z: 0 }
 const PAIR_FLOOR_A_SCRATCH: SphereFloorContact = { minY: 0, nx: 0, ny: 1, nz: 0, gaussian: 0 }
@@ -104,12 +109,13 @@ export function resolveSpherePair(
     b.hasJoinedPile = true
   }
 
-  // Wake a sleeping neighbor if hit energetically by an awake marble
+  // Wake a sleeping neighbor if hit by a moving marble (lower threshold during well/lens rolling)
   const relVx = b.vx - a.vx
   const relVy = b.vy - a.vy
   const relVz = b.vz - a.vz
   const impactSpeed = Math.hypot(relVx, relVy, relVz)
-  if (impactSpeed > 0.28) {
+  const wakeThreshold = cfg.hasActiveWell || cfg.hasActiveFloorLens ? 0.06 : 0.14
+  if (impactSpeed > wakeThreshold) {
     if (a.isSleeping) wakeMarbleBody(a)
     if (b.isSleeping) wakeMarbleBody(b)
   }
@@ -176,16 +182,17 @@ export function resolveSpherePair(
     b.vz += jImpulse * invMassB * nz
   }
 
-  if (isRestingContact) {
+  // Only damp micro-jitter on near-stationary resting contacts when no gravity well is driving motion
+  if (!cfg.hasActiveWell && !cfg.hasActiveFloorLens && impactSpeed < 0.12) {
     if (!a.isSleeping) {
-      a.vx *= 0.72
+      a.vx *= 0.90
       a.vy *= 0.85
-      a.vz *= 0.72
+      a.vz *= 0.90
     }
     if (!b.isSleeping) {
-      b.vx *= 0.72
+      b.vx *= 0.90
       b.vy *= 0.85
-      b.vz *= 0.72
+      b.vz *= 0.90
     }
   }
 
@@ -295,16 +302,50 @@ export function coupleMarbleRolls(
   }
 }
 
-/** Locks settled pile marbles to zero velocity/spin after `SLEEP_SETTLE_SECONDS` of calm. */
-export function updateSleepLatch(bodies: MarbleBodyState[], dt: number): void {
+/** Locks settled pile marbles to zero velocity/spin after calm settling without braking active rolls. */
+export function updateSleepLatch(
+  bodies: MarbleBodyState[],
+  dt: number,
+  cfg?: ResolvedStepConfig
+): void {
+  const checkWell = Boolean(cfg && (cfg.hasActiveWell || cfg.hasActiveFloorLens))
+  const wellRadius = cfg ? Math.max(0.5, cfg.gravityWellRadius) : 2.0
+  const inv2R2 = 1 / (2 * wellRadius * wellRadius)
+
   for (let i = 0; i < bodies.length; i++) {
     const b = bodies[i]
     if (b.isSleeping || !b.hasJoinedPile) continue
 
+    let inActiveWell = false
+    if (checkWell && cfg) {
+      const dx = b.x - cfg.cursorWorldX
+      const dz = b.z - cfg.cursorWorldZ
+      const gaussian = Math.exp(-(dx * dx + dz * dz) * inv2R2)
+      inActiveWell = gaussian > WELL_INFLUENCE_GAUSSIAN_THRESHOLD
+    }
+
     const horizSpeed = Math.hypot(b.vx, b.vz)
-    if (horizSpeed < 0.14 && Math.abs(b.vy) < 0.30) {
-      b.vx *= 0.75
-      b.vz *= 0.75
+    if (inActiveWell) {
+      if (horizSpeed < WELL_PINNED_SPEED_THRESHOLD && Math.abs(b.vy) < 0.08) {
+        b.sleepTimer += dt
+        if (b.sleepTimer >= WELL_PINNED_SETTLE_SECONDS) {
+          b.vx = 0
+          b.vy = 0
+          b.vz = 0
+          b.spinX = 0
+          b.spinZ = 0
+          b.isSleeping = true
+        }
+      } else {
+        b.sleepTimer = 0
+      }
+      continue
+    }
+
+    if (horizSpeed < CALM_HORIZ_SPEED_THRESHOLD && Math.abs(b.vy) < CALM_VERT_SPEED_THRESHOLD) {
+      const settleDamp = Math.exp(-dt * 4.0)
+      b.vx *= settleDamp
+      b.vz *= settleDamp
       b.sleepTimer += dt
       if (b.sleepTimer >= SLEEP_SETTLE_SECONDS) {
         b.vx = 0

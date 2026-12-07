@@ -56,6 +56,7 @@ export interface MarbleMeshSlotProps {
   onMatMount: (idx: number, el: THREE.ShaderMaterial | null) => void
   onTexMount?: (idx: number, tex: THREE.Texture | null) => void
   onKnockSlot: (idx: number, e: ThreeEvent<PointerEvent>) => void
+  onSelectSlot?: (idx: number, e: ThreeEvent<MouseEvent>) => void
 }
 
 /**
@@ -73,6 +74,7 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
   onMatMount,
   onTexMount,
   onKnockSlot,
+  onSelectSlot,
 }) => {
   const localMatRef = useRef<THREE.ShaderMaterial | null>(null)
   const texRef = useRef<THREE.Texture | null>(null)
@@ -168,6 +170,13 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
     [onKnockSlot, slotIndex]
   )
 
+  const handleClick = useCallback(
+    (e: ThreeEvent<MouseEvent>) => {
+      onSelectSlot?.(slotIndex, e)
+    },
+    [onSelectSlot, slotIndex]
+  )
+
   const handlePointerOver = useCallback((e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
     if (typeof document !== 'undefined') document.body.style.cursor = 'pointer'
@@ -187,6 +196,7 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
       renderOrder={2}
       data-testid={`marbles-marble-${spec.id}`}
       onPointerDown={handlePointerDown}
+      onClick={handleClick}
       onPointerOver={handlePointerOver}
       onPointerOut={handlePointerOut}
     >

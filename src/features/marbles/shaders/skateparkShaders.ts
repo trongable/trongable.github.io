@@ -102,6 +102,9 @@ export function createSkateparkWarpMaterial(
     transparent?: boolean
     side?: THREE.Side
     params?: MarblesSceneParams
+    polygonOffset?: boolean
+    polygonOffsetFactor?: number
+    polygonOffsetUnits?: number
   } = {}
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -114,6 +117,9 @@ export function createSkateparkWarpMaterial(
     },
     transparent: options.transparent ?? false,
     side: options.side ?? THREE.FrontSide,
+    polygonOffset: options.polygonOffset ?? false,
+    polygonOffsetFactor: options.polygonOffsetFactor ?? 0,
+    polygonOffsetUnits: options.polygonOffsetUnits ?? 0,
     toneMapped: false,
   })
 }
