@@ -3,7 +3,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { MenuItemBadge, ANGEL_FRAMES, DCHC_FRAMES } from '@/features/topologies/badge/MenuItemBadge'
+import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
+import { ANGEL_FRAMES, DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
 import { SWAP_IMAGE_FRAGMENT_SHADER } from '@/features/topologies/badge/swapImageShader'
 
 // Mock R3F and Drei primitives for unit testing in jsdom

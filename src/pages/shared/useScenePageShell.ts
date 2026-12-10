@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import { usePowerManager } from '@/hooks/usePowerManager'
 import { useTuner } from '@/features/tuner/TunerContext'
+import { readInitialTunerVisibility } from '@/features/tuner/tunerStorage'
 import { useGlitchScheduler } from '@/features/effects/useGlitchScheduler'
 
 /**
@@ -14,24 +15,6 @@ export function parsePauseQueryParam(queryParams: Record<string, string> | undef
     queryParams?.pause === 'true' ||
     queryParams?.pause === '1'
   )
-}
-
-function readInitialStandaloneTuner(queryParams: Record<string, string>): boolean {
-  try {
-    if (
-      queryParams.tuner === 'true' ||
-      queryParams.tuner === '1' ||
-      queryParams.debug === 'true'
-    ) {
-      return true
-    }
-    return (
-      window.localStorage.getItem('trongngyn_tuner_visible') === 'true' ||
-      window.localStorage.getItem('antigravity_tuner_visible') === 'true'
-    )
-  } catch {
-    return false
-  }
 }
 
 export interface UseScenePageShellOptions {
@@ -62,7 +45,7 @@ export function useScenePageShell({
   const tunerContext = useTuner()
 
   const [localTunerVisible, setLocalTunerVisible] = useState<boolean>(() =>
-    standaloneTunerFallback ? readInitialStandaloneTuner(queryParams) : false
+    standaloneTunerFallback ? readInitialTunerVisibility(queryParams) : false
   )
 
   const useLocalTuner = standaloneTunerFallback && tunerContext.isStandAlone

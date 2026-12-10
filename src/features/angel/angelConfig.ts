@@ -1,0 +1,116 @@
+import {
+  ANGEL_AVATAR_STORAGE_KEY,
+  AngelAvatarConfig,
+  DEFAULT_ANGEL_CONFIG,
+  EYE_STYLES,
+  MOUTH_STYLES,
+  SKIN_TONE_PRESETS,
+  SWATCH_PALETTE,
+  findWardrobeItem,
+  getItemsByCategory,
+} from '@/features/angel/angelCatalog'
+import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+import { safeGetStorageItem, safeSetStorageItem } from '@/utils/storageUtils'
+
+export function randomizeAngelConfig(
+  currentContainer: AngelContainerStyle = 'none'
+): AngelAvatarConfig {
+  const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)]
+  const hairPool = getItemsByCategory('hair')
+  const topPool = getItemsByCategory('tops')
+  const bottomPool = getItemsByCategory('bottoms')
+  const shoePool = getItemsByCategory('footwear')
+  const accPool = getItemsByCategory('accessories')
+
+  const chosenAcc: string[] = []
+  for (const acc of accPool) {
+    if (Math.random() > 0.55) {
+      chosenAcc.push(acc.id)
+    }
+  }
+
+  return {
+    skinTone: pick(SKIN_TONE_PRESETS).hex,
+    eyeStyle: pick(EYE_STYLES).id,
+    eyeColor: pick(['#3a261d', '#2b4a6f', '#3d5c3a', '#6d4c9c', '#1a1920']),
+    blushIntensity: 0.4 + Math.random() * 0.5,
+    blushColor: '#ff8a9b',
+    freckles: Math.random() > 0.65,
+    mouthStyle: pick(MOUTH_STYLES).id,
+    wingsEnabled: Math.random() > 0.2,
+    wingColor: pick(['#faf8f5', '#e2f872', '#d4adf0', '#83d4d4']),
+    hairId: pick(hairPool).id,
+    hairColor: pick(SWATCH_PALETTE),
+    accessoryIds: chosenAcc,
+    accessoryColor: pick(SWATCH_PALETTE),
+    topId: pick(topPool).id,
+    topColor: pick(SWATCH_PALETTE),
+    bottomId: pick(bottomPool).id,
+    bottomColor: pick(SWATCH_PALETTE),
+    footwearId: pick(shoePool).id,
+    footwearColor: pick(SWATCH_PALETTE),
+    containerStyle: currentContainer,
+  }
+}
+
+export function encodeAngelConfig(config: AngelAvatarConfig): string {
+  try {
+    const json = JSON.stringify(config)
+    const bytes = new TextEncoder().encode(json)
+    let bin = ''
+    bytes.forEach((b) => {
+      bin += String.fromCharCode(b)
+    })
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  } catch {
+    return ''
+  }
+}
+
+export function decodeAngelConfig(encoded: string | null | undefined): AngelAvatarConfig | null {
+  if (!encoded || typeof encoded !== 'string') return null
+  try {
+    const padded = encoded.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((encoded.length + 3) % 4)
+    const bin = atob(padded)
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0))
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Partial<AngelAvatarConfig>
+    if (!parsed || typeof parsed !== 'object') return null
+
+    const validHair = findWardrobeItem('hair', parsed.hairId ?? '')?.id ?? DEFAULT_ANGEL_CONFIG.hairId
+    const validTop = findWardrobeItem('tops', parsed.topId ?? '')?.id ?? DEFAULT_ANGEL_CONFIG.topId
+    const validBottom =
+      findWardrobeItem('bottoms', parsed.bottomId ?? '')?.id ?? DEFAULT_ANGEL_CONFIG.bottomId
+    const validFootwear =
+      findWardrobeItem('footwear', parsed.footwearId ?? '')?.id ?? DEFAULT_ANGEL_CONFIG.footwearId
+    const validAccessories = Array.isArray(parsed.accessoryIds)
+      ? parsed.accessoryIds.filter((id) => Boolean(findWardrobeItem('accessories', id)))
+      : []
+
+    return {
+      ...DEFAULT_ANGEL_CONFIG,
+      ...parsed,
+      hairId: validHair,
+      topId: validTop,
+      bottomId: validBottom,
+      footwearId: validFootwear,
+      accessoryIds: validAccessories,
+      blushIntensity:
+        typeof parsed.blushIntensity === 'number'
+          ? Math.max(0, Math.min(1, parsed.blushIntensity))
+          : DEFAULT_ANGEL_CONFIG.blushIntensity,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function readInitialAngelConfig(queryParamA?: string): AngelAvatarConfig {
+  const fromUrl = decodeAngelConfig(queryParamA)
+  if (fromUrl) return fromUrl
+  const stored = safeGetStorageItem(ANGEL_AVATAR_STORAGE_KEY)
+  return decodeAngelConfig(stored) ?? DEFAULT_ANGEL_CONFIG
+}
+
+export function persistAngelConfig(config: AngelAvatarConfig): void {
+  safeSetStorageItem(ANGEL_AVATAR_STORAGE_KEY, encodeAngelConfig(config))
+}

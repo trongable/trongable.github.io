@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { AngelPage } from '../AngelPage'
-import { RouterProvider, useRouter } from '@/routes/Router'
+import { AngelPage } from '@/pages/AngelPage'
+import { RouterProvider } from '@/routes/Router'
+import { LocationWatcher } from '@/testUtils/pageTestUtils'
 import { TunerProvider } from '@/features/tuner/TunerContext'
 import {
   ANGEL_AVATAR_STORAGE_KEY,
   DEFAULT_ANGEL_CONFIG,
-  encodeAngelConfig,
 } from '@/features/angel/angelCatalog'
+import { encodeAngelConfig } from '@/features/angel/angelConfig'
 
 vi.mock('@/features/angel/AngelStudioCanvas', () => ({
   AngelStudioCanvas: ({
@@ -38,11 +39,6 @@ vi.mock('@/features/angel/AngelStudioCanvas', () => ({
     )
   },
 }))
-
-const LocationWatcher = () => {
-  const { currentPath, search } = useRouter()
-  return <div data-testid="location-watcher" data-path={currentPath} data-search={search} />
-}
 
 describe('AngelPage Component', () => {
   afterEach(() => {

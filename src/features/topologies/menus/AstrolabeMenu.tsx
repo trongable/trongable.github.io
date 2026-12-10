@@ -3,8 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
-import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import { MenuItemConfig, withMenuItemSlots } from '@/features/topologies/config/menuItems'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { AstrolabeParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
@@ -18,35 +17,22 @@ export interface AstrolabeMenuProps {
   params: AstrolabeParams
 }
 
-export interface AstrolabeItem {
-  label: string
-  path: string
-  kind?: 'text' | 'image' | 'marble'
-  imageUrl?: string
-  imageFrames?: string[]
-  containerStyle?: AngelContainerStyle
+export interface AstrolabeSlot {
   baseRadius: number
   speedMult: number
   tilt: [number, number, number]
 }
 
-export const ASTROLABE_ITEMS: AstrolabeItem[] = [
-  { label: 'about', path: '/about', baseRadius: 2.1, speedMult: 0.85, tilt: [35, 10, 20] },
-  { label: 'marbles', path: '/marbles', kind: 'marble', baseRadius: 1.48, speedMult: 1.25, tilt: [-25, -40, 30] },
-  { label: 'gallery', path: '/gallery', baseRadius: 1.85, speedMult: 1.05, tilt: [20, -25, 15] },
-  { label: 'more', path: '/more', baseRadius: 1.65, speedMult: -1.15, tilt: [-40, 45, -15] },
-  { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', baseRadius: 1.30, speedMult: -1.35, tilt: [15, -60, -25] },
-  {
-    label: 'dchc',
-    path: 'https://dc-hardcore.com',
-    kind: 'text',
-    imageFrames: DCHC_FRAMES,
-    containerStyle: 'none',
-    baseRadius: 0.95,
-    speedMult: 1.65,
-    tilt: [65, -30, 40],
-  },
-]
+export type AstrolabeItem = MenuItemConfig & AstrolabeSlot
+
+export const ASTROLABE_ITEMS: AstrolabeItem[] = withMenuItemSlots<AstrolabeSlot>([
+  { baseRadius: 2.1, speedMult: 0.85, tilt: [35, 10, 20] },
+  { baseRadius: 1.48, speedMult: 1.25, tilt: [-25, -40, 30] },
+  { baseRadius: 1.85, speedMult: 1.05, tilt: [20, -25, 15] },
+  { baseRadius: 1.65, speedMult: -1.15, tilt: [-40, 45, -15] },
+  { baseRadius: 1.30, speedMult: -1.35, tilt: [15, -60, -25] },
+  { baseRadius: 0.95, speedMult: 1.65, tilt: [65, -30, 40] },
+])
 
 export const AstrolabeMenu: React.FC<AstrolabeMenuProps> = ({
   isExpanded,

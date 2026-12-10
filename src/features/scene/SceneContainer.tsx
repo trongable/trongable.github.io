@@ -6,14 +6,12 @@ import type { CameraElevation } from '@/context/DebugDistanceContext'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { FrameGovernor } from '@/features/scene/FrameGovernor'
 import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
+import { CameraController } from '@/features/scene/CameraController'
 import {
-  CameraController,
   CameraAngles,
   ELEVATED_CAMERA_POS,
   EYE_LEVEL_CAMERA_POS,
-} from '@/features/scene/CameraController'
-
-export type { CameraAngles }
+} from '@/features/scene/cameraMath'
 
 export interface SceneContainerProps {
   children: React.ReactNode
@@ -31,6 +29,15 @@ export interface SceneContainerProps {
   onBackgroundClick?: () => void
 }
 
+const CANVAS_GL_CONFIG = {
+  antialias: true,
+  toneMapping: THREE.NoToneMapping,
+}
+const SCENE_BG_ARGS: [string] = ['#1c1b22']
+const POINT_LIGHT_POS: [number, number, number] = [10, 10, 10]
+const ELEVATED_CAMERA_CONFIG = { position: ELEVATED_CAMERA_POS, fov: 46 }
+const EYE_LEVEL_CAMERA_CONFIG = { position: EYE_LEVEL_CAMERA_POS, fov: 46 }
+
 export const SceneContainer: React.FC<SceneContainerProps> = ({
   children,
   containerRef,
@@ -47,8 +54,8 @@ export const SceneContainer: React.FC<SceneContainerProps> = ({
   onBackgroundClick,
 }) => {
   const frameloopMode = resolveCanvasFrameloop(isSleeping, isPaused, targetFps)
-  const initialCameraPos =
-    cameraElevation === 'eye-level' ? EYE_LEVEL_CAMERA_POS : ELEVATED_CAMERA_POS
+  const cameraConfig =
+    cameraElevation === 'eye-level' ? EYE_LEVEL_CAMERA_CONFIG : ELEVATED_CAMERA_CONFIG
 
   return (
     <div
@@ -66,7 +73,7 @@ export const SceneContainer: React.FC<SceneContainerProps> = ({
       }}
     >
       <Canvas
-        camera={{ position: initialCameraPos, fov: 46 }}
+        camera={cameraConfig}
         dpr={targetDpr}
         frameloop={frameloopMode}
         onPointerMissed={(e) => {
@@ -74,10 +81,7 @@ export const SceneContainer: React.FC<SceneContainerProps> = ({
             onBackgroundClick?.()
           }
         }}
-        gl={{
-          antialias: true,
-          toneMapping: THREE.NoToneMapping,
-        }}
+        gl={CANVAS_GL_CONFIG}
       >
         <FrameGovernor targetFps={targetFps} isSleeping={isSleeping} isPaused={isPaused} />
         <CameraController
@@ -85,9 +89,9 @@ export const SceneContainer: React.FC<SceneContainerProps> = ({
           isPaused={isPaused}
           cameraAngles={cameraAngles}
         />
-        <color attach="background" args={['#1c1b22']} />
+        <color attach="background" args={SCENE_BG_ARGS} />
         <ambientLight intensity={0.4} />
-        <pointLight position={[10, 10, 10]} intensity={0.8} />
+        <pointLight position={POINT_LIGHT_POS} intensity={0.8} />
         <ParticleField count={750} theme={theme} isPaused={isPaused} />
         <Suspense fallback={null}>
           {children}

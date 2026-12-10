@@ -37,28 +37,30 @@ describe('TesseractMenu Component', () => {
       expect(screen.getByTestId('marble-badge-mesh')).toBeInTheDocument()
     })
 
-    it('should render lineSegments when showWireframe is true and wireStyle is solid', () => {
-      // Given: params with showWireframe = true
-      const params = { ...DEFAULT_GEOMETRY_PARAMS.tesseract, showWireframe: true, wireStyle: 'solid' as const }
-
-      // When: rendered
-      const { container } = render(
+    it('should render lineSegments when showWires is true and wireStyle is solid, and omit when showWires is false', () => {
+      const { container, rerender } = render(
         <TesseractMenu
           isExpanded={true}
           onSelect={vi.fn()}
-          params={params}
+          params={{ ...DEFAULT_GEOMETRY_PARAMS.tesseract, showWires: true, wireStyle: 'solid' }}
         />
       )
 
-      // Then: lineSegments is present in the DOM
       expect(container.querySelectorAll('lineSegments').length).toBeGreaterThan(0)
+
+      rerender(
+        <TesseractMenu
+          isExpanded={true}
+          onSelect={vi.fn()}
+          params={{ ...DEFAULT_GEOMETRY_PARAMS.tesseract, showWires: false, wireStyle: 'solid' }}
+        />
+      )
+      expect(container.querySelectorAll('lineSegments')).toHaveLength(0)
     })
 
-    it('should render points element when wireStyle is points', () => {
-      // Given: wireStyle = 'points'
-      const params = { ...DEFAULT_GEOMETRY_PARAMS.tesseract, showWireframe: true, wireStyle: 'points' as const }
+    it('should render points element when showWires is true and wireStyle is points', () => {
+      const params = { ...DEFAULT_GEOMETRY_PARAMS.tesseract, showWires: true, wireStyle: 'points' as const }
 
-      // When: rendered
       const { container } = render(
         <TesseractMenu
           isExpanded={true}
@@ -67,7 +69,6 @@ describe('TesseractMenu Component', () => {
         />
       )
 
-      // Then: points element is present
       expect(container.querySelectorAll('points').length).toBeGreaterThan(0)
     })
   })

@@ -5,15 +5,16 @@ import type { ThemeColor } from '@/context/ThemeContext'
 import type { DistanceMetric } from '@/context/DebugDistanceContext'
 import { MARBLE_SPECS, pickDistinctMarbleIndex } from '@/features/marbles/data/marblesData'
 import {
-  MARBLE_TEXTURE_MAX_DIM,
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
   configureMarbleTexture,
-  createOrnamentMarbleUniforms,
+} from '@/features/marbles/shaders/ornamentMarbleShader'
+import {
+  MARBLE_TEXTURE_MAX_DIM,
   disposeMarbleTexture,
   loadMarbleTexture,
-  syncMarbleThemeUniform,
-} from '@/features/marbles/shaders/ornamentMarbleShader'
+} from '@/features/marbles/loaders/marbleTextureLoader'
+import { useOrnamentMarbleMaterial } from '@/features/marbles/shaders/useOrnamentMarbleMaterial'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import {
@@ -61,13 +62,12 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
   onHover,
 }) => {
   const { gl } = useThree()
-  const maxAnisotropy = getClampedMaxAnisotropy(gl)
+  const maxAnisotropy = useMemo(() => getClampedMaxAnisotropy(gl), [gl])
   const primaryColorHex = theme?.primary ?? '#e2f872'
 
   const itemGroupRef = useRef<THREE.Group>(null)
   const innerGroupRef = useRef<THREE.Group>(null)
   const meshRef = useRef<THREE.Mesh>(null)
-  const matRef = useRef<THREE.ShaderMaterial>(null)
 
   const [activeIndex, setActiveIndex] = useState<number>(() =>
     Math.floor(Math.random() * MARBLE_SPECS.length)
@@ -112,11 +112,7 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
   const sphereGeo = useMemo(() => new THREE.SphereGeometry(MARBLE_RADIUS, 36, 28), [])
 
   const initialSpec = MARBLE_SPECS[activeIndex] ?? MARBLE_SPECS[0]
-  const uniforms = useMemo(
-    () => createOrnamentMarbleUniforms(initialSpec, primaryColorHex),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
+  const { matRef, uniforms } = useOrnamentMarbleMaterial(initialSpec, primaryColorHex)
 
   const applyMarbleTexture = (idx: number) => {
     const spec = MARBLE_SPECS[idx] ?? MARBLE_SPECS[0]
@@ -167,15 +163,15 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
       cancellations.forEach((cancel) => cancel())
       marbleTexturesRef.current.forEach((tex) => disposeMarbleTexture(tex))
       marbleTexturesRef.current = MARBLE_SPECS.map(() => null)
-      sphereGeo.dispose()
-      matRef.current?.dispose()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxAnisotropy, sphereGeo])
+  }, [maxAnisotropy])
 
   useEffect(() => {
-    syncMarbleThemeUniform(uniforms, matRef.current, primaryColorHex)
-  }, [primaryColorHex, uniforms])
+    return () => {
+      sphereGeo.dispose()
+    }
+  }, [sphereGeo])
 
   // Swap marble image on glitch/hover start & settle onto a new resting marble on end
   useEffect(() => {

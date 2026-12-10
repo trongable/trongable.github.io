@@ -3,8 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
-import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import { withMenuItemSlots } from '@/features/topologies/config/menuItems'
 import type { TesseractParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
 import {
@@ -12,8 +11,6 @@ import {
   TESSERACT_EDGES,
   project4D,
 } from '@/features/topologies/math/tesseractMath'
-
-export { TESSERACT_4D_VERTICES, TESSERACT_EDGES, project4D }
 
 export interface TesseractMenuProps {
   isExpanded: boolean
@@ -24,22 +21,14 @@ export interface TesseractMenuProps {
   params: TesseractParams
 }
 
-export const TESSERACT_ITEMS: Array<{
-  label: string
-  path: string
-  kind?: 'text' | 'image' | 'marble'
-  imageUrl?: string
-  imageFrames?: string[]
-  containerStyle?: AngelContainerStyle
-  vertexIdx: number
-}> = [
-  { label: 'about', path: '/about', vertexIdx: 13 },
-  { label: 'marbles', path: '/marbles', kind: 'marble', vertexIdx: 3 },
-  { label: 'gallery', path: '/gallery', vertexIdx: 15 },
-  { label: 'more', path: '/more', vertexIdx: 7 },
-  { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', vertexIdx: 10 },
-  { label: 'dchc', path: 'https://dc-hardcore.com', kind: 'text', imageFrames: DCHC_FRAMES, containerStyle: 'none', vertexIdx: 0 },
-]
+export const TESSERACT_ITEMS = withMenuItemSlots<{ vertexIdx: number }>([
+  { vertexIdx: 13 },
+  { vertexIdx: 3 },
+  { vertexIdx: 15 },
+  { vertexIdx: 7 },
+  { vertexIdx: 10 },
+  { vertexIdx: 0 },
+])
 
 export const TesseractMenu: React.FC<TesseractMenuProps> = ({
   isExpanded,
@@ -51,7 +40,8 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
 }) => {
   const groupRef = useRef<THREE.Group>(null)
   const linesRef = useRef<THREE.LineSegments>(null)
-  const lineMatRef = useRef<THREE.LineBasicMaterial | THREE.LineDashedMaterial>(null)
+  const lineDashedMatRef = useRef<THREE.LineDashedMaterial>(null)
+  const lineBasicMatRef = useRef<THREE.LineBasicMaterial>(null)
   const pointsRef = useRef<THREE.Points>(null)
   const pointsGeomRef = useRef<THREE.BufferGeometry>(null)
   const pointsMatRef = useRef<THREE.PointsMaterial>(null)
@@ -77,15 +67,21 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
     TESSERACT_4D_VERTICES.map(() => new THREE.Vector3())
   )
 
-  // WebGL GPU memory cleanup on unmount
+  // WebGL GPU memory cleanup (captures mounted buffers/materials so style toggles dispose old branch)
   useEffect(() => {
+    const lineGeom = lineGeomRef.current
+    const lineDashedMat = lineDashedMatRef.current
+    const lineBasicMat = lineBasicMatRef.current
+    const pointsGeom = pointsGeomRef.current
+    const pointsMat = pointsMatRef.current
     return () => {
-      lineGeomRef.current?.dispose()
-      lineMatRef.current?.dispose()
-      pointsGeomRef.current?.dispose()
-      pointsMatRef.current?.dispose()
+      lineGeom?.dispose()
+      lineDashedMat?.dispose()
+      lineBasicMat?.dispose()
+      pointsGeom?.dispose()
+      pointsMat?.dispose()
     }
-  }, [])
+  }, [params.showWires, params.wireStyle])
 
   useFrame((_, delta) => {
     if (!groupRef.current) return
@@ -152,9 +148,10 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
           }
         }
 
-        if (lineMatRef.current) {
-          lineMatRef.current.opacity = currentOpacity.current * (params.wireStyle === 'dashed' ? 0.45 : 0.35)
-          lineMatRef.current.color.set(primaryColorHex)
+        const activeLineMat = params.wireStyle === 'dashed' ? lineDashedMatRef.current : lineBasicMatRef.current
+        if (activeLineMat) {
+          activeLineMat.opacity = currentOpacity.current * (params.wireStyle === 'dashed' ? 0.45 : 0.35)
+          activeLineMat.color.set(primaryColorHex)
         }
       }
     }
@@ -200,8 +197,7 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
             </bufferGeometry>
             {params.wireStyle === 'dashed' ? (
               <lineDashedMaterial
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                ref={lineMatRef as any}
+                ref={lineDashedMatRef}
                 color={primaryColorHex}
                 dashSize={0.08}
                 gapSize={0.05}
@@ -210,7 +206,7 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
               />
             ) : (
               <lineBasicMaterial
-                ref={lineMatRef}
+                ref={lineBasicMatRef}
                 color={primaryColorHex}
                 transparent={true}
                 opacity={0}

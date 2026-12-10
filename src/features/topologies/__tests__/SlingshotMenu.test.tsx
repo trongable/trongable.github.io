@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { SlingshotMenu, KeplerCurve } from '@/features/topologies/menus/SlingshotMenu'
+import { SlingshotMenu } from '@/features/topologies/menus/SlingshotMenu'
+import { KeplerCurve } from '@/features/topologies/math/keplerMath'
 import { DEFAULT_GEOMETRY_PARAMS } from '@/features/topologies/config/geometryConfig'
 import {
   stepFrame,

@@ -1,68 +1,28 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
+import {
+  ANGEL_CONTAINER_STORAGE_KEY,
+  ANGEL_CONTAINER_STYLES,
+  DEFAULT_ANGEL_CONTAINER,
+  isValidAngelContainer,
+} from '@/features/angel/angelContainerMeta'
+import type { AngelContainerMeta, AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+import { readStoredEnum, safeSetStorageItem } from '@/utils/storageUtils'
 
-export type AngelContainerStyle = 'diorama' | 'pedestal' | 'capsule' | 'wirebox' | 'crystal' | 'none'
-
-export interface AngelContainerMeta {
-  id: AngelContainerStyle
-  name: string
-  label: string
-  description: string
+export {
+  ANGEL_CONTAINER_STORAGE_KEY,
+  ANGEL_CONTAINER_STYLES,
+  DEFAULT_ANGEL_CONTAINER,
+  isValidAngelContainer,
 }
-
-export const ANGEL_CONTAINER_STYLES: AngelContainerMeta[] = [
-  {
-    id: 'diorama',
-    name: 'L-Shaped Diorama',
-    label: 'diorama',
-    description: 'Architectural display stand with back wall and square floor base',
-  },
-  {
-    id: 'pedestal',
-    name: 'Hologram Pedestal',
-    label: 'pedestal',
-    description: 'Floating circular projector disc with concentric neon emitter ring',
-  },
-  {
-    id: 'capsule',
-    name: 'Stasis Cryo-Pod',
-    label: 'capsule',
-    description: 'Cylindrical sci-fi containment chamber with top/bottom rings and glass shell',
-  },
-  {
-    id: 'wirebox',
-    name: 'Neon Wirebox Vitrine',
-    label: 'wirebox',
-    description: 'Orthogonal 3D bounding glass vitrine with glowing wireframe edges',
-  },
-  {
-    id: 'crystal',
-    name: 'Origami Crystal Cage',
-    label: 'crystal',
-    description: 'Polyhedral crystalline cage with glowing gem lattice and translucent facets',
-  },
-  {
-    id: 'none',
-    name: 'Floating Sprite',
-    label: 'none',
-    description: 'Pure floating holographic character with zero background geometry',
-  },
-]
-
-export const DEFAULT_ANGEL_CONTAINER: AngelContainerStyle = 'capsule'
-export const ANGEL_CONTAINER_STORAGE_KEY = 'trongngyn_angel_container'
-
-export function isValidAngelContainer(val: unknown): val is AngelContainerStyle {
-  return (
-    typeof val === 'string' &&
-    ['diorama', 'pedestal', 'capsule', 'wirebox', 'crystal', 'none'].includes(val)
-  )
-}
+export type { AngelContainerMeta, AngelContainerStyle }
 
 export interface AngelContainerContextValue {
   containerStyle: AngelContainerStyle
   setContainerStyle: (style: AngelContainerStyle) => void
   containerMeta: AngelContainerMeta
 }
+
+const VALID_STYLES = ANGEL_CONTAINER_STYLES.map((meta) => meta.id)
 
 const defaultContainerMeta =
   ANGEL_CONTAINER_STYLES.find((meta) => meta.id === DEFAULT_ANGEL_CONTAINER) ??
@@ -78,40 +38,20 @@ export const AngelContainerProvider: React.FC<{
   children: React.ReactNode
   initialStyle?: AngelContainerStyle
 }> = ({ children, initialStyle }) => {
-  const [containerStyle, setContainerStyleState] = useState<AngelContainerStyle>(() => {
-    if (initialStyle && isValidAngelContainer(initialStyle)) {
-      return initialStyle
-    }
-
-    if (typeof window !== 'undefined') {
-      try {
-        const queryParams = new URLSearchParams(window.location.search)
-        const paramVal = queryParams.get('container')
-        if (paramVal && isValidAngelContainer(paramVal)) {
-          return paramVal
-        }
-
-        const stored = window.localStorage.getItem(ANGEL_CONTAINER_STORAGE_KEY)
-        if (stored && isValidAngelContainer(stored)) {
-          return stored
-        }
-      } catch {
-        // Ignore localStorage / window access errors
-      }
-    }
-    return DEFAULT_ANGEL_CONTAINER
-  })
+  const [containerStyle, setContainerStyleState] = useState<AngelContainerStyle>(() =>
+    readStoredEnum(
+      initialStyle,
+      VALID_STYLES,
+      ['container'],
+      ANGEL_CONTAINER_STORAGE_KEY,
+      DEFAULT_ANGEL_CONTAINER
+    )
+  )
 
   const setContainerStyle = useCallback((style: AngelContainerStyle) => {
     if (!isValidAngelContainer(style)) return
     setContainerStyleState(style)
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(ANGEL_CONTAINER_STORAGE_KEY, style)
-      } catch {
-        // Ignore localStorage errors
-      }
-    }
+    safeSetStorageItem(ANGEL_CONTAINER_STORAGE_KEY, style)
   }, [])
 
   // Keep in sync with storage across tabs/windows

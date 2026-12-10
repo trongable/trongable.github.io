@@ -5,7 +5,7 @@ import { RouterProvider } from '@/routes/Router'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { AngelContainerProvider } from '@/features/angel/AngelContainerContext'
 import { DebugDistanceProvider } from '@/context/DebugDistanceContext'
-import * as buttonSounds from '@/utils/buttonSounds'
+import * as buttonSounds from '@/hooks/useWrappedButtonSounds'
 import { SoundProvider } from '@/context/SoundContext'
 
 // Mock 3D SceneContainer in jsdom test environment

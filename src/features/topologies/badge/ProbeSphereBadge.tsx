@@ -2,15 +2,14 @@ import React from 'react'
 import { Text, Billboard } from '@react-three/drei'
 import type * as THREE from 'three'
 import type { DistanceMetric } from '@/context/DebugDistanceContext'
+import type { TroikaTextHandle } from '@/utils/webglUtils'
 
 interface ProbeSphereBadgeProps {
   itemGroupRef: React.RefObject<THREE.Group | null>
   textGroupRef: React.RefObject<THREE.Group | null>
-  sphereMeshRef: React.RefObject<THREE.Mesh | null>
   sphereMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
   sphereWireMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  distTextRef: React.RefObject<any>
+  distTextRef: React.RefObject<TroikaTextHandle | null>
   primaryColorHex: string
   highlightColorHex: string
   effectiveMetric: DistanceMetric
@@ -27,7 +26,6 @@ interface ProbeSphereBadgeProps {
 export const ProbeSphereBadge: React.FC<ProbeSphereBadgeProps> = ({
   itemGroupRef,
   textGroupRef,
-  sphereMeshRef,
   sphereMaterialRef,
   sphereWireMaterialRef,
   distTextRef,
@@ -56,7 +54,7 @@ export const ProbeSphereBadge: React.FC<ProbeSphereBadgeProps> = ({
           onPointerOver={onPointerOver}
           onPointerOut={onPointerOut}
         >
-          <mesh ref={sphereMeshRef} data-testid="translucent-sphere">
+          <mesh data-testid="translucent-sphere">
             <sphereGeometry args={[0.15, 24, 24]} />
             <meshBasicMaterial
               ref={sphereMaterialRef}

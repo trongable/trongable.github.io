@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
 import { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
@@ -8,16 +8,16 @@ import {
   MARBLE_TEXTURE_MAX_DIM,
   MarbleTextureUploadQueue,
   MarbleUploadQueueItem,
-} from '@/features/marbles/shaders/marbleTextureLoader'
+  disposeMarbleTexture,
+  loadMarbleTexture,
+} from '@/features/marbles/loaders/marbleTextureLoader'
 import {
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
   configureMarbleTexture,
-  createOrnamentMarbleUniforms,
-  disposeMarbleTexture,
-  loadMarbleTexture,
   syncMarbleThemeUniform,
 } from '@/features/marbles/shaders/ornamentMarbleShader'
+import { useOrnamentMarbleMaterial } from '@/features/marbles/shaders/useOrnamentMarbleMaterial'
 
 const _raySphere = new THREE.Sphere()
 const _rayScale = new THREE.Vector3()
@@ -87,7 +87,7 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
   onKnockSlot,
   onSelectSlot,
 }) => {
-  const localMatRef = useRef<THREE.ShaderMaterial | null>(null)
+  const { matRef: localMatRef, uniforms } = useOrnamentMarbleMaterial(spec, theme.primary, params)
   const texRef = useRef<THREE.Texture | null>(null)
   const onTexMountRef = useRef(onTexMount)
   onTexMountRef.current = onTexMount
@@ -95,12 +95,6 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
   onTextureQueuedRef.current = onTextureQueued
   const slotIndexRef = useRef(slotIndex)
   slotIndexRef.current = slotIndex
-
-  const uniforms = useMemo(
-    () => createOrnamentMarbleUniforms(spec, theme.primary, params),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
 
   useEffect(() => {
     onTexMountRef.current?.(slotIndex, texRef.current)
@@ -174,6 +168,12 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
         queuedItem = null
       }
       onTexMountRef.current?.(slotIndexRef.current, null)
+      uniforms.uMap.value = null
+      uniforms.uHasMap.value = false
+      if (localMatRef.current?.uniforms) {
+        localMatRef.current.uniforms.uMap.value = null
+        localMatRef.current.uniforms.uHasMap.value = false
+      }
       disposeMarbleTexture(texRef.current)
       texRef.current = null
     }
@@ -187,12 +187,6 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
     uploadQueue,
     uniforms,
   ])
-
-  useEffect(() => {
-    return () => {
-      localMatRef.current?.dispose()
-    }
-  }, [])
 
   useEffect(() => {
     const wrapIdx = MARBLE_WRAP_MODE_INDEX[params.marbleWrapMode]

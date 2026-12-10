@@ -6,6 +6,7 @@ import type { DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
 import { INITIAL_WIDTHS } from '@/features/topologies/badge/badgeConstants'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
+import type { TroikaTextHandle } from '@/utils/webglUtils'
 import {
   TelemetryScratch,
   computeBadgeCameraDistance,
@@ -70,20 +71,16 @@ export function useBadgeAnimation({
   const textGroupRef = useRef<THREE.Group>(null)
   const bgMeshRef = useRef<THREE.Mesh>(null)
   const bgMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
-  const floorMeshRef = useRef<THREE.Mesh>(null)
   const floorMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
   const accentMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
   const glassMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
   const imgMeshRef = useRef<THREE.Mesh>(null)
   const imgMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
   const imgShaderMaterialRef = useRef<THREE.ShaderMaterial>(null)
-  const sphereMeshRef = useRef<THREE.Mesh>(null)
   const sphereMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
   const sphereWireMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const textRef = useRef<any>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const distTextRef = useRef<any>(null)
+  const textRef = useRef<TroikaTextHandle>(null)
+  const distTextRef = useRef<TroikaTextHandle>(null)
 
   const sphereColor = useRef(new THREE.Color())
   const sphereWireColor = useRef(new THREE.Color())
@@ -147,22 +144,29 @@ export function useBadgeAnimation({
     frameIndexRef,
   })
 
-  // Explicit WebGL material disposal
+  // Explicit WebGL material disposal (captured on commit so mode/branch toggles dispose the unmounted instance)
   useEffect(() => {
+    const bgMat = bgMaterialRef.current
+    const floorMat = floorMaterialRef.current
+    const accentMat = accentMaterialRef.current
+    const glassMat = glassMaterialRef.current
+    const imgMat = imgMaterialRef.current
+    const imgShaderMat = imgShaderMaterialRef.current
+    const sphereMat = sphereMaterialRef.current
+    const sphereWireMat = sphereWireMaterialRef.current
     return () => {
-      bgMaterialRef.current?.dispose()
-      floorMaterialRef.current?.dispose()
-      accentMaterialRef.current?.dispose()
-      glassMaterialRef.current?.dispose()
-      imgMaterialRef.current?.dispose()
-      imgShaderMaterialRef.current?.dispose()
-      sphereMaterialRef.current?.dispose()
-      sphereWireMaterialRef.current?.dispose()
+      bgMat?.dispose()
+      floorMat?.dispose()
+      accentMat?.dispose()
+      glassMat?.dispose()
+      imgMat?.dispose()
+      imgShaderMat?.dispose()
+      sphereMat?.dispose()
+      sphereWireMat?.dispose()
     }
-  }, [])
+  }, [effectiveShowDistance, isImageBadge, hasSwapImageFrames])
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleSync = (troika: any) => {
+  const handleSync = (troika: TroikaTextHandle) => {
     if (troika?.geometry?.boundingBox) {
       const { min, max } = troika.geometry.boundingBox
       const measured = max.x - min.x
@@ -201,6 +205,32 @@ export function useBadgeAnimation({
     }
   }, [isHovered, isGlitching, label, isImageBadge, hasSwapImageFrames, effectiveShowDistance])
 
+  const swapStateRefs = useMemo(
+    () => ({
+      wasHoveredRef,
+      wasSwapGlitchingRef,
+      swapPhaseRef,
+      hoverTransitionTimerRef,
+      persistedHoverIdxRef,
+      frameTimerRef,
+      frameIndexRef,
+      chromaticTimerRef,
+    }),
+    []
+  )
+
+  const dioramaMaterialsScratch = useRef({
+    imgMat: null as THREE.MeshBasicMaterial | null,
+    bgMat: null as THREE.MeshBasicMaterial | null,
+    floorMat: null as THREE.MeshBasicMaterial | null,
+    accentMat: null as THREE.MeshBasicMaterial | null,
+    glassMat: null as THREE.MeshBasicMaterial | null,
+    dioramaColor: dioramaColor.current,
+    floorColor: floorColor.current,
+    accentColor: accentColor.current,
+    glassColor: glassColor.current,
+  }).current
+
   useFrame(({ camera }, delta) => {
     if (!itemGroupRef.current) return
 
@@ -224,17 +254,6 @@ export function useBadgeAnimation({
     const computedDepth = THREE.MathUtils.clamp((8.4 - distToCamera) / 4.8, 0, 1)
     const currentDepth = typeof normalizedDepth === 'number' ? normalizedDepth : computedDepth
     const reducedMotion = isReducedMotionEnabled()
-
-    const swapStateRefs = {
-      wasHoveredRef,
-      wasSwapGlitchingRef,
-      swapPhaseRef,
-      hoverTransitionTimerRef,
-      persistedHoverIdxRef,
-      frameTimerRef,
-      frameIndexRef,
-      chromaticTimerRef,
-    }
 
     const showSwapImage = updateSwapPhase(
       swapStateRefs,
@@ -323,18 +342,13 @@ export function useBadgeAnimation({
     }
 
     if (isImageBadge) {
+      dioramaMaterialsScratch.imgMat = imgMaterialRef.current
+      dioramaMaterialsScratch.bgMat = bgMaterialRef.current
+      dioramaMaterialsScratch.floorMat = floorMaterialRef.current
+      dioramaMaterialsScratch.accentMat = accentMaterialRef.current
+      dioramaMaterialsScratch.glassMat = glassMaterialRef.current
       syncImageDioramaFrame(
-        {
-          imgMat: imgMaterialRef.current,
-          bgMat: bgMaterialRef.current,
-          floorMat: floorMaterialRef.current,
-          accentMat: accentMaterialRef.current,
-          glassMat: glassMaterialRef.current,
-          dioramaColor: dioramaColor.current,
-          floorColor: floorColor.current,
-          accentColor: accentColor.current,
-          glassColor: glassColor.current,
-        },
+        dioramaMaterialsScratch,
         imgMeshRef.current,
         imageTextures,
         frameTimerRef,
@@ -382,7 +396,6 @@ export function useBadgeAnimation({
     textGroupRef,
     bgMeshRef,
     bgMaterialRef,
-    floorMeshRef,
     floorMaterialRef,
     accentMaterialRef,
     glassMaterialRef,
@@ -390,7 +403,6 @@ export function useBadgeAnimation({
     imgMaterialRef,
     imgShaderMaterialRef,
     swapUniforms,
-    sphereMeshRef,
     sphereMaterialRef,
     sphereWireMaterialRef,
     textRef,

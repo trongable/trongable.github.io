@@ -2,6 +2,12 @@ import type React from 'react'
 import { useRef, useEffect } from 'react'
 import { computeFovMetrics } from '@/features/gallery/data/galleryData'
 import type { GalleryChamberParams } from '@/features/gallery/data/galleryTunerConfig'
+import {
+  evaluatePinchRatio,
+  getTwoPointerDistance,
+  isEditableEventTarget,
+  normalizeWheelDelta,
+} from '@/utils/gestureUtils'
 
 interface UseChamberInputOptions {
   containerRef: React.RefObject<HTMLDivElement | null>
@@ -9,21 +15,6 @@ interface UseChamberInputOptions {
   params: GalleryChamberParams
   onClearHover: () => void
   onPinchZoomMode?: (enterWallMode: boolean) => void
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null
-  if (!el) return false
-  const tag = el.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
-}
-
-function getTwoPointerDistance(pointers: Map<number, { x: number; y: number }>): number {
-  const iter = pointers.values()
-  const a = iter.next().value
-  const b = iter.next().value
-  if (!a || !b) return 0
-  return Math.hypot(b.x - a.x, b.y - a.y)
 }
 
 /**
@@ -105,16 +96,14 @@ export function useChamberInput({
 
         if (!isDimmedRef.current) {
           const dist = getTwoPointerDistance(activePointers)
-          if (pinchBaseDistRef.current && pinchBaseDistRef.current > 0 && dist > 0) {
-            const scale = dist / pinchBaseDistRef.current
-            if (scale >= 1.12) {
-              onPinchZoomModeRef.current?.(true)
-              pinchBaseDistRef.current = dist
-            } else if (scale <= 0.88) {
-              onPinchZoomModeRef.current?.(false)
-              pinchBaseDistRef.current = dist
-            }
-          } else {
+          const pinchDir = evaluatePinchRatio(dist, pinchBaseDistRef.current)
+          if (pinchDir === 'out') {
+            onPinchZoomModeRef.current?.(true)
+            pinchBaseDistRef.current = dist
+          } else if (pinchDir === 'in') {
+            onPinchZoomModeRef.current?.(false)
+            pinchBaseDistRef.current = dist
+          } else if (!pinchBaseDistRef.current || pinchBaseDistRef.current <= 0) {
             pinchBaseDistRef.current = dist
           }
         }
@@ -227,7 +216,7 @@ export function useChamberInput({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isDimmedRef.current || e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) {
+      if (isDimmedRef.current || e.metaKey || e.ctrlKey || e.altKey || isEditableEventTarget(e.target)) {
         return
       }
       setDirectionKey(e.key, true, e)
@@ -273,11 +262,9 @@ export function useChamberInput({
 
       const w = viewportSizeRef.current.width
       const h = viewportSizeRef.current.height
-      // Normalize deltaMode: 0 = pixels, 1 = lines (~16px), 2 = pages (~h px)
-      const deltaModeMult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
 
       if (e.ctrlKey) {
-        const dy = e.deltaY * deltaModeMult
+        const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, h)
         wheelPinchAccumRef.current += dy
         if (wheelPinchAccumRef.current <= -35) {
           onPinchZoomModeRef.current?.(true)
@@ -297,8 +284,8 @@ export function useChamberInput({
       }
 
       const { fovY, horizontalFov } = computeFovMetrics(w, h)
-      const dx = e.deltaX * deltaModeMult
-      const dy = e.deltaY * deltaModeMult
+      const dx = normalizeWheelDelta(e.deltaX, e.deltaMode, h)
+      const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, h)
 
       const activeParams = paramsRef.current
       wheelDeltaRef.current.x += (dx / w) * horizontalFov * activeParams.panSensitivity

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { GpuGlitchOverlay, GLITCH_MEMORY_IMAGES } from '@/features/effects/GpuGlitchOverlay'
+import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
+import { GLITCH_MEMORY_IMAGES } from '@/features/effects/glitchGenerators'
 
 describe('GpuGlitchOverlay Component', () => {
   const originalMatchMedia = window.matchMedia

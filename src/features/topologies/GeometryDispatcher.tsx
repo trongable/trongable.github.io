@@ -36,8 +36,9 @@ interface TopologyMenuSharedProps<M extends GeometryMode> {
 }
 
 const PARAM_MENU_COMPONENTS: {
-  [K in Exclude<GeometryMode, 'halo'>]: React.ComponentType<TopologyMenuSharedProps<K>>
+  [K in GeometryMode]: React.ComponentType<TopologyMenuSharedProps<K>>
 } = {
+  halo: HaloMenuRing,
   trefoil: TrefoilMenu,
   tesseract: TesseractMenu,
   astrolabe: AstrolabeMenu,
@@ -152,45 +153,21 @@ export const GeometryDispatcher: React.FC<GeometryDispatcherProps> = ({
     }
   })
 
-  const renderMenu = () => {
-    if (mode !== 'halo' && mode in PARAM_MENU_COMPONENTS) {
-      const ActiveMenu = PARAM_MENU_COMPONENTS[mode] as React.ComponentType<
-        TopologyMenuSharedProps<typeof mode>
-      >
-      return (
-        <ActiveMenu
-          isExpanded={isExpanded}
-          onSelect={onSelect}
-          isGlitching={isGlitching}
-          isPaused={isPaused}
-          theme={theme}
-          params={params[mode]}
-        />
-      )
-    }
+  const resolvedMode: GeometryMode = mode in PARAM_MENU_COMPONENTS ? mode : 'halo'
+  const ActiveMenu = PARAM_MENU_COMPONENTS[resolvedMode] as React.ComponentType<
+    TopologyMenuSharedProps<typeof resolvedMode>
+  >
 
-    return (
-      <HaloMenuRing
+  return (
+    <group ref={spinGroupRef} data-testid="home-spin-group">
+      <ActiveMenu
         isExpanded={isExpanded}
         onSelect={onSelect}
         isGlitching={isGlitching}
         isPaused={isPaused}
         theme={theme}
-        speed={params.halo.speed}
-        radiusScale={params.halo.radius}
-        debugRing={params.halo.showGuide}
-        tilt={params.halo.tilt}
-        yaw={params.halo.yaw}
-        guideWidth={params.halo.guideWidth}
-        guideStyle={params.halo.guideStyle}
-        params={params.halo}
+        params={params[resolvedMode]}
       />
-    )
-  }
-
-  return (
-    <group ref={spinGroupRef} data-testid="home-spin-group">
-      {renderMenu()}
     </group>
   )
 }

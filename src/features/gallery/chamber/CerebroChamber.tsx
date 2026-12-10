@@ -23,7 +23,7 @@ import {
 } from '@/features/gallery/data/galleryTunerConfig'
 import { useTheme } from '@/context/ThemeContext'
 import { triggerSelectionHaptic } from '@/utils/haptics'
-import { useWrappedButtonSounds } from '@/utils/buttonSounds'
+import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
 
 export interface CerebroChamberProps {
   activeVideo?: GalleryItem | null

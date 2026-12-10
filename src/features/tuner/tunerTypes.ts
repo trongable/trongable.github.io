@@ -2,7 +2,7 @@ import type { GeometryMode, AllGeometryParams } from '@/features/topologies/conf
 import type { ThemeId } from '@/context/ThemeContext'
 import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
 import type { DistanceMetric, CoordFrame, CameraElevation } from '@/context/DebugDistanceContext'
-import type { CameraAngles } from '@/features/scene/SceneContainer'
+import type { CameraAngles } from '@/features/scene/cameraMath'
 import type { PowerMode } from '@/hooks/usePowerManager'
 import type { GalleryChamberParams } from '@/features/gallery/data/galleryTunerConfig'
 import type { AboutBioParams } from '@/features/about/data/aboutTunerConfig'

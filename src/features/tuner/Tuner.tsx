@@ -12,58 +12,20 @@ import { TunerGeometryTab } from '@/features/tuner/TunerGeometryTab'
 import { TunerVfxTab } from '@/features/tuner/TunerVfxTab'
 import { CompactInspectDock } from '@/features/tuner/CompactInspectDock'
 import { TunerHudPill } from '@/features/tuner/TunerHudPill'
-
-export type { TunerProps }
-
-type TunerDomainKey = 'gallery' | 'about' | 'marbles' | 'home'
-
-const TUNER_DOMAIN_META: Record<
+import {
+  TUNER_DOMAIN_META,
   TunerDomainKey,
-  { geoSubtitle: string; vfxSubtitle: string; geoTabLabel: string; vfxTabLabel: string }
-> = {
-  gallery: {
-    geoSubtitle: 'Gallery Chamber 3D Laboratory',
-    vfxSubtitle: 'VFX & Theme Controls',
-    geoTabLabel: 'Gallery Chamber',
-    vfxTabLabel: 'VFX & Theme',
-  },
-  about: {
-    geoSubtitle: 'About 3D Text Laboratory',
-    vfxSubtitle: 'VFX & Theme Controls',
-    geoTabLabel: 'About Scene',
-    vfxTabLabel: 'VFX & Theme',
-  },
-  marbles: {
-    geoSubtitle: 'Marbles 3D Physics Laboratory',
-    vfxSubtitle: 'VFX & Theme Controls',
-    geoTabLabel: 'Marbles Scene',
-    vfxTabLabel: 'VFX & Theme',
-  },
-  home: {
-    geoSubtitle: '',
-    vfxSubtitle: 'VFX & Glitch Controls',
-    geoTabLabel: '3D Topologies',
-    vfxTabLabel: 'VFX & Glitch',
-  },
-}
+  resolveTunerDomainKey,
+} from '@/features/tuner/tunerDomainMeta'
 
-function resolveTunerDomainKey(
-  isGallery: boolean,
-  isAbout: boolean,
-  isMarbles: boolean
-): TunerDomainKey {
-  if (isGallery) return 'gallery'
-  if (isAbout) return 'about'
-  if (isMarbles) return 'marbles'
-  return 'home'
-}
+const noop = () => {}
 
 export const Tuner: React.FC<TunerProps> = ({
   activeMode = 'halo',
-  onModeChange = () => {},
+  onModeChange = noop,
   params = DEFAULT_GEOMETRY_PARAMS,
-  onParamChange = () => {},
-  onResetParams = () => {},
+  onParamChange = noop,
+  onResetParams = noop,
   onClose,
   currentThemeId = 'yellow',
   currentThemePrimary,
@@ -100,16 +62,16 @@ export const Tuner: React.FC<TunerProps> = ({
   onTogglePause,
   isGalleryPage = false,
   videoParams = DEFAULT_GALLERY_CHAMBER_PARAMS,
-  onVideoParamChange = () => {},
-  onResetVideoParams = () => {},
+  onVideoParamChange = noop,
+  onResetVideoParams = noop,
   isAboutPage = false,
   aboutParams = DEFAULT_ABOUT_BIO_PARAMS,
-  onAboutParamChange = () => {},
-  onResetAboutParams = () => {},
+  onAboutParamChange = noop,
+  onResetAboutParams = noop,
   isMarblesPage = false,
   marblesParams = DEFAULT_MARBLES_PARAMS,
-  onMarblesParamChange = () => {},
-  onResetMarblesParams = () => {},
+  onMarblesParamChange = noop,
+  onResetMarblesParams = noop,
   onRedropMarbles,
   isSkateparkActive,
   isArenaZoomed,

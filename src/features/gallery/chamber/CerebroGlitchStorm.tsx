@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
 import {
-  LoadCurve,
+  GLITCH_MEMORY_IMAGES,
   computeLoadProgress,
   generateBlockyShape,
   generateRandomFrame,
+  pickGlitchImage,
+  pickLoadCurve,
 } from '@/features/effects/glitchGenerators'
-import { GLITCH_MEMORY_IMAGES } from '@/features/effects/GpuGlitchOverlay'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import {
@@ -75,7 +76,6 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
         gridU[i] = pos.getX(i)
         gridV[i] = pos.getY(i)
       }
-      projectSphericalPatch(geo, gridU, gridV, stormRadius, 0, 0)
 
       let canvas: HTMLCanvasElement | null = null
       let texture: THREE.CanvasTexture | null = null
@@ -106,7 +106,13 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
 
       return { geo, gridU, gridV, canvas, texture, scanlinePattern, mat }
     })
-  }, [stormRadius, maxAnisotropy])
+  }, [maxAnisotropy])
+
+  useEffect(() => {
+    cells.forEach((cell) => {
+      projectSphericalPatch(cell.geo, cell.gridU, cell.gridV, stormRadius, 0, 0)
+    })
+  }, [cells, stormRadius])
 
   useEffect(() => {
     if (typeof Image === 'undefined') return
@@ -157,7 +163,6 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
     let phi = THREE.MathUtils.degToRad((Math.random() * 2 - 1) * 48)
     const dirSign = Math.random() > 0.5 ? 1 : -1
     const staggerMs = Math.min(100, Math.floor(duration * 0.22))
-    const curves: LoadCurve[] = ['surge', 'creep', 'stepped', 'linear', 'surge', 'creep']
 
     const timers: number[] = []
     const intervals: number[] = []
@@ -185,8 +190,8 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
       if (!ctx || !texture) return
 
       let chosenImg: HTMLCanvasElement | HTMLImageElement | null = null
-      if (glitchImages.length > 0 && Math.random() < imageProbability) {
-        const chosenSrc = glitchImages[Math.floor(Math.random() * glitchImages.length)]
+      const chosenSrc = pickGlitchImage(glitchImages, imageProbability)
+      if (chosenSrc) {
         const cached = preloadedImagesRef.current[chosenSrc] ?? null
         if (cached instanceof HTMLImageElement) {
           chosenImg = cached.complete && cached.naturalWidth > 0 ? cached : null
@@ -197,7 +202,7 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
 
       const checkerPattern = createCheckerPattern(ctx, primaryColor)
       const shape = generateBlockyShape()
-      const loadCurve = curves[Math.floor(Math.random() * curves.length)]
+      const loadCurve = pickLoadCurve()
       const frameInterval = 75 + Math.floor(Math.random() * 65)
 
       const startCell = () => {

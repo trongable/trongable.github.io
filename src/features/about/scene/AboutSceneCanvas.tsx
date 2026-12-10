@@ -7,7 +7,7 @@ import { FrameGovernor } from '@/features/scene/FrameGovernor'
 import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { GravitationalBioText } from '@/features/about/scene/GravitationalBioText'
-import type { BioLayoutMode } from '@/features/about/shaders/bioTextShader'
+import { resolveBioPlaneLayout } from '@/features/about/scene/bioBoundsMath'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 
 export interface AboutSceneCanvasProps {
@@ -20,8 +20,6 @@ export interface AboutSceneCanvasProps {
   onContentBoundsChange?: (bounds: SkyExcludeRect) => void
 }
 
-const REF_VIEWPORT_HEIGHT = 2 * Math.tan((46 * Math.PI) / 360) * 6.2
-
 const AboutSceneContent: React.FC<{
   theme: ThemeColor
   aboutParams: AboutBioParams
@@ -31,29 +29,7 @@ const AboutSceneContent: React.FC<{
   const { size } = useThree()
   const cssWidth = size?.width || 1280
   const cssHeight = size?.height || 800
-  const aspect = cssWidth / Math.max(1, cssHeight)
-  const refViewportWidth = REF_VIEWPORT_HEIGHT * aspect
-
-  const isMobilePortrait = cssWidth < 640 && cssHeight >= cssWidth
-  const isMobileLandscape = cssHeight < 540 && cssWidth > cssHeight
-  const layoutMode: BioLayoutMode = isMobilePortrait
-    ? 'mobile-portrait'
-    : isMobileLandscape
-      ? 'mobile-landscape'
-      : 'desktop'
-
-  let planeWidth: number
-  let planeHeight: number
-  if (layoutMode === 'mobile-portrait') {
-    planeWidth = Math.min(refViewportWidth * 0.96, 3.2)
-    planeHeight = planeWidth * (1420 / 1080)
-  } else if (layoutMode === 'mobile-landscape') {
-    planeWidth = Math.min(refViewportWidth * 0.88, REF_VIEWPORT_HEIGHT * 1.65)
-    planeHeight = planeWidth * (820 / 1860)
-  } else {
-    planeWidth = Math.min(refViewportWidth * 0.8, 5.6)
-    planeHeight = planeWidth * (1080 / 1600)
-  }
+  const { layoutMode, planeWidth, planeHeight } = resolveBioPlaneLayout(cssWidth, cssHeight)
 
   return (
     <>

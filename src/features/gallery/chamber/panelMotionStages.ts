@@ -3,6 +3,7 @@
  * for `usePanelMotion`. Mutates passed Three.js objects/scratch structs with zero allocations.
  */
 import * as THREE from 'three'
+import type { TroikaTextHandle } from '@/utils/webglUtils'
 import type { MediaKind } from '@/features/gallery/data/galleryData'
 import {
   computeTitleFlightLayout,
@@ -29,35 +30,43 @@ export interface PanelMaterialRefs {
   playTriMat: THREE.LineBasicMaterial | null
 }
 
+export interface SyncPanelMaterialsOptions {
+  panelOpacity: number
+  panelBrightness: number
+  blurX: number
+  blurY: number
+  uvScaleX: number
+  uvScaleY: number
+  tvBlink: number
+  lastDepthWrite: boolean | null
+  effectiveFocused: boolean
+  isDimmed: boolean
+  isSelected: boolean
+  isWallMode: boolean
+  focusReticles: boolean
+  reticleOpacity: number
+  fp: number
+  delta: number
+  itemType: MediaKind
+  themeColorHex: string
+  highlightColorHex: string
+}
+
+export interface SyncPanelMaterialsResult {
+  nextDepthWrite: boolean
+  nextReticleOpacity: number
+}
+
 /**
  * Syncs screen shader uniforms, `depthWrite`, border, corner reticles, and video play icon
- * opacity/colors in place. Returns updated `depthWrite` and `reticleOpacity` state.
+ * opacity/colors in place. Writes updated `depthWrite` and `reticleOpacity` into `outResult`.
  */
 export function syncPanelMaterialsAndUniforms(
   mats: PanelMaterialRefs,
   scratchThemeColor: THREE.Color,
-  opts: {
-    panelOpacity: number
-    panelBrightness: number
-    blurX: number
-    blurY: number
-    uvScaleX: number
-    uvScaleY: number
-    tvBlink: number
-    lastDepthWrite: boolean | null
-    effectiveFocused: boolean
-    isDimmed: boolean
-    isSelected: boolean
-    isWallMode: boolean
-    focusReticles: boolean
-    reticleOpacity: number
-    fp: number
-    delta: number
-    itemType: MediaKind
-    themeColorHex: string
-    highlightColorHex: string
-  }
-): { nextDepthWrite: boolean; nextReticleOpacity: number } {
+  opts: SyncPanelMaterialsOptions,
+  outResult: SyncPanelMaterialsResult
+): void {
   const {
     panelOpacity,
     panelBrightness,
@@ -139,7 +148,25 @@ export function syncPanelMaterialsAndUniforms(
     }
   }
 
-  return { nextDepthWrite, nextReticleOpacity }
+  outResult.nextDepthWrite = nextDepthWrite
+  outResult.nextReticleOpacity = nextReticleOpacity
+}
+
+export interface SyncPanelTitleFlightOptions {
+  fp: number
+  fovDeg: number
+  camAspect: number
+  panelWidth: number
+  panelHeight: number
+  panelCurveRadius: number
+  curveFactor: number
+  wallFactor: number
+  panelOpacity: number
+  isSelected: boolean
+  isOverlayActive: boolean
+  isHighlighted: boolean
+  themeColorHex: string
+  highlightColorHex: string
 }
 
 export interface TitleFlightSyncState {
@@ -155,28 +182,12 @@ export interface TitleFlightSyncState {
  */
 export function syncPanelTitleFlight(
   titleGroup: THREE.Group | null,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  textObj: any,
+  textObj: TroikaTextHandle | null,
   scratchTitleTarget: TitleFlightTarget,
   scratchThemeColor: THREE.Color,
   scratchHighlightColor: THREE.Color,
   state: TitleFlightSyncState,
-  opts: {
-    fp: number
-    fovDeg: number
-    camAspect: number
-    panelWidth: number
-    panelHeight: number
-    panelCurveRadius: number
-    curveFactor: number
-    wallFactor: number
-    panelOpacity: number
-    isSelected: boolean
-    isOverlayActive: boolean
-    isHighlighted: boolean
-    themeColorHex: string
-    highlightColorHex: string
-  }
+  opts: SyncPanelTitleFlightOptions
 ): void {
   const {
     fp,

@@ -1,4 +1,8 @@
 import React from 'react'
+import {
+  HUD_PILL_SCENE_BADGES,
+  resolveTunerDomainKey,
+} from '@/features/tuner/tunerDomainMeta'
 
 interface TunerHudPillProps {
   isEffectiveGallery: boolean
@@ -30,7 +34,15 @@ export const TunerHudPill: React.FC<TunerHudPillProps> = ({
   onCycleMode,
   onToggleOpen,
   onClose,
-}) => (
+}) => {
+  const domainKey = resolveTunerDomainKey(
+    isEffectiveGallery,
+    isEffectiveAbout,
+    isEffectiveMarbles
+  )
+  const sceneBadge = domainKey === 'home' ? null : HUD_PILL_SCENE_BADGES[domainKey]
+
+  return (
   <div className="flex items-center gap-2">
     <button
       type="button"
@@ -50,29 +62,13 @@ export const TunerHudPill: React.FC<TunerHudPillProps> = ({
     </button>
 
     <div className="flex items-center rounded-full border border-[var(--theme-primary)]/40 bg-[#1c1b22]/90 p-1 shadow-lg backdrop-blur-md">
-      {isEffectiveGallery ? (
+      {sceneBadge ? (
         <div
-          data-testid="gallery-chamber-hud-pill"
+          data-testid={sceneBadge.testId}
           className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[var(--theme-primary)]"
         >
-          <span className="opacity-60">chamber:</span>
-          <span className="font-semibold">gallery</span>
-        </div>
-      ) : isEffectiveAbout ? (
-        <div
-          data-testid="about-scene-hud-pill"
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[var(--theme-primary)]"
-        >
-          <span className="opacity-60">scene:</span>
-          <span className="font-semibold">about</span>
-        </div>
-      ) : isEffectiveMarbles ? (
-        <div
-          data-testid="marbles-scene-hud-pill"
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[var(--theme-primary)]"
-        >
-          <span className="opacity-60">scene:</span>
-          <span className="font-semibold">marbles</span>
+          <span className="opacity-60">{sceneBadge.prefix}</span>
+          <span className="font-semibold">{sceneBadge.label}</span>
         </div>
       ) : (
         <button
@@ -114,4 +110,5 @@ export const TunerHudPill: React.FC<TunerHudPillProps> = ({
       )}
     </div>
   </div>
-)
+  )
+}

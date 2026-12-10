@@ -9,8 +9,6 @@ import { MENU_ITEMS } from '@/features/topologies/config/menuItems'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
 import { computeToroidalHelixPoint } from '@/features/topologies/math/helixMath'
 
-export { computeToroidalHelixPoint }
-
 export interface HelixMenuProps {
   isExpanded: boolean
   onSelect: (path: string) => void

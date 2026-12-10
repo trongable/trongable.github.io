@@ -3,13 +3,10 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
-import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import { withMenuItemSlots } from '@/features/topologies/config/menuItems'
 import type { LorenzParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
 import { stepLorenz } from '@/features/topologies/math/lorenzMath'
-
-export { stepLorenz }
 
 export interface LorenzMenuProps {
   isExpanded: boolean
@@ -20,22 +17,14 @@ export interface LorenzMenuProps {
   params: LorenzParams
 }
 
-const ITEMS: Array<{
-  label: string
-  path: string
-  kind?: 'text' | 'image' | 'marble'
-  imageUrl?: string
-  imageFrames?: string[]
-  containerStyle?: AngelContainerStyle
-  initial: [number, number, number]
-}> = [
-  { label: 'about', path: '/about', initial: [0.1, 0.0, 0.0] },
-  { label: 'marbles', path: '/marbles', kind: 'marble', initial: [0.0, 0.05, 0.05] },
-  { label: 'gallery', path: '/gallery', initial: [0.05, 0.05, 0.0] },
-  { label: 'more', path: '/more', initial: [-0.1, 0.0, 0.0] },
-  { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', initial: [0.0, -0.1, 0.0] },
-  { label: 'dchc', path: 'https://dc-hardcore.com', kind: 'text', imageFrames: DCHC_FRAMES, containerStyle: 'none', initial: [0.0, 0.1, 0.0] },
-]
+const ITEMS = withMenuItemSlots<{ initial: [number, number, number] }>([
+  { initial: [0.1, 0.0, 0.0] },
+  { initial: [0.0, 0.05, 0.05] },
+  { initial: [0.05, 0.05, 0.0] },
+  { initial: [-0.1, 0.0, 0.0] },
+  { initial: [0.0, -0.1, 0.0] },
+  { initial: [0.0, 0.1, 0.0] },
+])
 
 const TRAIL_LENGTH = 70
 

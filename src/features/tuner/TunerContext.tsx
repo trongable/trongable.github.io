@@ -1,5 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from '@/routes/Router'
+import {
+  persistTunerVisibility,
+  readInitialTunerVisibility,
+} from '@/features/tuner/tunerStorage'
 
 export interface TunerContextValue {
   isTunerVisible: boolean
@@ -21,45 +25,21 @@ const defaultTunerContextValue: TunerContextValue = {
 
 const TunerContext = createContext<TunerContextValue>(defaultTunerContextValue)
 
-const TUNER_STORAGE_KEY = 'trongngyn_tuner_visible'
-const LEGACY_STORAGE_KEY = 'antigravity_tuner_visible'
-
 export const TunerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { queryParams } = useRouter()
   const [isTerminalOpen, setIsTerminalOpen] = useState(false)
 
-  const [isTunerVisible, setIsTunerVisibleState] = useState<boolean>(() => {
-    try {
-      if (
-        queryParams?.tuner === 'true' ||
-        queryParams?.tuner === '1' ||
-        queryParams?.debug === 'true'
-      ) {
-        return true
-      }
-      return (
-        window.localStorage.getItem(TUNER_STORAGE_KEY) === 'true' ||
-        window.localStorage.getItem(LEGACY_STORAGE_KEY) === 'true'
-      )
-    } catch {
-      return false
-    }
-  })
+  const [isTunerVisible, setIsTunerVisibleState] = useState<boolean>(() =>
+    readInitialTunerVisibility(queryParams)
+  )
+  const isTunerVisibleRef = useRef(isTunerVisible)
+  isTunerVisibleRef.current = isTunerVisible
 
   // Synchronize state with localStorage
   const setIsTunerVisible: React.Dispatch<React.SetStateAction<boolean>> = useCallback((action) => {
     setIsTunerVisibleState((prev) => {
       const next = typeof action === 'function' ? action(prev) : action
-      try {
-        if (next) {
-          window.localStorage.setItem(TUNER_STORAGE_KEY, 'true')
-        } else {
-          window.localStorage.removeItem(TUNER_STORAGE_KEY)
-          window.localStorage.removeItem(LEGACY_STORAGE_KEY)
-        }
-      } catch {
-        // ignore localStorage errors
-      }
+      persistTunerVisibility(next)
       return next
     })
   }, [])
@@ -73,11 +53,11 @@ export const TunerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Attach console command helpers for backward compatibility
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const win = window as any
+    const win = window
     win.tuner = () => {
+      const next = !isTunerVisibleRef.current
       toggleTuner()
-      return `Tuner visibility: ${!isTunerVisible}`
+      return `Tuner visibility: ${next}`
     }
     win.hideTuner = () => {
       setIsTunerVisible(false)
@@ -88,17 +68,20 @@ export const TunerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       delete win.tuner
       delete win.hideTuner
     }
-  }, [isTunerVisible, toggleTuner, setIsTunerVisible])
+  }, [toggleTuner, setIsTunerVisible])
+
+  const value = useMemo(
+    () => ({ isTunerVisible, setIsTunerVisible, toggleTuner, isTerminalOpen, setIsTerminalOpen }),
+    [isTunerVisible, setIsTunerVisible, toggleTuner, isTerminalOpen]
+  )
 
   return (
-    <TunerContext.Provider
-      value={{ isTunerVisible, setIsTunerVisible, toggleTuner, isTerminalOpen, setIsTerminalOpen }}
-    >
+    <TunerContext.Provider value={value}>
       {children}
     </TunerContext.Provider>
   )
 }
 
 export function useTuner(): TunerContextValue {
-  return useContext(TunerContext) || defaultTunerContextValue
+  return useContext(TunerContext)
 }

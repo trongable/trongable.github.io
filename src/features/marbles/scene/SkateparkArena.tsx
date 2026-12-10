@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MARBLE_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
-import { POV_BULLET_TIME_SCALE } from '@/features/marbles/hooks/useMarblePovOrbit'
+import { POV_BULLET_TIME_SCALE } from '@/features/marbles/math/marblePovMath'
 import {
   DEFAULT_MARBLES_PARAMS,
   MarblesSceneParams,
@@ -16,7 +16,7 @@ import {
 import {
   buildArenaBorderAndHubGeometry,
   buildMergedSkateparkBatches,
-} from '@/features/marbles/math/skateparkGeometry'
+} from '@/features/marbles/scene/skateparkGeometry'
 import {
   createPadMaterial,
   createSkateparkWarpMaterial,

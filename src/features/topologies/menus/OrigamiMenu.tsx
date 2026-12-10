@@ -3,8 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
-import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import { MenuItemConfig, withMenuItemSlots } from '@/features/topologies/config/menuItems'
 import type { OrigamiParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
 
@@ -17,32 +16,17 @@ export interface OrigamiMenuProps {
   params: OrigamiParams
 }
 
-export interface OrigamiItem {
-  label: string
-  path: string
-  kind?: 'text' | 'image' | 'marble'
-  imageUrl?: string
-  imageFrames?: string[]
-  containerStyle?: AngelContainerStyle
-  normal: THREE.Vector3
-}
+export type OrigamiItem = MenuItemConfig & { normal: THREE.Vector3 }
 
 // Facet centers on the hemisphere of an icosahedron
-export const ORIGAMI_ITEMS: OrigamiItem[] = [
-  { label: 'about', path: '/about', normal: new THREE.Vector3(-0.85, 0.45, 0.40).normalize() },
-  { label: 'marbles', path: '/marbles', kind: 'marble', normal: new THREE.Vector3(0.45, -0.65, 0.60).normalize() },
-  { label: 'gallery', path: '/gallery', normal: new THREE.Vector3(0.0, 0.85, 0.50).normalize() },
-  { label: 'more', path: '/more', normal: new THREE.Vector3(0.85, 0.45, 0.40).normalize() },
-  { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', normal: new THREE.Vector3(-0.45, -0.65, 0.60).normalize() },
-  {
-    label: 'dchc',
-    path: 'https://dc-hardcore.com',
-    kind: 'text',
-    imageFrames: DCHC_FRAMES,
-    containerStyle: 'none',
-    normal: new THREE.Vector3(0.0, -0.75, 0.65).normalize(),
-  },
-]
+export const ORIGAMI_ITEMS: OrigamiItem[] = withMenuItemSlots<{ normal: THREE.Vector3 }>([
+  { normal: new THREE.Vector3(-0.85, 0.45, 0.40).normalize() },
+  { normal: new THREE.Vector3(0.45, -0.65, 0.60).normalize() },
+  { normal: new THREE.Vector3(0.0, 0.85, 0.50).normalize() },
+  { normal: new THREE.Vector3(0.85, 0.45, 0.40).normalize() },
+  { normal: new THREE.Vector3(-0.45, -0.65, 0.60).normalize() },
+  { normal: new THREE.Vector3(0.0, -0.75, 0.65).normalize() },
+])
 
 export const OrigamiMenu: React.FC<OrigamiMenuProps> = ({
   isExpanded,
@@ -71,16 +55,24 @@ export const OrigamiMenu: React.FC<OrigamiMenuProps> = ({
   const coreGeometry = useMemo(() => new THREE.IcosahedronGeometry(0.55 * responsiveBase, 0), [responsiveBase])
   const wireGeometry = useMemo(() => new THREE.WireframeGeometry(coreGeometry), [coreGeometry])
 
-  // WebGL GPU memory cleanup
+  // WebGL GPU memory cleanup (geometries separated from wireStyle-branched materials)
   useEffect(() => {
     return () => {
       wireGeometry.dispose()
       coreGeometry.dispose()
-      wireMatRef.current?.dispose()
-      solidMatRef.current?.dispose()
-      pointsMatRef.current?.dispose()
     }
   }, [coreGeometry, wireGeometry])
+
+  useEffect(() => {
+    const wireMat = wireMatRef.current
+    const solidMat = solidMatRef.current
+    const pointsMat = pointsMatRef.current
+    return () => {
+      wireMat?.dispose()
+      solidMat?.dispose()
+      pointsMat?.dispose()
+    }
+  }, [params.showWires, params.wireStyle])
 
   useFrame((_, delta) => {
     if (!rootGroupRef.current) return

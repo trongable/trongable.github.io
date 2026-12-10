@@ -1,18 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render } from '@testing-library/react'
-import { FrameGovernor } from '../FrameGovernor'
+import { FrameGovernor } from '@/features/scene/FrameGovernor'
+import { setMockThreeState } from '@/testUtils/r3fTestUtils'
 
 const mockInvalidate = vi.fn()
-
-vi.mock('@react-three/fiber', () => ({
-  useThree: () => ({
-    invalidate: mockInvalidate,
-  }),
-}))
 
 describe('FrameGovernor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setMockThreeState({ invalidate: mockInvalidate })
     vi.useFakeTimers()
   })
 

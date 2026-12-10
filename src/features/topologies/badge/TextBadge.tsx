@@ -1,6 +1,7 @@
 import React from 'react'
 import { Text, Billboard } from '@react-three/drei'
 import type * as THREE from 'three'
+import type { TroikaTextHandle } from '@/utils/webglUtils'
 import {
   SWAP_IMAGE_FRAGMENT_SHADER,
   SWAP_IMAGE_VERTEX_SHADER,
@@ -11,8 +12,7 @@ interface TextBadgeProps {
   textGroupRef: React.RefObject<THREE.Group | null>
   bgMeshRef: React.RefObject<THREE.Mesh | null>
   bgMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  textRef: React.RefObject<any>
+  textRef: React.RefObject<TroikaTextHandle | null>
   boxWidth: number
   primaryColorHex: string
   displayLabel: string
@@ -21,8 +21,7 @@ interface TextBadgeProps {
   swapUniforms?: Record<string, { value: unknown }>
   hasSwapImage?: boolean
   swapTestId?: string
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onSync: (troika: any) => void
+  onSync: (troika: TroikaTextHandle) => void
   onClick: (e: { stopPropagation: () => void }) => void
   onPointerOver: (e: { stopPropagation: () => void }) => void
   onPointerOut: (e: { stopPropagation: () => void }) => void

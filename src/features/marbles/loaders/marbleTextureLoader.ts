@@ -1,7 +1,5 @@
 import * as THREE from 'three'
 
-export type MarbleTextureQuality = '512' | 'full'
-
 export const MARBLE_TEXTURE_MAX_DIM = 512
 export const MAX_CONCURRENT_MARBLE_DECODES = 6
 export const MARBLE_GPU_UPLOAD_BUDGET_MS = 2.5

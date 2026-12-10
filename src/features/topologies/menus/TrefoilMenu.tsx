@@ -9,8 +9,6 @@ import { MENU_ITEMS } from '@/features/topologies/config/menuItems'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
 import { getTrefoilPoint } from '@/features/topologies/math/trefoilMath'
 
-export { getTrefoilPoint }
-
 export interface GeometryProps {
   isExpanded: boolean
   onSelect: (path: string) => void

@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
   DEFAULT_ANGEL_CONFIG,
-  decodeAngelConfig,
-  encodeAngelConfig,
   getItemsByCategory,
-  randomizeAngelConfig,
   toggleAccessory,
 } from '@/features/angel/angelCatalog'
+import {
+  decodeAngelConfig,
+  encodeAngelConfig,
+  randomizeAngelConfig,
+} from '@/features/angel/angelConfig'
 
 describe('angelCatalog', () => {
   it('defaults to a bald and nude angel base with wings', () => {

@@ -6,6 +6,10 @@ import { AngelContainers } from '@/features/angel/AngelContainers'
 import type { AngelAvatarConfig } from '@/features/angel/angelCatalog'
 import { findWardrobeItem } from '@/features/angel/angelCatalog'
 import { createAngelFaceTexture } from '@/features/angel/faceTexture'
+import {
+  cloneGltfSceneWithMaterials,
+  disposeSceneMaterials,
+} from '@/features/angel/gltfHelpers'
 
 interface GlbSlotProps {
   url: string
@@ -15,22 +19,7 @@ interface GlbSlotProps {
 const GlbSlot: React.FC<GlbSlotProps> = ({ url, colorHex }) => {
   const gltf = useGLTF(url)
 
-  const clonedScene = useMemo(() => {
-    const root = gltf.scene.clone(true)
-    root.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mesh = obj as THREE.Mesh
-        if (Array.isArray(mesh.material)) {
-          mesh.material = mesh.material.map((m) => m.clone())
-        } else if (mesh.material) {
-          mesh.material = mesh.material.clone()
-        }
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-      }
-    })
-    return root
-  }, [gltf.scene])
+  const clonedScene = useMemo(() => cloneGltfSceneWithMaterials(gltf.scene), [gltf.scene])
 
   useEffect(() => {
     if (!colorHex) return
@@ -48,15 +37,7 @@ const GlbSlot: React.FC<GlbSlotProps> = ({ url, colorHex }) => {
   }, [clonedScene, colorHex])
 
   useEffect(() => {
-    return () => {
-      clonedScene.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-          mats.forEach((m) => m?.dispose())
-        }
-      })
-    }
+    return () => disposeSceneMaterials(clonedScene)
   }, [clonedScene])
 
   return <primitive object={clonedScene} />
@@ -82,31 +63,10 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
   isPaused = false,
 }) => {
   const spinGroupRef = useRef<THREE.Group>(null)
-  const bgMeshRef = useRef<THREE.Mesh>(null)
-  const bgMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
-  const floorMeshRef = useRef<THREE.Mesh>(null)
-  const floorMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
-  const accentMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
-  const glassMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
 
   const baseGltf = useGLTF('/models/angel/base-angel.glb?v=3')
 
-  const baseScene = useMemo(() => {
-    const root = baseGltf.scene.clone(true)
-    root.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mesh = obj as THREE.Mesh
-        if (Array.isArray(mesh.material)) {
-          mesh.material = mesh.material.map((m) => m.clone())
-        } else if (mesh.material) {
-          mesh.material = mesh.material.clone()
-        }
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-      }
-    })
-    return root
-  }, [baseGltf.scene])
+  const baseScene = useMemo(() => cloneGltfSceneWithMaterials(baseGltf.scene), [baseGltf.scene])
 
   const faceTexture = useMemo(() => {
     return createAngelFaceTexture({
@@ -164,15 +124,7 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
   }, [baseScene, config.skinTone, config.wingsEnabled, config.wingColor, faceTexture])
 
   useEffect(() => {
-    return () => {
-      baseScene.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-          mats.forEach((m) => m?.dispose())
-        }
-      })
-    }
+    return () => disposeSceneMaterials(baseScene)
   }, [baseScene])
 
   useFrame((_, delta) => {
@@ -193,12 +145,6 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
           containerStyle={config.containerStyle}
           primaryColorHex={primaryColorHex}
           highlightColorHex={highlightColorHex}
-          bgMeshRef={bgMeshRef}
-          bgMaterialRef={bgMaterialRef}
-          floorMeshRef={floorMeshRef}
-          floorMaterialRef={floorMaterialRef}
-          accentMaterialRef={accentMaterialRef}
-          glassMaterialRef={glassMaterialRef}
         />
       </group>
 

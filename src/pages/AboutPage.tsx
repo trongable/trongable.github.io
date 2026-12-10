@@ -5,6 +5,7 @@ import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 import { AboutSceneCanvas } from '@/features/about/scene/AboutSceneCanvas'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
+import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
 import {
   ABOUT_SOCIAL_LINKS,
   buildBioParagraphs,
@@ -65,14 +66,7 @@ export const AboutPage: React.FC = () => {
       />
 
       {/* Top-Left Minimalist Navigation */}
-      <button
-        type="button"
-        onClick={() => navigate('/?expanded=true')}
-        className="fixed top-6 left-6 z-40 font-mono text-xs tracking-widest lowercase text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
-        aria-label="Return home"
-      >
-        ← home
-      </button>
+      <ReturnHomeButton onClick={() => navigate('/?expanded=true')} />
 
       {/* 3D WebGL Scene: Gravitational Bio Text, Coplanar Social Icons, Radial Lensing, Starfield */}
       <div className="absolute inset-0 w-full h-full">

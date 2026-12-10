@@ -33,21 +33,30 @@ describe('LorenzMenu Component', () => {
       expect(screen.getByText('dchc')).toBeInTheDocument()
     })
 
-    it('should render trail objects when showTrails is true', () => {
-      // Given: params with showTrails = true
-      const params = { ...DEFAULT_GEOMETRY_PARAMS.lorenz, showTrails: true }
-
-      // When: rendered
-      const { container } = render(
+    it('renders and updates trail objects according to showParticles', () => {
+      const { container, rerender } = render(
         <LorenzMenu
           isExpanded={true}
           onSelect={vi.fn()}
-          params={params}
+          params={{ ...DEFAULT_GEOMETRY_PARAMS.lorenz, showParticles: true }}
         />
       )
 
-      // Then: primitive elements for trails are present
-      expect(container.querySelectorAll('primitive').length).toBeGreaterThan(0)
+      const primitives = container.querySelectorAll('primitive')
+      expect(primitives.length).toBeGreaterThan(0)
+
+      rerender(
+        <LorenzMenu
+          isExpanded={true}
+          onSelect={vi.fn()}
+          params={{ ...DEFAULT_GEOMETRY_PARAMS.lorenz, showParticles: false }}
+        />
+      )
+
+      act(() => {
+        runFrames(10, 0.016)
+      })
+      expect(container.querySelectorAll('primitive')).toHaveLength(0)
     })
   })
 

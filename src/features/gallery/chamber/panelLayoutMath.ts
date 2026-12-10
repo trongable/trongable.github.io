@@ -9,6 +9,19 @@ import type { WallSlotSpec } from '@/features/gallery/data/galleryLayout'
 
 const FLIGHT_DISTANCE = 2.15
 const DEFAULT_FOV_DEG = 46
+const _inwardDummy = new THREE.Object3D()
+
+/**
+ * Computes an inward-facing quaternion looking from `pos` toward the sphere origin `(0, 0, 0)`.
+ */
+export function computeInwardSphereQuaternion(
+  pos: THREE.Vector3,
+  out = new THREE.Quaternion()
+): THREE.Quaternion {
+  _inwardDummy.position.copy(pos)
+  _inwardDummy.lookAt(0, 0, 0)
+  return out.copy(_inwardDummy.quaternion)
+}
 
 export interface TitleFlightTarget {
   localTargetY: number
@@ -55,12 +68,9 @@ export function computePanelSphereAnchor(
   const horizRadius = sphereRadius * Math.cos(phiRad)
 
   const pos = computeSphericalPosition(sphereRadius, azimuthDeg, elevationDeg)
-  const dummy = new THREE.Object3D()
-  dummy.position.copy(pos)
-  dummy.lookAt(0, 0, 0)
   return {
     initialPosition: pos,
-    initialQuaternion: dummy.quaternion.clone(),
+    initialQuaternion: computeInwardSphereQuaternion(pos),
     Rh: horizRadius,
   }
 }
@@ -89,9 +99,6 @@ export function computeWallSlotTransform(
     }
   }
   const wPos = computeSphericalPosition(wallRadius, wallSlot.azimuthDeg, wallSlot.elevationDeg)
-  const dummy = new THREE.Object3D()
-  dummy.position.copy(wPos)
-  dummy.lookAt(0, 0, 0)
 
   const phiRad = THREE.MathUtils.degToRad(wallSlot.elevationDeg)
   const cellAspect = Math.max(
@@ -106,9 +113,41 @@ export function computeWallSlotTransform(
 
   return {
     wallPosition: wPos,
-    wallQuaternion: dummy.quaternion.clone(),
+    wallQuaternion: computeInwardSphereQuaternion(wPos),
     coverUvScale: uvScale,
   }
+}
+
+/**
+ * Computes directional UV motion-blur vector trailing behind a panel's apparent
+ * tangent-plane velocity. Mutates `out` in place (zero allocations).
+ */
+export function computePanelSurfaceBlur(
+  deltaPanelLocal: THREE.Vector3,
+  delta: number,
+  panelWidth: number,
+  panelHeight: number,
+  sphereRadius: number,
+  out: { x: number; y: number }
+): void {
+  const safeDelta = Math.max(delta, 0.004)
+  const uvAngularWidth = Math.max(0.05, panelWidth / sphereRadius)
+  const uvAngularHeight = Math.max(0.05, panelHeight / sphereRadius)
+  let bx = (-deltaPanelLocal.x / (safeDelta * uvAngularWidth)) * 0.018
+  let by = (-deltaPanelLocal.y / (safeDelta * uvAngularHeight)) * 0.018
+
+  const rawMag = Math.hypot(bx, by)
+  if (rawMag < 0.003) {
+    bx = 0
+    by = 0
+  } else if (rawMag > 0.18) {
+    const clampRatio = 0.18 / rawMag
+    bx *= clampRatio
+    by *= clampRatio
+  }
+
+  out.x = bx
+  out.y = by
 }
 
 /**
@@ -151,13 +190,8 @@ export function computeTitleFlightLayout(
 ): void {
   const titleFovRad = THREE.MathUtils.degToRad(fovDeg || DEFAULT_FOV_DEG)
   const titleFrustumH = 2 * FLIGHT_DISTANCE * Math.tan(titleFovRad / 2)
-  const titleItemAspect = panelWidth / panelHeight
-  const titleFrustumW = titleFrustumH * camAspect
-  const maxTitleW = 0.90 * titleFrustumW
-  const maxTitleH = 0.80 * titleFrustumH
-  let titleTargetH = maxTitleW / titleItemAspect
-  if (titleTargetH > maxTitleH) titleTargetH = maxTitleH
-  const safeFullScale = Math.max(0.01, titleTargetH / panelHeight)
+  const fullScale = computeFullScreenPanelScale(fovDeg, camAspect, panelWidth, panelHeight)
+  const safeFullScale = Math.max(0.01, fullScale)
 
   const pxToWorld = titleFrustumH / winH
   const isMd = winW >= 768

@@ -16,8 +16,8 @@ import {
   computeTravelBehindYaw,
   stepPovAutoCenterYaw,
   unwrapShortestAngle,
-  useMarblePovOrbit,
-} from '../hooks/useMarblePovOrbit'
+} from '@/features/marbles/math/marblePovMath'
+import { useMarblePovOrbit } from '@/features/marbles/hooks/useMarblePovOrbit'
 
 describe('useMarblePovOrbit math helpers & touchpad panning', () => {
   afterEach(() => {

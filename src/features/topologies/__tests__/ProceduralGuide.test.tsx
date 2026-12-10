@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, act } from '@testing-library/react'
 import * as THREE from 'three'
+import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import {
-  ProceduralGuide,
   createRibbedTorusGeometry,
   createRibbedTubeGeometry,
-} from '@/features/topologies/ProceduralGuide'
+} from '@/features/topologies/math/guideGeometry'
 import { GUIDE_STYLES, GuideStyle } from '@/features/topologies/config/geometryConfig'
 import {
   stepFrame,

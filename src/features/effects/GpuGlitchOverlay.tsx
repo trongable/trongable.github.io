@@ -1,23 +1,17 @@
 import React, { useState, useEffect } from 'react'
 import {
+  GLITCH_MEMORY_IMAGES,
   GlitchFrame,
   GlitchShape,
-  LoadCurve,
   SkyExcludeRect,
   buildSkyExcludeClipPath,
   generateBlockyShape,
   computeLoadProgress,
   generateRandomFrame,
+  pickGlitchImage,
+  pickLoadCurve,
 } from '@/features/effects/glitchGenerators'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
-
-export type { GlitchShape, LoadCurve, SkyExcludeRect }
-
-export const GLITCH_MEMORY_IMAGES = [
-  '/images/glitch/memory-01.jpg',
-  '/images/glitch/memory-02.jpg',
-  '/images/angel.png',
-]
 
 export interface GpuGlitchOverlayProps {
   isActive: boolean
@@ -62,6 +56,11 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
     }
   }, [glitchImages])
 
+  const excludeTop = excludeRectPercent?.top
+  const excludeLeft = excludeRectPercent?.left
+  const excludeRight = excludeRectPercent?.right
+  const excludeBottom = excludeRectPercent?.bottom
+
   useEffect(() => {
     if (!isActive || isReducedMotionEnabled()) {
       setFrame(null)
@@ -71,18 +70,21 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
 
     if (forceImage !== undefined) {
       setActiveImage(forceImage)
-    } else if (glitchImages.length > 0 && Math.random() < imageProbability) {
-      const chosen = glitchImages[Math.floor(Math.random() * glitchImages.length)]
-      setActiveImage(chosen)
     } else {
-      setActiveImage(null)
+      setActiveImage(pickGlitchImage(glitchImages, imageProbability))
     }
 
     const startTime = Date.now()
-    setShape(generateBlockyShape({ excludeRectPercent }))
+    const resolvedExcludeRect =
+      excludeTop !== undefined &&
+      excludeLeft !== undefined &&
+      excludeRight !== undefined &&
+      excludeBottom !== undefined
+        ? { top: excludeTop, left: excludeLeft, right: excludeRight, bottom: excludeBottom }
+        : null
+    setShape(generateBlockyShape({ excludeRectPercent: resolvedExcludeRect }))
 
-    const curves: LoadCurve[] = ['surge', 'creep', 'stepped', 'linear', 'surge', 'creep']
-    const loadCurve = curves[Math.floor(Math.random() * curves.length)]
+    const loadCurve = pickLoadCurve()
     const frameInterval = 55 + Math.floor(Math.random() * 70)
 
     setFrame(generateRandomFrame(0.1, primaryColor))
@@ -94,7 +96,18 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
     }, frameInterval)
 
     return () => clearInterval(interval)
-  }, [isActive, duration, primaryColor, imageProbability, glitchImages, forceImage, excludeRectPercent])
+  }, [
+    isActive,
+    duration,
+    primaryColor,
+    imageProbability,
+    glitchImages,
+    forceImage,
+    excludeTop,
+    excludeLeft,
+    excludeRight,
+    excludeBottom,
+  ])
 
   if (!isActive || !frame) return null
 

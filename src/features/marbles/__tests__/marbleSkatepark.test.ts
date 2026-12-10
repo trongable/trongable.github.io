@@ -9,8 +9,8 @@ import {
   evaluateRampHeight,
   evaluateRampSlope,
   generateSkateparkLayout,
-} from '../math/marbleSkatepark'
-import { buildRampGeometries } from '../math/skateparkGeometry'
+} from '@/features/marbles/math/marbleSkatepark'
+import { buildRampGeometries } from '@/features/marbles/scene/skateparkGeometry'
 
 describe('marbleSkatepark', () => {
   it('expands the arena 4x (2x width, 2x depth) with center hub and 16 inward-pointing border pads', () => {

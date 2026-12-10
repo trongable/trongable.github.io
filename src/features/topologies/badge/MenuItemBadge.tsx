@@ -1,15 +1,12 @@
 import React from 'react'
 import { useAngelContainer, AngelContainerStyle } from '@/features/angel/AngelContainerContext'
 import { useDebugDistance, DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
-import { ANGEL_FRAMES, DCHC_FRAMES, MenuItemBadgeProps } from '@/features/topologies/badge/badgeConstants'
+import type { MenuItemBadgeProps } from '@/features/topologies/badge/badgeConstants'
 import { useBadgeAnimation } from '@/features/topologies/badge/useBadgeAnimation'
 import { ProbeSphereBadge } from '@/features/topologies/badge/ProbeSphereBadge'
 import { ImageBadge } from '@/features/topologies/badge/ImageBadge'
 import { MarbleBadge } from '@/features/topologies/badge/MarbleBadge'
 import { TextBadge } from '@/features/topologies/badge/TextBadge'
-
-export { ANGEL_FRAMES, DCHC_FRAMES }
-export type { MenuItemBadgeProps }
 
 interface StandardMenuBadgeProps extends MenuItemBadgeProps {
   effectiveContainer: AngelContainerStyle
@@ -50,7 +47,6 @@ const StandardMenuBadge: React.FC<StandardMenuBadgeProps> = ({
     textGroupRef,
     bgMeshRef,
     bgMaterialRef,
-    floorMeshRef,
     floorMaterialRef,
     accentMaterialRef,
     glassMaterialRef,
@@ -58,7 +54,6 @@ const StandardMenuBadge: React.FC<StandardMenuBadgeProps> = ({
     imgMaterialRef,
     imgShaderMaterialRef,
     swapUniforms,
-    sphereMeshRef,
     sphereMaterialRef,
     sphereWireMaterialRef,
     textRef,
@@ -111,7 +106,6 @@ const StandardMenuBadge: React.FC<StandardMenuBadgeProps> = ({
       <ProbeSphereBadge
         itemGroupRef={itemGroupRef}
         textGroupRef={textGroupRef}
-        sphereMeshRef={sphereMeshRef}
         sphereMaterialRef={sphereMaterialRef}
         sphereWireMaterialRef={sphereWireMaterialRef}
         distTextRef={distTextRef}
@@ -134,7 +128,6 @@ const StandardMenuBadge: React.FC<StandardMenuBadgeProps> = ({
         textGroupRef={textGroupRef}
         bgMeshRef={bgMeshRef}
         bgMaterialRef={bgMaterialRef}
-        floorMeshRef={floorMeshRef}
         floorMaterialRef={floorMaterialRef}
         accentMaterialRef={accentMaterialRef}
         glassMaterialRef={glassMaterialRef}

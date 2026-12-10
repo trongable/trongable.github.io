@@ -5,14 +5,6 @@ import {
   MARBLE_WRAP_MODE_INDEX,
   MarblesSceneParams,
 } from '@/features/marbles/data/marblesTunerConfig'
-export {
-  MARBLE_GPU_UPLOAD_BUDGET_MS,
-  MARBLE_TEXTURE_MAX_DIM,
-  MarbleTextureUploadQueue,
-  disposeMarbleTexture,
-  loadMarbleTexture,
-  type MarbleTextureQuality,
-} from '@/features/marbles/shaders/marbleTextureLoader'
 
 export interface OrnamentMarbleUniforms {
   [uniform: string]: THREE.IUniform<unknown>

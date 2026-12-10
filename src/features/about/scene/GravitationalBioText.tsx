@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
@@ -7,10 +7,12 @@ import { AboutBioParams, DEFAULT_ABOUT_BIO_PARAMS } from '@/features/about/data/
 import {
   BIO_TEXT_FRAGMENT_SHADER,
   BIO_TEXT_VERTEX_SHADER,
+} from '@/features/about/shaders/bioTextShader'
+import {
   BioLayoutMode,
   SocialUvRegion,
   buildBioCanvasTexture,
-} from '@/features/about/shaders/bioTextShader'
+} from '@/features/about/scene/bioCanvasTexture'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import {
@@ -73,56 +75,58 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   const lastReportedBoundsRef = useRef<SkyExcludeRect | null>(null)
   const textureRef = useRef<THREE.CanvasTexture | null>(null)
 
-  const reportContentBounds = (uvRect: [number, number, number, number]) => {
-    if (!onContentBoundsChange) return
-    const cam = camera as THREE.PerspectiveCamera | undefined
-    const next = computeBioExcludeRect(uvRect, {
-      cssW: size?.width || 1280,
-      cssH: size?.height || 800,
-      fovDeg: cam?.fov ?? 46,
-      camX: cam?.position?.x ?? 0,
-      camY: cam?.position?.y ?? 0,
-      camZ: cam?.position?.z ?? 6.2,
-      positionY,
-      positionZ,
-      planeWidth,
-      planeHeight,
-    })
+  const reportContentBounds = useCallback(
+    (uvRect: [number, number, number, number]) => {
+      if (!onContentBoundsChange) return
+      const cam = camera && 'fov' in camera ? (camera as THREE.PerspectiveCamera) : undefined
+      const next = computeBioExcludeRect(uvRect, {
+        cssW: size?.width || 1280,
+        cssH: size?.height || 800,
+        fovDeg: cam?.fov ?? 46,
+        camX: cam?.position?.x ?? 0,
+        camY: cam?.position?.y ?? 0,
+        camZ: cam?.position?.z ?? 6.2,
+        positionY,
+        positionZ,
+        planeWidth,
+        planeHeight,
+      })
 
-    if (hasBioExcludeRectChanged(lastReportedBoundsRef.current, next)) {
-      lastReportedBoundsRef.current = next
-      onContentBoundsChange(next)
-    }
-  }
+      if (hasBioExcludeRectChanged(lastReportedBoundsRef.current, next)) {
+        lastReportedBoundsRef.current = next
+        onContentBoundsChange(next)
+      }
+    },
+    [camera, size?.width, size?.height, positionY, positionZ, planeWidth, planeHeight, onContentBoundsChange]
+  )
 
   const paragraphs = useMemo(() => buildBioParagraphs(), [])
 
   const uniforms = useMemo<BioUniformBag>(
     () => ({
       uMap: { value: null as THREE.Texture | null },
-      uPrimaryColor: { value: new THREE.Color(theme.primary) },
-      uHighlightColor: { value: new THREE.Color(theme.highlight) },
+      uPrimaryColor: { value: new THREE.Color('#e2f872') },
+      uHighlightColor: { value: new THREE.Color('#ffffff') },
       uSwellCenter: { value: new THREE.Vector2(0.5, 0.5) },
       uSwellStrength: { value: 0 },
-      uSwellRadius: { value: params.swellRadius },
-      uMaxBulge: { value: params.swellBulge },
-      uRadialLensing: { value: params.swellLensing },
-      uSwellRingOpacity: { value: params.swellRingOpacity },
-      uSwellGlowOpacity: { value: params.swellGlowOpacity },
-      uTextSharpness: { value: params.textSharpness },
+      uSwellRadius: { value: DEFAULT_ABOUT_BIO_PARAMS.swellRadius },
+      uMaxBulge: { value: DEFAULT_ABOUT_BIO_PARAMS.swellBulge },
+      uRadialLensing: { value: DEFAULT_ABOUT_BIO_PARAMS.swellLensing },
+      uSwellRingOpacity: { value: DEFAULT_ABOUT_BIO_PARAMS.swellRingOpacity },
+      uSwellGlowOpacity: { value: DEFAULT_ABOUT_BIO_PARAMS.swellGlowOpacity },
+      uTextSharpness: { value: DEFAULT_ABOUT_BIO_PARAMS.textSharpness },
       uFlyProgress: { value: 0 },
       uGlobalOpacity: { value: 1 },
-      uAspect: { value: planeWidth / Math.max(0.1, planeHeight) },
+      uAspect: { value: 1 },
       uLinkUvRect: { value: new THREE.Vector4(0, 0, 0, 0) },
       uContentUvRect: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uBackdropStrength: { value: backdropActive ? 1 : 0 },
+      uBackdropStrength: { value: 0 },
       uSocialUvRect0: { value: new THREE.Vector4(0, 0, 0, 0) },
       uSocialUvRect1: { value: new THREE.Vector4(0, 0, 0, 0) },
       uSocialUvRect2: { value: new THREE.Vector4(0, 0, 0, 0) },
       uLinkHovered: { value: 0 },
       uHoveredSocialIndex: { value: -1 },
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   )
 
@@ -168,7 +172,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       )
       if (matRef.current?.uniforms) {
         syncBioTextureUniforms(
-          matRef.current.uniforms as unknown as BioUniformBag,
+          matRef.current.uniforms,
           built.texture,
           built.linkUvRect,
           built.contentUvRect,
@@ -195,19 +199,18 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       textureRef.current?.dispose()
       textureRef.current = null
     }
-  }, [paragraphs, layoutMode, maxAnisotropy, maxTextureSize, uniforms])
+  }, [paragraphs, layoutMode, maxAnisotropy, maxTextureSize, uniforms, reportContentBounds])
 
   useEffect(() => {
     reportContentBounds(contentUvRectRef.current)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planeWidth, planeHeight, positionY, positionZ, size?.width, size?.height])
+  }, [reportContentBounds])
 
   useEffect(() => {
     const aspect = planeWidth / Math.max(0.1, planeHeight)
     syncBioParamUniforms(uniforms, theme.primary, theme.highlight, aspect, params)
     if (matRef.current?.uniforms) {
       syncBioParamUniforms(
-        matRef.current.uniforms as unknown as BioUniformBag,
+        matRef.current.uniforms,
         theme.primary,
         theme.highlight,
         aspect,
@@ -217,8 +220,9 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   }, [theme.primary, theme.highlight, planeWidth, planeHeight, params, uniforms])
 
   useEffect(() => {
+    const mat = matRef.current
     return () => {
-      matRef.current?.dispose()
+      mat?.dispose()
       if (typeof document !== 'undefined') {
         document.body.style.cursor = 'default'
       }

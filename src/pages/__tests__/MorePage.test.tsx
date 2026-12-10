@@ -1,14 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { MorePage } from '../MorePage'
-import { RouterProvider, useRouter } from '@/routes/Router'
-
-const LocationWatcher = () => {
-  const { currentPath, search } = useRouter()
-  return <div data-testid="location-watcher" data-path={currentPath} data-search={search} />
-}
+import { MorePage } from '@/pages/MorePage'
+import { RouterProvider } from '@/routes/Router'
+import { LocationWatcher } from '@/testUtils/pageTestUtils'
 
 describe('MorePage Component', () => {
+  afterEach(() => {
+    window.location.hash = ''
+  })
   it('renders heading and navigates back home with halo query param', () => {
     window.location.hash = '#/more'
 

@@ -6,6 +6,7 @@ import {
   SWATCH_PALETTE,
 } from '@/features/angel/angelCatalog'
 import type { AngelAvatarConfig } from '@/features/angel/angelCatalog'
+import { TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
 
 interface ColorRowProps {
   label: string
@@ -100,22 +101,15 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
 
     <div className="pt-2 border-t border-[var(--theme-primary)]/15">
       <span className="block text-[10px] opacity-70 mb-1.5">eyes</span>
-      <div className="grid grid-cols-3 gap-1">
-        {EYE_STYLES.map((eye) => (
-          <button
-            key={eye.id}
-            type="button"
-            onClick={() => onUpdate('eyeStyle', eye.id)}
-            className={`px-2 py-1 rounded text-[10px] lowercase cursor-pointer ${
-              config.eyeStyle === eye.id
-                ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                : 'border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100'
-            }`}
-          >
-            {eye.label}
-          </button>
-        ))}
-      </div>
+      <TunerStyleGrid
+        options={EYE_STYLES}
+        activeValue={config.eyeStyle}
+        onSelect={(id) => onUpdate('eyeStyle', id)}
+        gridClassName="grid grid-cols-3 gap-1"
+        buttonClassName="px-2 py-1 rounded text-[10px] lowercase cursor-pointer"
+        activeClassName="bg-[var(--theme-primary)] text-[#1c1b22] font-semibold"
+        inactiveClassName="border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100"
+      />
     </div>
 
     <ColorRow
@@ -126,38 +120,31 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
 
     <div className="pt-2 border-t border-[var(--theme-primary)]/15">
       <span className="block text-[10px] opacity-70 mb-1.5">expression</span>
-      <div className="grid grid-cols-3 gap-1">
-        {MOUTH_STYLES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => onUpdate('mouthStyle', m.id)}
-            className={`px-2 py-1 rounded text-[10px] lowercase cursor-pointer ${
-              config.mouthStyle === m.id
-                ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                : 'border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100'
-            }`}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
+      <TunerStyleGrid
+        options={MOUTH_STYLES}
+        activeValue={config.mouthStyle}
+        onSelect={(id) => onUpdate('mouthStyle', id)}
+        gridClassName="grid grid-cols-3 gap-1"
+        buttonClassName="px-2 py-1 rounded text-[10px] lowercase cursor-pointer"
+        activeClassName="bg-[var(--theme-primary)] text-[#1c1b22] font-semibold"
+        inactiveClassName="border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100"
+      />
     </div>
 
     <div className="pt-2 border-t border-[var(--theme-primary)]/15 space-y-2">
-      <div className="flex items-center justify-between text-[10px]">
-        <span className="opacity-70">cheek blush</span>
-        <span>{Math.round(config.blushIntensity * 100)}%</span>
-      </div>
-      <input
-        type="range"
+      <TunerSlider
+        label="cheek blush"
+        valueDisplay={`${Math.round(config.blushIntensity * 100)}%`}
         min="0"
         max="1"
         step="0.05"
         value={config.blushIntensity}
-        onChange={(e) => onUpdate('blushIntensity', parseFloat(e.target.value))}
-        className="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
-        aria-label="Cheek blush intensity"
+        onChange={(v) => onUpdate('blushIntensity', v)}
+        ariaLabel="Cheek blush intensity"
+        headerClassName="flex items-center justify-between text-[10px]"
+        labelClassName="opacity-70"
+        valueClassName=""
+        inputClassName="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
       />
       <div className="flex items-center justify-between pt-1">
         <button

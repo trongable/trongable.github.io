@@ -3,8 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
-import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import { withMenuItemSlots } from '@/features/topologies/config/menuItems'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { SlingshotParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
@@ -13,9 +12,6 @@ import {
   KeplerCurve,
   computeKeplerPosition,
 } from '@/features/topologies/math/keplerMath'
-
-export { KeplerCurve, computeKeplerPosition }
-export type { KeplerCoord }
 
 export interface SlingshotMenuProps {
   isExpanded: boolean
@@ -26,31 +22,17 @@ export interface SlingshotMenuProps {
   params: SlingshotParams
 }
 
-const ITEMS: Array<{
-  label: string
-  path: string
-  kind?: 'text' | 'image' | 'marble'
-  imageUrl?: string
-  imageFrames?: string[]
-  containerStyle?: AngelContainerStyle
+const ITEMS = withMenuItemSlots<{
   orbitTilt: [number, number, number]
   phaseOffset: number
-}> = [
-  { label: 'about', path: '/about', orbitTilt: [25, 0, 15], phaseOffset: 0 },
-  { label: 'marbles', path: '/marbles', kind: 'marble', orbitTilt: [-45, 15, -35], phaseOffset: (Math.PI * 2) / 6 },
-  { label: 'gallery', path: '/gallery', orbitTilt: [10, 25, -20], phaseOffset: (Math.PI * 4) / 6 },
-  { label: 'more', path: '/more', orbitTilt: [-30, 40, -10], phaseOffset: (Math.PI * 6) / 6 },
-  { label: 'angel', path: '/angel', imageUrl: '/images/angel.png', orbitTilt: [-15, -50, 35], phaseOffset: (Math.PI * 8) / 6 },
-  {
-    label: 'dchc',
-    path: 'https://dc-hardcore.com',
-    kind: 'text',
-    imageFrames: DCHC_FRAMES,
-    containerStyle: 'none',
-    orbitTilt: [50, -45, 30],
-    phaseOffset: (Math.PI * 10) / 6,
-  },
-]
+}>([
+  { orbitTilt: [25, 0, 15], phaseOffset: 0 },
+  { orbitTilt: [-45, 15, -35], phaseOffset: (Math.PI * 2) / 6 },
+  { orbitTilt: [10, 25, -20], phaseOffset: (Math.PI * 4) / 6 },
+  { orbitTilt: [-30, 40, -10], phaseOffset: (Math.PI * 6) / 6 },
+  { orbitTilt: [-15, -50, 35], phaseOffset: (Math.PI * 8) / 6 },
+  { orbitTilt: [50, -45, 30], phaseOffset: (Math.PI * 10) / 6 },
+])
 
 const STATIC_TILT_EULERS = ITEMS.map(
   (item) =>

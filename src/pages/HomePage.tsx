@@ -1,20 +1,16 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter } from '@/routes/Router'
 import { SceneContainer } from '@/features/scene/SceneContainer'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import { GeometryDispatcher } from '@/features/topologies/GeometryDispatcher'
 import { Tuner } from '@/features/tuner/Tuner'
-import {
-  GeometryMode,
-  AllGeometryParams,
-  DEFAULT_GEOMETRY_PARAMS,
-  DEFAULT_GEOMETRY_MODE,
-  isValidGeometryMode,
-} from '@/features/topologies/config/geometryConfig'
+import { clearTunerVisibilityStorage } from '@/features/tuner/tunerStorage'
+import { useHomeTopologyParams } from '@/pages/home/useHomeTopologyParams'
 import { useAngelContainer } from '@/features/angel/AngelContainerContext'
 import { useDebugDistance } from '@/context/DebugDistanceContext'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
-import { preloadUiSounds, useWrappedButtonSounds } from '@/utils/buttonSounds'
+import { preloadUiSounds } from '@/utils/buttonSounds'
+import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import { useHomeCamera } from '@/pages/home/useHomeCamera'
 import { useHomeInteraction } from '@/pages/home/useHomeInteraction'
@@ -73,9 +69,13 @@ export const HomePage: React.FC = () => {
     toggleCameraElevation,
   } = useDebugDistance()
 
-  const activeGeoMode: GeometryMode = isValidGeometryMode(queryParams.geo)
-    ? queryParams.geo
-    : DEFAULT_GEOMETRY_MODE
+  const {
+    activeGeoMode,
+    geometryParams,
+    handleModeChange,
+    handleParamChange,
+    handleResetParams,
+  } = useHomeTopologyParams(queryParams, navigate)
 
   const isAnimationPausedRef = useRef(isAnimationPaused)
   isAnimationPausedRef.current = isAnimationPaused
@@ -91,43 +91,6 @@ export const HomePage: React.FC = () => {
     cameraAnglesRef,
     handleResetCameraAngles,
   } = useHomeCamera(cameraElevation, queryParams)
-
-  const [geometryParams, setGeometryParams] = useState<AllGeometryParams>(DEFAULT_GEOMETRY_PARAMS)
-
-  const handleModeChange = useCallback(
-    (newMode: GeometryMode) => {
-      const params = new URLSearchParams(window.location.search)
-      if (newMode === DEFAULT_GEOMETRY_MODE) {
-        params.delete('geo')
-      } else {
-        params.set('geo', newMode)
-      }
-      const queryString = params.toString()
-      navigate(queryString ? `/?${queryString}` : '/')
-    },
-    [navigate]
-  )
-
-  const handleParamChange = <M extends GeometryMode, K extends keyof AllGeometryParams[M]>(
-    mode: M,
-    key: K,
-    val: AllGeometryParams[M][K]
-  ) => {
-    setGeometryParams((prev) => ({
-      ...prev,
-      [mode]: {
-        ...prev[mode],
-        [key]: val,
-      },
-    }))
-  }
-
-  const handleResetParams = (mode: GeometryMode) => {
-    setGeometryParams((prev) => ({
-      ...prev,
-      [mode]: { ...DEFAULT_GEOMETRY_PARAMS[mode] },
-    }))
-  }
 
   const isHaloParam =
     queryParams.halo === 'true' ||
@@ -323,12 +286,7 @@ export const HomePage: React.FC = () => {
           onClose={() => {
             setIsTunerVisible(false)
             setIsAnimationPaused(false)
-            try {
-              window.localStorage.removeItem('trongngyn_tuner_visible')
-              window.localStorage.removeItem('antigravity_tuner_visible')
-            } catch {
-              // ignore localStorage errors
-            }
+            clearTunerVisibilityStorage()
           }}
         />
       )}

@@ -6,12 +6,12 @@ export interface AngelContainersProps {
   containerStyle: AngelContainerStyle
   primaryColorHex: string
   highlightColorHex: string
-  bgMeshRef: React.RefObject<THREE.Mesh | null>
-  bgMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
-  floorMeshRef: React.RefObject<THREE.Mesh | null>
-  floorMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
-  accentMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
-  glassMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
+  bgMeshRef?: React.RefObject<THREE.Mesh | null>
+  bgMaterialRef?: React.RefObject<THREE.MeshBasicMaterial | null>
+  floorMeshRef?: React.RefObject<THREE.Mesh | null>
+  floorMaterialRef?: React.RefObject<THREE.MeshBasicMaterial | null>
+  accentMaterialRef?: React.RefObject<THREE.MeshBasicMaterial | null>
+  glassMaterialRef?: React.RefObject<THREE.MeshBasicMaterial | null>
 }
 
 /**

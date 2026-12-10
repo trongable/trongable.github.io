@@ -7,8 +7,6 @@ import {
   createRibbedTubeGeometry,
 } from '@/features/topologies/math/guideGeometry'
 
-export { createRibbedTorusGeometry, createRibbedTubeGeometry }
-
 export interface ProceduralGuideProps {
   style?: GuideStyle
   radius?: number
@@ -27,6 +25,10 @@ const STYLE_OPACITY_MULT: Record<string, number> = {
   points: 0.85,
 }
 
+function resolveAlpha(opacity: number | React.MutableRefObject<number>): number {
+  return typeof opacity === 'number' ? opacity : opacity.current
+}
+
 export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
   style = 'solid',
   radius = 1.5,
@@ -41,9 +43,11 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
   const primaryColor = useMemo(() => new THREE.Color(color), [color])
   const glowColor = useMemo(() => new THREE.Color(highlightColor), [highlightColor])
 
-  const mainMatRef = useRef<THREE.Material | null>(null)
-  const coreMatRef = useRef<THREE.Material | null>(null)
-  const mainMeshRef = useRef<THREE.Object3D | null>(null)
+  const groupRef = useRef<THREE.Group>(null)
+  const dashedMatRef = useRef<THREE.LineDashedMaterial>(null)
+  const pointsMatRef = useRef<THREE.PointsMaterial>(null)
+  const meshMatRef = useRef<THREE.MeshBasicMaterial>(null)
+  const coreMatRef = useRef<THREE.MeshBasicMaterial>(null)
 
   const primaryGeometry = useMemo(() => {
     if (curve) {
@@ -112,41 +116,48 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
       : new THREE.TorusGeometry(radius, coreWidth, 12, 100)
   }, [style, curve, radius, width])
 
-  // Explicit WebGL GPU disposal cleanup hook
   useEffect(() => {
     return () => {
       primaryGeometry.dispose()
       coreGeometry?.dispose()
-      mainMatRef.current?.dispose()
-      coreMatRef.current?.dispose()
     }
   }, [primaryGeometry, coreGeometry])
 
+  useEffect(() => {
+    const dashedMat = dashedMatRef.current
+    const pointsMat = pointsMatRef.current
+    const meshMat = meshMatRef.current
+    const coreMat = coreMatRef.current
+    return () => {
+      dashedMat?.dispose()
+      pointsMat?.dispose()
+      meshMat?.dispose()
+      coreMat?.dispose()
+    }
+  }, [style])
+
   // Dynamic in-place useFrame updates (Zero allocations)
   useFrame(() => {
-    const alpha = typeof opacity === 'number' ? opacity : opacity.current
-    if (mainMeshRef.current) {
-      mainMeshRef.current.visible = visible && alpha > 0.01
+    const alpha = resolveAlpha(opacity)
+    if (groupRef.current) {
+      groupRef.current.visible = visible && alpha > 0.01
     }
 
-    if (mainMatRef.current) {
-      if ('opacity' in mainMatRef.current) {
-        mainMatRef.current.opacity = alpha * (STYLE_OPACITY_MULT[style] ?? 0.65)
-      }
-      if ('color' in mainMatRef.current) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(mainMatRef.current as any).color.copy(primaryColor)
-      }
+    const activeMat =
+      style === 'dashed'
+        ? dashedMatRef.current
+        : style === 'points'
+          ? pointsMatRef.current
+          : meshMatRef.current
+
+    if (activeMat) {
+      activeMat.opacity = alpha * (STYLE_OPACITY_MULT[style] ?? 0.65)
+      activeMat.color.copy(primaryColor)
     }
 
     if (coreMatRef.current && style === 'glow') {
-      if ('opacity' in coreMatRef.current) {
-        coreMatRef.current.opacity = alpha * 0.95
-      }
-      if ('color' in coreMatRef.current) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(coreMatRef.current as any).color.copy(glowColor)
-      }
+      coreMatRef.current.opacity = alpha * 0.95
+      coreMatRef.current.color.copy(glowColor)
     }
   })
 
@@ -157,12 +168,10 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
 
   if (style === 'dashed') {
     return (
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      <group ref={mainMeshRef as any} rotation={defaultRotation} visible={visible}>
+      <group ref={groupRef} rotation={defaultRotation} visible={visible}>
         <lineLoop geometry={primaryGeometry}>
           <lineDashedMaterial
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ref={mainMatRef as any}
+            ref={dashedMatRef}
             color={primaryColor}
             dashSize={0.14}
             gapSize={0.08}
@@ -176,12 +185,10 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
 
   if (style === 'points') {
     return (
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      <group ref={mainMeshRef as any} rotation={defaultRotation} visible={visible}>
+      <group ref={groupRef} rotation={defaultRotation} visible={visible}>
         <points geometry={primaryGeometry}>
           <pointsMaterial
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ref={mainMatRef as any}
+            ref={pointsMatRef}
             color={primaryColor}
             size={Math.max(0.025, width * 3.2)}
             sizeAttenuation={true}
@@ -195,12 +202,10 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
 
   if (style === 'glow') {
     return (
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      <group ref={mainMeshRef as any} rotation={defaultRotation} visible={visible}>
+      <group ref={groupRef} rotation={defaultRotation} visible={visible}>
         <mesh geometry={primaryGeometry}>
           <meshBasicMaterial
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ref={mainMatRef as any}
+            ref={meshMatRef}
             color={primaryColor}
             transparent={true}
             opacity={0.42}
@@ -209,8 +214,7 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
         {coreGeometry && (
           <mesh geometry={coreGeometry}>
             <meshBasicMaterial
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              ref={coreMatRef as any}
+              ref={coreMatRef}
               color={glowColor}
               transparent={true}
               opacity={0.95}
@@ -224,12 +228,10 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
   const isWireframe = style === 'wireframe'
 
   return (
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    <group ref={mainMeshRef as any} rotation={defaultRotation} visible={visible}>
+    <group ref={groupRef} rotation={defaultRotation} visible={visible}>
       <mesh geometry={primaryGeometry}>
         <meshBasicMaterial
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          ref={mainMatRef as any}
+          ref={meshMatRef}
           color={primaryColor}
           wireframe={isWireframe}
           transparent={true}

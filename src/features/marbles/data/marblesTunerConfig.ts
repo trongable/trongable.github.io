@@ -1,6 +1,4 @@
-import type { MarbleTextureQuality } from '@/features/marbles/shaders/marbleTextureLoader'
-
-export type { MarbleTextureQuality }
+export type MarbleTextureQuality = '512' | 'full'
 
 export type FloorLensMode = 'convex' | 'concave' | 'off'
 

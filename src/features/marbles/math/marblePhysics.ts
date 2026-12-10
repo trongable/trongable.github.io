@@ -13,6 +13,7 @@ import {
 import {
   DEFAULT_FLOOR_GRAVITY_WELL_STRENGTH,
   SphereFloorContact,
+  computeEffectiveFloorAmplitude,
   evaluateSphereFloorContact,
   resolveFloorLensSign,
 } from '@/features/marbles/math/marbleFloorSurface'
@@ -280,11 +281,14 @@ function populateStepConfig(
           : 0
   const rawLensStrength = opts?.floorLensStrength ?? 0
   const lensIntensity = opts?.floorLensIntensity ?? (cursorActive ? 1 : 0)
-  const effectiveWellScale =
+  const effectiveWellStrength =
     opts?.gravityWellStrength !== undefined
-      ? Math.max(0, gravityWellStrength) / DEFAULT_FLOOR_GRAVITY_WELL_STRENGTH
-      : 1
-  const floorLensAmp = Math.max(0, rawLensStrength) * effectiveWellScale * lensIntensity * lensSign
+      ? gravityWellStrength
+      : DEFAULT_FLOOR_GRAVITY_WELL_STRENGTH
+  const floorLensAmp =
+    computeEffectiveFloorAmplitude(rawLensStrength, effectiveWellStrength) *
+    lensIntensity *
+    lensSign
   STEP_CFG.floorLensAmp = floorLensAmp
   STEP_CFG.hasActiveFloorLens = Math.abs(floorLensAmp) > 1e-6
 

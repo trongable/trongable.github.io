@@ -58,6 +58,69 @@ const DebugDistanceContext = createContext<DebugDistanceContextValue>({
   toggleCameraElevation: () => {},
 })
 
+function usePersistedBooleanSetting(
+  initial: boolean | undefined,
+  queryKeys: string[],
+  storageKey: string,
+  fallback: boolean
+): [boolean, (val: boolean) => void, () => void, React.Dispatch<React.SetStateAction<boolean>>] {
+  const [value, setState] = useState<boolean>(() =>
+    readStoredBoolean(initial, queryKeys, storageKey, fallback)
+  )
+
+  const setValue = useCallback(
+    (next: boolean) => {
+      setState(next)
+      writeStoredSetting(storageKey, String(next))
+    },
+    [storageKey]
+  )
+
+  const toggleValue = useCallback(() => {
+    setState((prev) => {
+      const next = !prev
+      writeStoredSetting(storageKey, String(next))
+      return next
+    })
+  }, [storageKey])
+
+  return [value, setValue, toggleValue, setState]
+}
+
+function usePersistedBinaryEnum<T extends string>(
+  initial: T | undefined,
+  pair: readonly [T, T],
+  queryKeys: string[],
+  storageKey: string,
+  fallback: T
+): [T, (val: T) => void, () => void, React.Dispatch<React.SetStateAction<T>>] {
+  const [value, setState] = useState<T>(() =>
+    readStoredEnum(initial, pair, queryKeys, storageKey, fallback)
+  )
+
+  const setValue = useCallback(
+    (next: T) => {
+      setState(next)
+      writeStoredSetting(storageKey, next)
+    },
+    [storageKey]
+  )
+
+  const toggleValue = useCallback(() => {
+    setState((prev) => {
+      const next = prev === pair[0] ? pair[1] : pair[0]
+      writeStoredSetting(storageKey, next)
+      return next
+    })
+  }, [pair, storageKey])
+
+  return [value, setValue, toggleValue, setState]
+}
+
+const METRIC_PAIR: readonly [DistanceMetric, DistanceMetric] = ['euclid', 'depth']
+const FRAME_PAIR: readonly [CoordFrame, CoordFrame] = ['view', 'world']
+const ELEVATION_PAIR: readonly [CameraElevation, CameraElevation] = ['elevated', 'eye-level']
+
 export const DebugDistanceProvider: React.FC<{
   children: React.ReactNode
   initialShow?: boolean
@@ -73,90 +136,26 @@ export const DebugDistanceProvider: React.FC<{
   initialFrame,
   initialElevation,
 }) => {
-  const [showDistance, setShowDistanceState] = useState<boolean>(() =>
-    readStoredBoolean(initialShow, ['dist', 'debugDistance'], DEBUG_DISTANCE_STORAGE_KEY, false)
-  )
+  const [showDistance, setShowDistance, toggleDistance, setShowDistanceState] =
+    usePersistedBooleanSetting(initialShow, ['dist', 'debugDistance'], DEBUG_DISTANCE_STORAGE_KEY, false)
 
-  const [distanceMetric, setDistanceMetricState] = useState<DistanceMetric>(() =>
-    readStoredEnum(initialMetric, ['euclid', 'depth'], ['metric', 'distMetric'], DEBUG_DISTANCE_METRIC_KEY, 'euclid')
-  )
+  const [distanceMetric, setDistanceMetric, toggleDistanceMetric, setDistanceMetricState] =
+    usePersistedBinaryEnum(initialMetric, METRIC_PAIR, ['metric', 'distMetric'], DEBUG_DISTANCE_METRIC_KEY, 'euclid')
 
-  const [showCoordinates, setShowCoordinatesState] = useState<boolean>(() =>
-    readStoredBoolean(initialShowCoords, ['coords', 'xyz'], DEBUG_DISTANCE_COORDS_KEY, true)
-  )
+  const [showCoordinates, setShowCoordinates, toggleCoordinates, setShowCoordinatesState] =
+    usePersistedBooleanSetting(initialShowCoords, ['coords', 'xyz'], DEBUG_DISTANCE_COORDS_KEY, true)
 
-  const [coordFrame, setCoordFrameState] = useState<CoordFrame>(() =>
-    readStoredEnum(initialFrame, ['view', 'world'], ['frame', 'coordFrame'], DEBUG_DISTANCE_FRAME_KEY, 'view')
-  )
+  const [coordFrame, setCoordFrame, toggleCoordFrame, setCoordFrameState] =
+    usePersistedBinaryEnum(initialFrame, FRAME_PAIR, ['frame', 'coordFrame'], DEBUG_DISTANCE_FRAME_KEY, 'view')
 
-  const [cameraElevation, setCameraElevationState] = useState<CameraElevation>(() =>
-    readStoredEnum(initialElevation, ['elevated', 'eye-level'], ['elevation', 'camera'], DEBUG_DISTANCE_ELEVATION_KEY, 'elevated')
-  )
-
-  const setShowDistance = useCallback((show: boolean) => {
-    setShowDistanceState(show)
-    writeStoredSetting(DEBUG_DISTANCE_STORAGE_KEY, String(show))
-  }, [])
-
-  const toggleDistance = useCallback(() => {
-    setShowDistanceState((prev) => {
-      const next = !prev
-      writeStoredSetting(DEBUG_DISTANCE_STORAGE_KEY, String(next))
-      return next
-    })
-  }, [])
-
-  const setDistanceMetric = useCallback((metric: DistanceMetric) => {
-    setDistanceMetricState(metric)
-    writeStoredSetting(DEBUG_DISTANCE_METRIC_KEY, metric)
-  }, [])
-
-  const toggleDistanceMetric = useCallback(() => {
-    setDistanceMetricState((prev) => {
-      const next = prev === 'euclid' ? 'depth' : 'euclid'
-      writeStoredSetting(DEBUG_DISTANCE_METRIC_KEY, next)
-      return next
-    })
-  }, [])
-
-  const setShowCoordinates = useCallback((show: boolean) => {
-    setShowCoordinatesState(show)
-    writeStoredSetting(DEBUG_DISTANCE_COORDS_KEY, String(show))
-  }, [])
-
-  const toggleCoordinates = useCallback(() => {
-    setShowCoordinatesState((prev) => {
-      const next = !prev
-      writeStoredSetting(DEBUG_DISTANCE_COORDS_KEY, String(next))
-      return next
-    })
-  }, [])
-
-  const setCoordFrame = useCallback((frame: CoordFrame) => {
-    setCoordFrameState(frame)
-    writeStoredSetting(DEBUG_DISTANCE_FRAME_KEY, frame)
-  }, [])
-
-  const toggleCoordFrame = useCallback(() => {
-    setCoordFrameState((prev) => {
-      const next = prev === 'view' ? 'world' : 'view'
-      writeStoredSetting(DEBUG_DISTANCE_FRAME_KEY, next)
-      return next
-    })
-  }, [])
-
-  const setCameraElevation = useCallback((elevation: CameraElevation) => {
-    setCameraElevationState(elevation)
-    writeStoredSetting(DEBUG_DISTANCE_ELEVATION_KEY, elevation)
-  }, [])
-
-  const toggleCameraElevation = useCallback(() => {
-    setCameraElevationState((prev) => {
-      const next = prev === 'elevated' ? 'eye-level' : 'elevated'
-      writeStoredSetting(DEBUG_DISTANCE_ELEVATION_KEY, next)
-      return next
-    })
-  }, [])
+  const [cameraElevation, setCameraElevation, toggleCameraElevation, setCameraElevationState] =
+    usePersistedBinaryEnum(
+      initialElevation,
+      ELEVATION_PAIR,
+      ['elevation', 'camera'],
+      DEBUG_DISTANCE_ELEVATION_KEY,
+      'elevated'
+    )
 
   // Keep in sync with storage across tabs/windows
   useEffect(() => {
@@ -179,7 +178,13 @@ export const DebugDistanceProvider: React.FC<{
     }
     window.addEventListener('storage', handleStorage)
     return () => window.removeEventListener('storage', handleStorage)
-  }, [])
+  }, [
+    setShowDistanceState,
+    setDistanceMetricState,
+    setShowCoordinatesState,
+    setCoordFrameState,
+    setCameraElevationState,
+  ])
 
   const value = useMemo(
     () => ({

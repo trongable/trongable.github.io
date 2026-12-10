@@ -43,10 +43,12 @@ export function usePanelTitleScramble({
     }
 
     let iter = 0
+    const maxCount = Math.min(4, Math.max(1, Math.ceil(title.length * 0.35)))
     scrambleTimerRef.current = setInterval(() => {
       iter++
       const progress = iter / 8
-      setDisplayTitle(scrambleGlyphs(title.toLowerCase(), progress).toLowerCase())
+      const count = Math.max(1, Math.round(progress * maxCount))
+      setDisplayTitle(scrambleGlyphs(title.toLowerCase(), count).toLowerCase())
       if (iter >= 8 && scrambleTimerRef.current) {
         clearInterval(scrambleTimerRef.current)
         scrambleTimerRef.current = null

@@ -1,15 +1,11 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { AboutPage } from '../AboutPage'
-import { RouterProvider, useRouter } from '@/routes/Router'
+import { AboutPage } from '@/pages/AboutPage'
+import { RouterProvider } from '@/routes/Router'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { TunerProvider } from '@/features/tuner/TunerContext'
 import { computeBioStats } from '@/features/about/data/aboutData'
-
-const LocationWatcher = () => {
-  const { currentPath, search } = useRouter()
-  return <div data-testid="location-watcher" data-path={currentPath} data-search={search} />
-}
+import { LocationWatcher } from '@/testUtils/pageTestUtils'
 
 describe('AboutPage Component', () => {
   afterEach(() => {

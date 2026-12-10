@@ -4,6 +4,7 @@
  */
 import type React from 'react'
 import * as THREE from 'three'
+import type { TroikaTextHandle } from '@/utils/webglUtils'
 import { pickRandomGlitchHex } from '@/features/topologies/badge/badgeTelemetry'
 import { syncBadgeImageAspect } from '@/features/topologies/badge/useBadgeFrameTextures'
 
@@ -209,8 +210,7 @@ export function syncSwapImageFrame(
   imgShaderMat: THREE.ShaderMaterial | null,
   imgMesh: THREE.Mesh | null,
   bgMesh: THREE.Mesh | null,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  textObj: any,
+  textObj: TroikaTextHandle | null,
   alpha: number,
   isGlitching: boolean,
   reducedMotion: boolean,

@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { MARBLE_SPECS, randomizeMarbleSpecs } from '../data/marblesData'
+import {
+  MARBLE_SPECS,
+  pickGlitchingMarbleIndices,
+  randomizeMarbleSpecs,
+} from '@/features/marbles/data/marblesData'
 import {
   MARBLE_FLOOR_Y,
   MARBLE_FRONT_STOP_Z,
@@ -7,15 +11,14 @@ import {
   kickMarblesForMayhem,
   knockMarble,
   stepMarblePhysics,
-} from '../math/marblePhysics'
+} from '@/features/marbles/math/marblePhysics'
 import {
   evaluateRampHeight,
   generateSkateparkLayout,
   SKATEPARK_ARENA_HALF_X,
   SKATEPARK_ARENA_MAX_Z,
   SKATEPARK_ARENA_MIN_Z,
-} from '../math/marbleSkatepark'
-import { pickGlitchingMarbleIndices } from '../scene/MarbleCascade'
+} from '@/features/marbles/math/marbleSkatepark'
 
 function createTestRng(initialSeed: number): () => number {
   let seed = initialSeed

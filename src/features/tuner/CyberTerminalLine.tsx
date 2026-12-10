@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useTuner } from '@/features/tuner/TunerContext'
 import { useRouter } from '@/routes/Router'
+import { isEditableEventTarget } from '@/utils/gestureUtils'
+import { resolveTerminalCommand } from '@/features/tuner/terminalCommands'
 
 export const CyberTerminalLine: React.FC = () => {
   const { setIsTunerVisible, toggleTuner, setIsTerminalOpen } = useTuner()
@@ -8,6 +10,8 @@ export const CyberTerminalLine: React.FC = () => {
   const [buffer, setBuffer] = useState('')
   const bufferRef = useRef('')
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const statusMessageRef = useRef<string | null>(null)
+  statusMessageRef.current = statusMessage
   const [isVisible, setIsVisible] = useState(false)
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -31,21 +35,18 @@ export const CyberTerminalLine: React.FC = () => {
 
   const executeCommand = useCallback(
     (rawCmd: string) => {
-      const cmd = rawCmd.trim().toLowerCase()
-      if (cmd === 'tuner enable' || cmd === 'tuner on') {
+      const action = resolveTerminalCommand(rawCmd)
+      if (action.type === 'tuner-enable') {
         setIsTunerVisible(true)
-        setStatusMessage('[tuner enabled]')
-      } else if (cmd === 'tuner disable' || cmd === 'tuner off') {
+      } else if (action.type === 'tuner-disable') {
         setIsTunerVisible(false)
-        setStatusMessage('[tuner disabled]')
-      } else if (cmd === 'tuner' || cmd === 'tuner toggle') {
+      } else if (action.type === 'tuner-toggle') {
         toggleTuner()
-        setStatusMessage('[tuner toggled]')
-      } else if (cmd === 'ui-catalog') {
-        navigate('/ui-catalog')
-        setStatusMessage('[navigating to ui-catalog]')
-      } else if (cmd.length > 0) {
-        setStatusMessage(`[unknown command: "${rawCmd}"]`)
+      } else if (action.type === 'navigate') {
+        navigate(action.path)
+      }
+      if (action.statusMessage) {
+        setStatusMessage(action.statusMessage)
       }
 
       bufferRef.current = ''
@@ -62,16 +63,7 @@ export const CyberTerminalLine: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if user is inside a form input/textarea/editable
-      const target = e.target as HTMLElement | null
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return
-      }
+      if (isEditableEventTarget(e.target)) return
 
       // Ignore if control keys are pressed
       if (e.ctrlKey || e.altKey || e.metaKey) return
@@ -101,7 +93,7 @@ export const CyberTerminalLine: React.FC = () => {
         e.preventDefault()
         bufferRef.current = bufferRef.current.slice(0, -1)
         setBuffer(bufferRef.current)
-        if (bufferRef.current.length === 0 && !statusMessage) {
+        if (bufferRef.current.length === 0 && !statusMessageRef.current) {
           setIsVisible(false)
         }
         resetIdleTimer()
@@ -128,7 +120,7 @@ export const CyberTerminalLine: React.FC = () => {
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current)
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current)
     }
-  }, [executeCommand, resetIdleTimer, statusMessage])
+  }, [executeCommand, resetIdleTimer])
 
   if (!isTerminalShowing) return null
 

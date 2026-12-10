@@ -10,6 +10,7 @@ interface TunerSliderProps {
   onChange: (value: number) => void
   ariaLabel?: string
   integer?: boolean
+  headerClassName?: string
   labelClassName?: string
   valueClassName?: string
   inputClassName?: string
@@ -29,13 +30,14 @@ export const TunerSlider: React.FC<TunerSliderProps> = ({
   onChange,
   ariaLabel,
   integer = false,
+  headerClassName = 'flex justify-between mb-1 text-[11px]',
   labelClassName = 'opacity-100',
   valueClassName = 'font-semibold',
   inputClassName = 'w-full accent-[var(--theme-primary)] cursor-pointer',
   description,
 }) => (
   <div>
-    <div className="flex justify-between mb-1 text-[11px]">
+    <div className={headerClassName}>
       <span className={labelClassName}>{label}</span>
       <span className={valueClassName}>{valueDisplay}</span>
     </div>
@@ -83,17 +85,24 @@ export const TunerCheckbox: React.FC<TunerCheckboxProps> = ({
   </label>
 )
 
-interface StyleOption<T extends string> {
+export interface StyleOption<T extends string> {
   id: T
   label: string
+  title?: string
+  testId?: string
+  ariaLabel?: string
 }
 
 interface TunerStyleGridProps<T extends string> {
-  label: string
+  label?: string
   options: readonly StyleOption<T>[]
   activeValue: T
   onSelect: (value: T) => void
   columns?: 2 | 3 | 4
+  gridClassName?: string
+  buttonClassName?: string
+  activeClassName?: string
+  inactiveClassName?: string
 }
 
 /**
@@ -105,22 +114,29 @@ export function TunerStyleGrid<T extends string>({
   activeValue,
   onSelect,
   columns = 4,
+  gridClassName,
+  buttonClassName = 'px-1 py-1 text-[10px] rounded transition-colors cursor-pointer text-center truncate',
+  activeClassName = 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold',
+  inactiveClassName = 'border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)]',
 }: TunerStyleGridProps<T>) {
-  const gridClass =
+  const defaultGridClass =
     columns === 2 ? 'grid-cols-2' : columns === 3 ? 'grid-cols-3' : 'grid-cols-4'
   return (
     <div>
-      <span className="block text-[10px] uppercase tracking-wider opacity-70 mb-1">{label}</span>
-      <div className={`grid ${gridClass} gap-1`}>
+      {label && (
+        <span className="block text-[10px] uppercase tracking-wider opacity-70 mb-1">{label}</span>
+      )}
+      <div className={gridClassName ?? `grid ${defaultGridClass} gap-1`}>
         {options.map((st) => (
           <button
             key={st.id}
             type="button"
+            data-testid={st.testId}
+            title={st.title}
+            aria-label={st.ariaLabel}
             onClick={() => onSelect(st.id)}
-            className={`px-1 py-1 text-[10px] rounded transition-colors cursor-pointer text-center truncate ${
-              activeValue === st.id
-                ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                : 'border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)]'
+            className={`${buttonClassName} ${
+              activeValue === st.id ? activeClassName : inactiveClassName
             }`}
           >
             {st.label}

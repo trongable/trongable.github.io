@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { useThree } from '@react-three/fiber'
+import { ThreeEvent, useThree } from '@react-three/fiber'
 import { Text } from '@react-three/drei'
 import { useTheme } from '@/context/ThemeContext'
 import { GalleryItem } from '@/features/gallery/data/galleryData'
@@ -9,8 +9,9 @@ import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryT
 import {
   SCREEN_VERTEX_SHADER,
   SCREEN_FRAGMENT_SHADER,
-  buildCurvedPanelGeometries,
 } from '@/features/gallery/chamber/panelShader'
+import { buildCurvedPanelGeometries } from '@/features/gallery/chamber/panelGeometry'
+import type { TroikaTextHandle } from '@/utils/webglUtils'
 import {
   computePanelDimensions,
   computePanelSphereAnchor,
@@ -83,8 +84,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
   const screenMatRef = useRef<THREE.ShaderMaterial>(null)
   const playRingMatRef = useRef<THREE.LineBasicMaterial>(null)
   const playTriMatRef = useRef<THREE.LineBasicMaterial>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const textRef = useRef<any>(null)
+  const textRef = useRef<TroikaTextHandle | null>(null)
 
   const [isHovered, setIsHovered] = useState(false)
   const effectiveFocused = typeof isFocused === 'boolean' ? isFocused : isHovered
@@ -141,7 +141,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
   )
   const { screenGeo, borderGeo, reticleGeo, playRingGeo, playTriangleGeo } = panelGeos
 
-  const texture = usePanelTexture({
+  usePanelTexture({
     thumbnailUrl: video.thumbnailUrl,
     imageUrl: video.imageUrl,
     maxAnisotropy,
@@ -149,7 +149,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     screenMatRef,
   })
 
-  // Explicit WebGL resource disposal & cursor reset on unmount
+  // Explicit WebGL geometry disposal when panel geometries rebuild or unmount
   useEffect(() => {
     return () => {
       screenGeo.dispose()
@@ -157,18 +157,29 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
       reticleGeo.dispose()
       playRingGeo?.dispose()
       playTriangleGeo?.dispose()
-      texture?.dispose()
-      backingMatRef.current?.dispose()
-      screenMatRef.current?.dispose()
-      borderMatRef.current?.dispose()
-      reticleMatRef.current?.dispose()
-      playRingMatRef.current?.dispose()
-      playTriMatRef.current?.dispose()
+    }
+  }, [screenGeo, borderGeo, reticleGeo, playRingGeo, playTriangleGeo])
+
+  // Explicit WebGL material disposal & cursor reset on unmount only
+  useEffect(() => {
+    const backingMat = backingMatRef.current
+    const screenMat = screenMatRef.current
+    const borderMat = borderMatRef.current
+    const reticleMat = reticleMatRef.current
+    const playRingMat = playRingMatRef.current
+    const playTriMat = playTriMatRef.current
+    return () => {
+      backingMat?.dispose()
+      screenMat?.dispose()
+      borderMat?.dispose()
+      reticleMat?.dispose()
+      playRingMat?.dispose()
+      playTriMat?.dispose()
       if (typeof document !== 'undefined') {
         document.body.style.cursor = 'default'
       }
     }
-  }, [screenGeo, borderGeo, reticleGeo, playRingGeo, playTriangleGeo, texture])
+  }, [])
 
   const displayTitle = usePanelTitleScramble({
     title: video.title,
@@ -179,8 +190,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     isDimmed,
   })
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handlePointerEnter = (e: any) => {
+  const handlePointerEnter = (e: ThreeEvent<PointerEvent>) => {
     if (e.pointerType === 'touch') return
     e.stopPropagation()
     setIsHovered(true)
@@ -190,8 +200,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handlePointerLeave = (e: any) => {
+  const handlePointerLeave = (e: ThreeEvent<PointerEvent>) => {
     if (e.pointerType === 'touch') return
     e.stopPropagation()
     setIsHovered(false)
@@ -344,8 +353,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
           font="/fonts/Newsreader-Italic.ttf"
           fontStyle="italic"
           fontSize={0.082}
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          {...({ curveRadius: Rh } as any)}
+          {...({ curveRadius: Rh } as Record<string, unknown>)}
           maxWidth={panelWidth * 0.95}
           lineHeight={1.2}
           textAlign="center"

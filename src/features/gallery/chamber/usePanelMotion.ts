@@ -4,15 +4,20 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import {
   applyPanelShape,
-  computePanelSurfaceBlur,
   CurvedPanelGeometries,
-} from '@/features/gallery/chamber/panelShader'
+} from '@/features/gallery/chamber/panelGeometry'
 import {
   computeFullScreenPanelScale,
+  computePanelSurfaceBlur,
   TitleFlightTarget,
 } from '@/features/gallery/chamber/panelLayoutMath'
+import type { TroikaTextHandle } from '@/utils/webglUtils'
 import {
+  PanelMaterialRefs,
   PanelScreenUniforms,
+  SyncPanelMaterialsOptions,
+  SyncPanelMaterialsResult,
+  SyncPanelTitleFlightOptions,
   TitleFlightSyncState,
   syncPanelMaterialsAndUniforms,
   syncPanelTitleFlight,
@@ -61,8 +66,7 @@ interface UsePanelMotionOptions {
   screenMatRef: React.RefObject<THREE.ShaderMaterial | null>
   playRingMatRef: React.RefObject<THREE.LineBasicMaterial | null>
   playTriMatRef: React.RefObject<THREE.LineBasicMaterial | null>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  textRef: React.RefObject<any>
+  textRef: React.RefObject<TroikaTextHandle | null>
   screenUniforms: PanelScreenUniforms
 }
 
@@ -150,6 +154,56 @@ export function usePanelMotion({
   const scratchHighlightColor = useRef(new THREE.Color()).current
   const scratchTargetBlur = useRef({ x: 0, y: 0 }).current
   const scratchTitleTarget = useRef<TitleFlightTarget>({ localTargetY: 0, localTargetScale: 1 }).current
+  const scratchMaterialRefs = useRef<PanelMaterialRefs>({
+    screenUniforms,
+    screenMat: null,
+    backingMat: null,
+    borderMat: null,
+    reticleMat: null,
+    playRingMat: null,
+    playTriMat: null,
+  }).current
+  const scratchMaterialsOpts = useRef<SyncPanelMaterialsOptions>({
+    panelOpacity: 1,
+    panelBrightness: 1,
+    blurX: 0,
+    blurY: 0,
+    uvScaleX: 1,
+    uvScaleY: 1,
+    tvBlink: 1,
+    lastDepthWrite: null,
+    effectiveFocused: false,
+    isDimmed: false,
+    isSelected: false,
+    isWallMode: false,
+    focusReticles: false,
+    reticleOpacity: 0,
+    fp: 0,
+    delta: 0,
+    itemType,
+    themeColorHex,
+    highlightColorHex,
+  }).current
+  const scratchMaterialsResult = useRef<SyncPanelMaterialsResult>({
+    nextDepthWrite: true,
+    nextReticleOpacity: 0,
+  }).current
+  const scratchTitleFlightOpts = useRef<SyncPanelTitleFlightOptions>({
+    fp: 0,
+    fovDeg: 46,
+    camAspect: 1,
+    panelWidth,
+    panelHeight,
+    panelCurveRadius,
+    curveFactor: 1,
+    wallFactor: 0,
+    panelOpacity: 1,
+    isSelected: false,
+    isOverlayActive: false,
+    isHighlighted: false,
+    themeColorHex,
+    highlightColorHex,
+  }).current
 
   useEffect(() => {
     lastCurveFactorRef.current = 1.0
@@ -344,43 +398,59 @@ export function usePanelMotion({
     }
 
     // 5. Sync screen shader uniforms, depthWrite, border, corner reticles, and video play icon
-    const { nextDepthWrite, nextReticleOpacity } = syncPanelMaterialsAndUniforms(
-      {
-        screenUniforms,
-        screenMat: screenMatRef.current,
-        backingMat: backingMatRef.current,
-        borderMat: borderMatRef.current,
-        reticleMat: reticleMatRef.current,
-        playRingMat: playRingMatRef.current,
-        playTriMat: playTriMatRef.current,
-      },
+    scratchMaterialRefs.screenUniforms = screenUniforms
+    scratchMaterialRefs.screenMat = screenMatRef.current
+    scratchMaterialRefs.backingMat = backingMatRef.current
+    scratchMaterialRefs.borderMat = borderMatRef.current
+    scratchMaterialRefs.reticleMat = reticleMatRef.current
+    scratchMaterialRefs.playRingMat = playRingMatRef.current
+    scratchMaterialRefs.playTriMat = playTriMatRef.current
+
+    scratchMaterialsOpts.panelOpacity = panelOpacity
+    scratchMaterialsOpts.panelBrightness = panelBrightness
+    scratchMaterialsOpts.blurX = smoothBlurRef.current.x
+    scratchMaterialsOpts.blurY = smoothBlurRef.current.y
+    scratchMaterialsOpts.uvScaleX = THREE.MathUtils.lerp(1.0, coverUvScale.x, wallFactor)
+    scratchMaterialsOpts.uvScaleY = THREE.MathUtils.lerp(1.0, coverUvScale.y, wallFactor)
+    scratchMaterialsOpts.tvBlink = tvBlink
+    scratchMaterialsOpts.lastDepthWrite = lastDepthWriteRef.current
+    scratchMaterialsOpts.effectiveFocused = effectiveFocused
+    scratchMaterialsOpts.isDimmed = isDimmed
+    scratchMaterialsOpts.isSelected = isSelected
+    scratchMaterialsOpts.isWallMode = isWallMode
+    scratchMaterialsOpts.focusReticles = focusReticles
+    scratchMaterialsOpts.reticleOpacity = reticleOpacity.current
+    scratchMaterialsOpts.fp = fp
+    scratchMaterialsOpts.delta = delta
+    scratchMaterialsOpts.itemType = itemType
+    scratchMaterialsOpts.themeColorHex = themeColorHex
+    scratchMaterialsOpts.highlightColorHex = highlightColorHex
+
+    syncPanelMaterialsAndUniforms(
+      scratchMaterialRefs,
       scratchThemeColor,
-      {
-        panelOpacity,
-        panelBrightness,
-        blurX: smoothBlurRef.current.x,
-        blurY: smoothBlurRef.current.y,
-        uvScaleX: THREE.MathUtils.lerp(1.0, coverUvScale.x, wallFactor),
-        uvScaleY: THREE.MathUtils.lerp(1.0, coverUvScale.y, wallFactor),
-        tvBlink,
-        lastDepthWrite: lastDepthWriteRef.current,
-        effectiveFocused,
-        isDimmed,
-        isSelected,
-        isWallMode,
-        focusReticles,
-        reticleOpacity: reticleOpacity.current,
-        fp,
-        delta,
-        itemType,
-        themeColorHex,
-        highlightColorHex,
-      }
+      scratchMaterialsOpts,
+      scratchMaterialsResult
     )
-    lastDepthWriteRef.current = nextDepthWrite
-    reticleOpacity.current = nextReticleOpacity
+    lastDepthWriteRef.current = scratchMaterialsResult.nextDepthWrite
+    reticleOpacity.current = scratchMaterialsResult.nextReticleOpacity
 
     // 6. Seamless 3D-to-2D title flight: un-curve, match 2D HUD position/scale, and hand off cleanly
+    scratchTitleFlightOpts.fp = fp
+    scratchTitleFlightOpts.fovDeg = fovDeg
+    scratchTitleFlightOpts.camAspect = camAspect
+    scratchTitleFlightOpts.panelWidth = panelWidth
+    scratchTitleFlightOpts.panelHeight = panelHeight
+    scratchTitleFlightOpts.panelCurveRadius = panelCurveRadius
+    scratchTitleFlightOpts.curveFactor = curveFactor
+    scratchTitleFlightOpts.wallFactor = wallFactor
+    scratchTitleFlightOpts.panelOpacity = panelOpacity
+    scratchTitleFlightOpts.isSelected = isSelected
+    scratchTitleFlightOpts.isOverlayActive = isOverlayActive
+    scratchTitleFlightOpts.isHighlighted = effectiveFocused && !isDimmed
+    scratchTitleFlightOpts.themeColorHex = themeColorHex
+    scratchTitleFlightOpts.highlightColorHex = highlightColorHex
+
     syncPanelTitleFlight(
       titleGroupRef.current,
       textRef.current,
@@ -388,22 +458,7 @@ export function usePanelMotion({
       scratchThemeColor,
       scratchHighlightColor,
       titleFlightStateRef.current,
-      {
-        fp,
-        fovDeg,
-        camAspect,
-        panelWidth,
-        panelHeight,
-        panelCurveRadius,
-        curveFactor,
-        wallFactor,
-        panelOpacity,
-        isSelected,
-        isOverlayActive,
-        isHighlighted: effectiveFocused && !isDimmed,
-        themeColorHex,
-        highlightColorHex,
-      }
+      scratchTitleFlightOpts
     )
   })
 

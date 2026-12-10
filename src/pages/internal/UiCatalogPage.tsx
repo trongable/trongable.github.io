@@ -14,6 +14,7 @@ import {
 } from '@/features/topologies/config/geometryConfig'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import { TunerSlider, TunerCheckbox, TunerStyleGrid } from '@/features/tuner/TunerControls'
+import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
 import { getContrastRatio, isValidHex, normalizeHex } from '@/utils/colorUtils'
 
@@ -63,14 +64,10 @@ export const UiCatalogPage: React.FC = () => {
         imageProbability={0}
       />
 
-      <button
-        type="button"
+      <ReturnHomeButton
         onClick={() => navigate('/?expanded=true')}
         className="fixed top-6 left-6 z-40 font-mono text-xs text-neutral-400 hover:text-neutral-100 transition-colors cursor-pointer"
-        aria-label="Return home"
-      >
-        ← home
-      </button>
+      />
 
       <div className="mx-auto max-w-4xl space-y-12">
         <header className="border-b border-neutral-800 pb-6">

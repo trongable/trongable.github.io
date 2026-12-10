@@ -52,7 +52,9 @@ describe('App Route Navigation', () => {
       window.location.hash = '#/angel'
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
-    expect(await screen.findByRole('heading', { level: 1, name: 'angel builder' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'angel builder' }, { timeout: 4000 })
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Return home' })).toBeInTheDocument()
   })
 

@@ -2,14 +2,17 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from '@/routes/Router'
 import { Tuner } from '@/features/tuner/Tuner'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
+import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
 import {
-  ANGEL_AVATAR_STORAGE_KEY,
-  AngelAvatarConfig,
   DEFAULT_ANGEL_CONFIG,
-  decodeAngelConfig,
-  encodeAngelConfig,
-  randomizeAngelConfig,
+  type AngelAvatarConfig,
 } from '@/features/angel/angelCatalog'
+import {
+  encodeAngelConfig,
+  persistAngelConfig,
+  randomizeAngelConfig,
+  readInitialAngelConfig,
+} from '@/features/angel/angelConfig'
 import {
   AngelStudioCanvas,
   CameraFocusPreset,
@@ -32,34 +35,27 @@ export const AngelPage: React.FC = () => {
     initialPaused: queryParams?.paused === 'true',
   })
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const copyTimerRef = useRef<number | null>(null)
 
-  const [config, setConfig] = useState<AngelAvatarConfig>(() => {
-    const fromUrl = decodeAngelConfig(queryParams?.a)
-    if (fromUrl) return fromUrl
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = window.localStorage.getItem(ANGEL_AVATAR_STORAGE_KEY)
-        const parsed = decodeAngelConfig(stored)
-        if (parsed) return parsed
-      } catch {
-        // Ignore storage errors
-      }
-    }
-    return DEFAULT_ANGEL_CONFIG
-  })
+  const [config, setConfig] = useState<AngelAvatarConfig>(() =>
+    readInitialAngelConfig(queryParams?.a)
+  )
 
   const [focusPreset, setFocusPreset] = useState<CameraFocusPreset>('full')
   const [isTurntableActive, setIsTurntableActive] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    try {
-      window.localStorage.setItem(ANGEL_AVATAR_STORAGE_KEY, encodeAngelConfig(config))
-    } catch {
-      // Ignore storage errors
-    }
+    persistAngelConfig(config)
   }, [config])
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    }
+  }, [])
 
   const handleCopyLink = useCallback(() => {
     const encoded = encodeAngelConfig(config)
@@ -69,7 +65,13 @@ export const AngelPage: React.FC = () => {
     }
     window.location.hash = `#/angel?a=${encoded}`
     setCopiedLink(true)
-    window.setTimeout(() => setCopiedLink(false), 1800)
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current)
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null
+      setCopiedLink(false)
+    }, 1800)
   }, [config])
 
   const handleSavePng = useCallback(() => {
@@ -89,14 +91,10 @@ export const AngelPage: React.FC = () => {
     >
       {/* Top-Left Navigation & Title */}
       <div className="fixed top-6 left-6 z-40 flex items-center gap-4">
-        <button
-          type="button"
+        <ReturnHomeButton
           onClick={() => navigate('/?expanded=true')}
           className="font-mono text-xs tracking-widest lowercase text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
-          aria-label="Return home"
-        >
-          ← home
-        </button>
+        />
         <h1 className="font-mono text-xs tracking-widest lowercase text-[var(--theme-primary)]/80">
           angel builder
         </h1>

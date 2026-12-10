@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
-import { MARBLE_SPECS, MarbleSpec, pickDistinctMarbleIndex } from '@/features/marbles/data/marblesData'
+import {
+  MARBLE_SPECS,
+  MarbleSpec,
+  pickDistinctMarbleIndex,
+  pickGlitchingMarbleIndices,
+} from '@/features/marbles/data/marblesData'
 import { MarblesSceneParams, DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
 import {
   MARBLE_FLOOR_Y,
@@ -16,15 +21,15 @@ import {
 import type { AcceleratorPadSpec, RampSpec } from '@/features/marbles/math/marbleSkatepark'
 import type { FloorCursorState } from '@/features/marbles/scene/MeshFloor'
 import { useMarbleTiltSensor } from '@/features/marbles/hooks/useMarbleTiltSensor'
-import { POV_BULLET_TIME_SCALE } from '@/features/marbles/hooks/useMarblePovOrbit'
+import { POV_BULLET_TIME_SCALE } from '@/features/marbles/math/marblePovMath'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
-import { useWrappedButtonSounds } from '@/utils/buttonSounds'
+import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import { MarbleMeshSlot } from '@/features/marbles/scene/MarbleMeshSlot'
 import {
   MARBLE_GPU_UPLOAD_BUDGET_MS,
   MarbleTextureUploadQueue,
-} from '@/features/marbles/shaders/marbleTextureLoader'
+} from '@/features/marbles/loaders/marbleTextureLoader'
 
 export interface MarblePovTelemetry {
   index: number | null
@@ -57,30 +62,6 @@ export interface MarbleCascadeProps {
   onSelectPovMarble?: (idx: number) => void
   onPovMarbleInteract?: (nativeEvent?: Event) => void
   onTriggerMayhem?: () => void
-}
-
-/**
- * Picks 1 to 4 distinct marble indices to receive RGB chromatic aberration
- * during a single glitch burst.
- */
-export function pickGlitchingMarbleIndices(
-  totalCount: number,
-  rng: () => number = Math.random
-): number[] {
-  if (totalCount <= 0) return []
-  const maxPick = Math.min(4, totalCount)
-  const count = 1 + Math.floor(rng() * maxPick)
-  const pool: number[] = []
-  for (let i = 0; i < totalCount; i++) {
-    pool.push(i)
-  }
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    const tmp = pool[i]
-    pool[i] = pool[j]
-    pool[j] = tmp
-  }
-  return pool.slice(0, count)
 }
 
 export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({

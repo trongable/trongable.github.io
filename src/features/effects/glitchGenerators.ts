@@ -62,6 +62,46 @@ export function buildSkyExcludeClipPath(
 
 export type LoadCurve = 'surge' | 'creep' | 'stepped' | 'linear'
 
+export const GLITCH_MEMORY_IMAGES = [
+  '/images/glitch/memory-01.jpg',
+  '/images/glitch/memory-02.jpg',
+  '/images/angel.png',
+]
+
+export const LOAD_CURVES: readonly LoadCurve[] = [
+  'surge',
+  'creep',
+  'stepped',
+  'linear',
+  'surge',
+  'creep',
+]
+
+export function pickLoadCurve(): LoadCurve {
+  return LOAD_CURVES[Math.floor(Math.random() * LOAD_CURVES.length)]
+}
+
+export function pickGlitchImage(images: readonly string[], probability: number): string | null {
+  if (images.length === 0 || Math.random() >= probability) return null
+  return images[Math.floor(Math.random() * images.length)]
+}
+
+function fullBoundsShape(clipPath: string): GlitchShape {
+  return { clipPath, top: '0%', left: '0%', width: '100%', height: '100%' }
+}
+
+function randRound(min: number, span: number): number {
+  return Math.round(min + Math.random() * span)
+}
+
+const BLEND_MODES: Array<'difference' | 'screen' | 'normal' | 'exclusion'> = [
+  'difference',
+  'difference',
+  'normal',
+  'screen',
+  'exclusion',
+]
+
 // Procedural texture generators for corrupted GPU VRAM
 const TEXTURE_GENERATORS = [
   // High-frequency neon primary & dark barcode
@@ -102,11 +142,11 @@ export function generateBlockyShape(options?: BlockyShapeOptions): GlitchShape {
 
     if (bandChoice < 0.38) {
       // Upper sky chunky bar + stepped ledge
-      const x1 = Math.round(5 + Math.random() * 25)
+      const x1 = randRound(5, 25)
       const x2 = Math.round(Math.min(95, x1 + 35 + Math.random() * 40))
       const yMid = Math.max(6, Math.round(topBandH * 0.55))
       const poly = `polygon(${x1}% 0%, ${x2}% 0%, ${x2}% ${yMid}%, 100% ${yMid}%, 100% ${topBandH}%, 0% ${topBandH}%, 0% ${yMid}%, ${x1}% ${yMid}%)`
-      return { clipPath: poly, top: '0%', left: '0%', width: '100%', height: '100%' }
+      return fullBoundsShape(poly)
     }
     if (bandChoice < 0.72) {
       // Lower sky rectilinear sweep (below icons/text)
@@ -135,33 +175,33 @@ export function generateBlockyShape(options?: BlockyShapeOptions): GlitchShape {
     const quadrant = Math.floor(Math.random() * 4)
 
     if (quadrant === 0) {
-      const x1 = Math.round(25 + Math.random() * 20)
-      const x2 = Math.round(x1 + 20 + Math.random() * 20)
-      const y1 = Math.round(20 + Math.random() * 25)
-      const y2 = Math.round(y1 + 25 + Math.random() * 20)
+      const x1 = randRound(25, 20)
+      const x2 = randRound(x1 + 20, 20)
+      const y1 = randRound(20, 25)
+      const y2 = randRound(y1 + 25, 20)
       const poly = `polygon(${x1}% 100%, ${x1}% ${y2}%, ${x2}% ${y2}%, ${x2}% ${y1}%, 100% ${y1}%, 100% 100%)`
-      return { clipPath: poly, top: '0%', left: '0%', width: '100%', height: '100%' }
+      return fullBoundsShape(poly)
     } else if (quadrant === 1) {
-      const x1 = Math.round(35 + Math.random() * 25)
-      const x2 = Math.round(x1 + 20 + Math.random() * 20)
-      const y1 = Math.round(20 + Math.random() * 25)
-      const y2 = Math.round(y1 + 25 + Math.random() * 20)
+      const x1 = randRound(35, 25)
+      const x2 = randRound(x1 + 20, 20)
+      const y1 = randRound(20, 25)
+      const y2 = randRound(y1 + 25, 20)
       const poly = `polygon(0% 100%, 0% ${y1}%, ${x1}% ${y1}%, ${x1}% ${y2}%, ${x2}% ${y2}%, ${x2}% 100%)`
-      return { clipPath: poly, top: '0%', left: '0%', width: '100%', height: '100%' }
+      return fullBoundsShape(poly)
     } else if (quadrant === 2) {
-      const x1 = Math.round(25 + Math.random() * 20)
-      const x2 = Math.round(x1 + 20 + Math.random() * 20)
-      const y1 = Math.round(35 + Math.random() * 20)
-      const y2 = Math.round(y1 + 25 + Math.random() * 20)
+      const x1 = randRound(25, 20)
+      const x2 = randRound(x1 + 20, 20)
+      const y1 = randRound(35, 20)
+      const y2 = randRound(y1 + 25, 20)
       const poly = `polygon(${x1}% 0%, 100% 0%, 100% ${y2}%, ${x2}% ${y2}%, ${x2}% ${y1}%, ${x1}% ${y1}%)`
-      return { clipPath: poly, top: '0%', left: '0%', width: '100%', height: '100%' }
+      return fullBoundsShape(poly)
     } else {
-      const x1 = Math.round(35 + Math.random() * 20)
-      const x2 = Math.round(x1 + 20 + Math.random() * 20)
-      const y1 = Math.round(30 + Math.random() * 20)
-      const y2 = Math.round(y1 + 25 + Math.random() * 20)
+      const x1 = randRound(35, 20)
+      const x2 = randRound(x1 + 20, 20)
+      const y1 = randRound(30, 20)
+      const y2 = randRound(y1 + 25, 20)
       const poly = `polygon(0% 0%, ${x2}% 0%, ${x2}% ${y1}%, ${x1}% ${y1}%, ${x1}% ${y2}%, 0% ${y2}%)`
-      return { clipPath: poly, top: '0%', left: '0%', width: '100%', height: '100%' }
+      return fullBoundsShape(poly)
     }
   }
 
@@ -225,7 +265,7 @@ export function computeLoadProgress(elapsed: number, duration: number, curve: Lo
     case 'creep':
       return Math.pow(linear, 2.6)
     case 'stepped':
-      return Math.floor(linear * 4) / 3
+      return Math.min(1.0, Math.floor(linear * 4) / 3)
     case 'linear':
     default:
       return linear
@@ -240,14 +280,6 @@ export function generateRandomFrame(progress = 0.5, primaryColor = '#e2f872'): G
   const blockCount = baseCount + Math.floor(Math.random() * 6)
   const blocks: GlitchBlock[] = []
 
-  const blendModes: Array<'difference' | 'screen' | 'normal' | 'exclusion'> = [
-    'difference',
-    'difference',
-    'normal',
-    'screen',
-    'exclusion',
-  ]
-
   for (let i = 0; i < blockCount; i++) {
     const texGen = TEXTURE_GENERATORS[Math.floor(Math.random() * TEXTURE_GENERATORS.length)]
     blocks.push({
@@ -257,7 +289,7 @@ export function generateRandomFrame(progress = 0.5, primaryColor = '#e2f872'): G
       width: `${10 + Math.floor(Math.random() * 60)}%`,
       height: `${3 + Math.floor(Math.random() * 26)}%`,
       background: texGen(primaryColor),
-      mixBlendMode: blendModes[Math.floor(Math.random() * blendModes.length)],
+      mixBlendMode: BLEND_MODES[Math.floor(Math.random() * BLEND_MODES.length)],
       opacity: 0.8 + Math.random() * 0.2,
       transform: `translateX(${Math.floor((Math.random() - 0.5) * 60)}px)`,
     })

@@ -1,5 +1,11 @@
 import React from 'react'
-import type { CameraAngles } from '@/features/scene/SceneContainer'
+import type { CameraAngles } from '@/features/scene/cameraMath'
+import {
+  CAMERA_ORBIT_PRESETS,
+  DEFAULT_CAMERA_ANGLES,
+  applyCameraOrbitPreset,
+  formatSignedDegrees,
+} from '@/features/tuner/cameraOrbitPresets'
 
 interface CompactInspectDockProps {
   cameraAngles?: CameraAngles
@@ -42,9 +48,7 @@ export const CompactInspectDock: React.FC<CompactInspectDockProps> = ({
       <div className="flex justify-between text-[9px] font-mono mb-0.5">
         <span className="opacity-70">Yaw</span>
         <span className="text-[var(--theme-primary)] font-bold">
-          {cameraAngles?.yaw !== undefined
-            ? `${cameraAngles.yaw > 0 ? '+' : ''}${cameraAngles.yaw.toFixed(0)}°`
-            : '0°'}
+          {formatSignedDegrees(cameraAngles?.yaw, '0°')}
         </span>
       </div>
       <input
@@ -56,7 +60,7 @@ export const CompactInspectDock: React.FC<CompactInspectDockProps> = ({
         value={cameraAngles?.yaw ?? 0}
         onChange={(e) =>
           onCameraAnglesChange?.({
-            ...(cameraAngles ?? { yaw: 0, pitch: 25.07, distance: 6.017 }),
+            ...(cameraAngles ?? DEFAULT_CAMERA_ANGLES),
             yaw: parseFloat(e.target.value),
           })
         }
@@ -68,9 +72,7 @@ export const CompactInspectDock: React.FC<CompactInspectDockProps> = ({
       <div className="flex justify-between text-[9px] font-mono mb-0.5">
         <span className="opacity-70">Pitch</span>
         <span className="text-[var(--theme-primary)] font-bold">
-          {cameraAngles?.pitch !== undefined
-            ? `${cameraAngles.pitch > 0 ? '+' : ''}${cameraAngles.pitch.toFixed(0)}°`
-            : '25°'}
+          {formatSignedDegrees(cameraAngles?.pitch, '25°')}
         </span>
       </div>
       <input
@@ -82,7 +84,7 @@ export const CompactInspectDock: React.FC<CompactInspectDockProps> = ({
         value={cameraAngles?.pitch ?? 25.07}
         onChange={(e) =>
           onCameraAnglesChange?.({
-            ...(cameraAngles ?? { yaw: 0, pitch: 25.07, distance: 6.017 }),
+            ...(cameraAngles ?? DEFAULT_CAMERA_ANGLES),
             pitch: parseFloat(e.target.value),
           })
         }
@@ -91,51 +93,19 @@ export const CompactInspectDock: React.FC<CompactInspectDockProps> = ({
     </div>
 
     <div className="flex gap-1 pt-1 text-[8px] font-mono">
-      <button
-        type="button"
-        data-testid="compact-preset-front"
-        onClick={() =>
-          onCameraAnglesChange?.({
-            ...(cameraAngles ?? { distance: 6.017 }),
-            yaw: 0,
-            pitch: 0,
-            distance: cameraAngles?.distance ?? 6.0,
-          })
-        }
-        className="flex-1 py-0.5 rounded border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)] cursor-pointer text-center"
-      >
-        Front
-      </button>
-      <button
-        type="button"
-        data-testid="compact-preset-side"
-        onClick={() =>
-          onCameraAnglesChange?.({
-            ...(cameraAngles ?? { distance: 6.017 }),
-            yaw: 90,
-            pitch: 0,
-            distance: cameraAngles?.distance ?? 6.0,
-          })
-        }
-        className="flex-1 py-0.5 rounded border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)] cursor-pointer text-center"
-      >
-        Side
-      </button>
-      <button
-        type="button"
-        data-testid="compact-preset-top"
-        onClick={() =>
-          onCameraAnglesChange?.({
-            ...(cameraAngles ?? { distance: 6.017 }),
-            yaw: 0,
-            pitch: 85,
-            distance: cameraAngles?.distance ?? 6.0,
-          })
-        }
-        className="flex-1 py-0.5 rounded border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)] cursor-pointer text-center"
-      >
-        Top
-      </button>
+      {CAMERA_ORBIT_PRESETS.map((preset) => (
+        <button
+          key={preset.compactTestId}
+          type="button"
+          data-testid={preset.compactTestId}
+          onClick={() =>
+            onCameraAnglesChange?.(applyCameraOrbitPreset(cameraAngles, preset))
+          }
+          className="flex-1 py-0.5 rounded border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)] cursor-pointer text-center"
+        >
+          {preset.label}
+        </button>
+      ))}
     </div>
   </div>
 )

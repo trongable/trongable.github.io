@@ -1,4 +1,9 @@
 import { useEffect, useRef } from 'react'
+import {
+  evaluatePinchRatio,
+  getTwoPointerDistance,
+  normalizeWheelDelta,
+} from '@/utils/gestureUtils'
 
 export interface UseMarblesPinchGestureOptions {
   containerRef: React.RefObject<HTMLDivElement | null>
@@ -6,14 +11,6 @@ export interface UseMarblesPinchGestureOptions {
   isDisabled?: boolean
   onPinchOut: () => void
   onPinchIn: () => void
-}
-
-function getTwoPointerDistance(pointers: Map<number, { x: number; y: number }>): number {
-  const iter = pointers.values()
-  const first = iter.next().value
-  const second = iter.next().value
-  if (!first || !second) return 0
-  return Math.hypot(second.x - first.x, second.y - first.y)
 }
 
 /**
@@ -62,16 +59,14 @@ export function useMarblesPinchGesture({
       if (activePointersRef.current.size < 2 || isPausedRef.current || isDisabledRef.current) return
 
       const dist = getTwoPointerDistance(activePointersRef.current)
-      if (pinchBaseDistRef.current && pinchBaseDistRef.current > 0 && dist > 0) {
-        const scale = dist / pinchBaseDistRef.current
-        if (scale >= 1.12) {
-          onPinchOutRef.current()
-          pinchBaseDistRef.current = dist
-        } else if (scale <= 0.88) {
-          onPinchInRef.current()
-          pinchBaseDistRef.current = dist
-        }
-      } else {
+      const pinchDir = evaluatePinchRatio(dist, pinchBaseDistRef.current)
+      if (pinchDir === 'out') {
+        onPinchOutRef.current()
+        pinchBaseDistRef.current = dist
+      } else if (pinchDir === 'in') {
+        onPinchInRef.current()
+        pinchBaseDistRef.current = dist
+      } else if (!pinchBaseDistRef.current || pinchBaseDistRef.current <= 0) {
         pinchBaseDistRef.current = dist
       }
     }
@@ -89,8 +84,7 @@ export function useMarblesPinchGesture({
       if (target?.closest('[data-testid="geometry-tuner"]')) return
 
       e.preventDefault()
-      const deltaMult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1
-      const dy = e.deltaY * deltaMult
+      const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, window.innerHeight)
       wheelAccumRef.current += dy
 
       if (wheelAccumRef.current <= -35) {

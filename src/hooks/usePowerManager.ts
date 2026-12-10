@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { safeGetStorageItem, safeSetStorageItem } from '@/utils/storageUtils'
 
 export type PowerMode = 'standard' | 'eco'
 export type CanvasFrameloopMode = 'always' | 'demand' | 'never'
@@ -24,20 +25,14 @@ export interface PowerState {
   isSleeping: boolean
 }
 
-const STORAGE_KEY = 'trongngyn_power_mode'
+export const POWER_MODE_STORAGE_KEY = 'trongngyn_power_mode'
 
 function normalizePowerMode(mode: string | null | undefined): PowerMode {
   return mode === 'eco' ? 'eco' : 'standard'
 }
 
 export function getStoredPowerMode(): PowerMode {
-  if (typeof window === 'undefined') return 'standard'
-  try {
-    return normalizePowerMode(window.localStorage.getItem(STORAGE_KEY))
-  } catch {
-    // Ignore localStorage access errors
-  }
-  return 'standard'
+  return normalizePowerMode(safeGetStorageItem(POWER_MODE_STORAGE_KEY))
 }
 
 export function usePowerManager(): PowerState {
@@ -63,11 +58,7 @@ export function usePowerManager(): PowerState {
   const setPowerMode = useCallback((mode: PowerMode) => {
     const normalized = normalizePowerMode(mode)
     setPowerModeState(normalized)
-    try {
-      window.localStorage.setItem(STORAGE_KEY, normalized)
-    } catch {
-      // Ignore localStorage errors
-    }
+    safeSetStorageItem(POWER_MODE_STORAGE_KEY, normalized)
   }, [])
 
   // Derive target FPS and DPR based on mode and tab visibility

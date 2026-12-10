@@ -1,22 +1,18 @@
 import type React from 'react'
 import { useRef, useEffect } from 'react'
 import * as THREE from 'three'
-
-export const HOME_ZOOM_MIN = 0.55
-export const HOME_ZOOM_MAX = 2.2
+import { getTwoPointerDistance, normalizeWheelDelta } from '@/utils/gestureUtils'
+import {
+  clampHomeZoom,
+  computeSpinAngleDelta,
+  computeTrackballMinDim,
+  computeWheelZoomScale,
+} from '@/pages/home/homeInteractionMath'
 
 interface UseHomeInteractionOptions {
   containerRef: React.RefObject<HTMLDivElement | null>
   isExpanded: boolean
   isPaused: boolean
-}
-
-function getTwoPointerDistance(pointers: Map<number, { x: number; y: number }>): number {
-  const iter = pointers.values()
-  const a = iter.next().value
-  const b = iter.next().value
-  if (!a || !b) return 0
-  return Math.hypot(b.x - a.x, b.y - a.y)
 }
 
 /**
@@ -99,10 +95,8 @@ export function useHomeInteraction({
 
         const dist = getTwoPointerDistance(activePointers)
         if (lastPinchDistRef.current && lastPinchDistRef.current > 0 && dist > 0) {
-          zoomScaleRef.current = THREE.MathUtils.clamp(
-            zoomScaleRef.current * (dist / lastPinchDistRef.current),
-            HOME_ZOOM_MIN,
-            HOME_ZOOM_MAX
+          zoomScaleRef.current = clampHomeZoom(
+            zoomScaleRef.current * (dist / lastPinchDistRef.current)
           )
         }
         lastPinchDistRef.current = dist
@@ -129,10 +123,13 @@ export function useHomeInteraction({
 
       const dx = e.clientX - lastPointerPos.current.x
       const dy = e.clientY - lastPointerPos.current.y
-      const minDim = Math.max(320, Math.min(viewportSizeRef.current.width, viewportSizeRef.current.height))
+      const minDim = computeTrackballMinDim(
+        viewportSizeRef.current.width,
+        viewportSizeRef.current.height
+      )
 
-      const dYaw = (dx / minDim) * Math.PI * 1.4
-      const dPitch = (dy / minDim) * Math.PI * 1.4
+      const dYaw = computeSpinAngleDelta(dx, minDim)
+      const dPitch = computeSpinAngleDelta(dy, minDim)
 
       spinDeltaRef.current.yaw += dYaw
       spinDeltaRef.current.pitch += dPitch
@@ -223,16 +220,10 @@ export function useHomeInteraction({
 
       const w = viewportSizeRef.current.width
       const h = viewportSizeRef.current.height
-      const deltaModeMult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
 
       if (e.ctrlKey) {
-        const dy = e.deltaY * deltaModeMult
-        const ratio = Math.exp(-dy * 0.004)
-        zoomScaleRef.current = THREE.MathUtils.clamp(
-          zoomScaleRef.current * ratio,
-          HOME_ZOOM_MIN,
-          HOME_ZOOM_MAX
-        )
+        const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, h)
+        zoomScaleRef.current = computeWheelZoomScale(zoomScaleRef.current, dy)
         return
       }
 
@@ -242,12 +233,12 @@ export function useHomeInteraction({
       const dt = Math.max((now - lastWheelTime) / 1000, 0.012)
       lastWheelTime = now
 
-      const dx = -e.deltaX * deltaModeMult
-      const dy = -e.deltaY * deltaModeMult
-      const minDim = Math.max(320, Math.min(w, h))
+      const dx = -normalizeWheelDelta(e.deltaX, e.deltaMode, h)
+      const dy = -normalizeWheelDelta(e.deltaY, e.deltaMode, h)
+      const minDim = computeTrackballMinDim(w, h)
 
-      const dYaw = (dx / minDim) * Math.PI * 1.4
-      const dPitch = (dy / minDim) * Math.PI * 1.4
+      const dYaw = computeSpinAngleDelta(dx, minDim)
+      const dPitch = computeSpinAngleDelta(dy, minDim)
 
       spinDeltaRef.current.yaw += dYaw
       spinDeltaRef.current.pitch += dPitch

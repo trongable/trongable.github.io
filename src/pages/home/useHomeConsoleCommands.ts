@@ -1,7 +1,8 @@
 import type React from 'react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { persistTunerVisibility } from '@/features/tuner/tunerStorage'
 import type { PowerMode } from '@/hooks/usePowerManager'
-import type { CameraAngles } from '@/features/scene/SceneContainer'
+import type { CameraAngles } from '@/features/scene/cameraMath'
 import { GEOMETRY_MODES, isValidGeometryMode } from '@/features/topologies/config/geometryConfig'
 import {
   ANGEL_CONTAINER_STYLES,
@@ -54,20 +55,6 @@ const LOG_STYLE_OK = 'color: #39ff14'
 const LOG_STYLE_BADGE =
   'color: #39ff14; font-weight: bold; background: #1c1b22; padding: 2px 6px; border-radius: 4px;'
 
-function persistTunerVisibility(next: boolean): void {
-  try {
-    if (next) {
-      window.localStorage.setItem('trongngyn_tuner_visible', 'true')
-      window.localStorage.removeItem('antigravity_tuner_visible')
-    } else {
-      window.localStorage.removeItem('trongngyn_tuner_visible')
-      window.localStorage.removeItem('antigravity_tuner_visible')
-    }
-  } catch {
-    // ignore localStorage errors
-  }
-}
-
 /**
  * Registers secret developer console commands on `window` (`tuner()`, `pause()`,
  * `setGeo()`, `setAngelContainer()`, etc.) and cleans them up on unmount.
@@ -107,6 +94,25 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
     targetDpr,
     isSleeping,
   } = opts
+
+  const telemetryRef = useRef({
+    distanceMetric,
+    coordFrame,
+    cameraElevation,
+    powerMode,
+    targetFps,
+    targetDpr,
+    isSleeping,
+  })
+  telemetryRef.current = {
+    distanceMetric,
+    coordFrame,
+    cameraElevation,
+    powerMode,
+    targetFps,
+    targetDpr,
+    isSleeping,
+  }
 
   useEffect(() => {
     const toggleTuner = (show?: boolean) => {
@@ -197,7 +203,7 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
         toggleDistanceMetric()
         console.log('%c[DISTANCE METRIC] Toggled metric', LOG_STYLE_OK)
       },
-      distanceMetric: () => distanceMetric,
+      distanceMetric: () => telemetryRef.current.distanceMetric,
       toggleCoords: toggleCoordinates,
       showCoords: (show?: boolean) => setShowCoordinates(typeof show === 'boolean' ? show : true),
       setCoordFrame: (frame: string) => {
@@ -212,7 +218,7 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
         toggleCoordFrame()
         console.log('%c[COORD FRAME] Toggled coordinate frame', LOG_STYLE_OK)
       },
-      coordFrame: () => coordFrame,
+      coordFrame: () => telemetryRef.current.coordFrame,
       setCameraElevation: (elev: string) => {
         if (elev === 'eye-level' || elev === 'elevated') {
           setCameraElevation(elev)
@@ -225,7 +231,7 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
         toggleCameraElevation()
         console.log('%c[CAMERA ELEVATION] Toggled camera elevation', LOG_STYLE_OK)
       },
-      cameraElevation: () => cameraElevation,
+      cameraElevation: () => telemetryRef.current.cameraElevation,
       setInspectYaw: (deg: number) => {
         setCameraAngles((prev) => ({ ...prev, yaw: deg }))
         console.log(`%c[CAMERA INSPECT] Yaw set to ${deg}°`, LOG_STYLE_OK)
@@ -254,16 +260,16 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
       setGlitchInterval: (s: number) => setGlitchInterval(Math.max(1, s)),
       setPowerMode: (mode: PowerMode) => setPowerMode(mode),
       powerMode: () => {
+        const snap = telemetryRef.current
         console.log(
-          `%c[POWER MODE] ${powerMode.toUpperCase()}`,
+          `%c[POWER MODE] ${snap.powerMode.toUpperCase()}`,
           'color: #39ff14; font-weight: bold;',
-          `\nTarget FPS: ${targetFps ? `${targetFps} FPS` : 'Uncapped (Native)'}\nTarget DPR: ${Array.isArray(targetDpr) ? targetDpr.join('-') : targetDpr}\nStatus: ${isSleeping ? 'Sleeping (Background Tab)' : 'Active'}`
+          `\nTarget FPS: ${snap.targetFps ? `${snap.targetFps} FPS` : 'Uncapped (Native)'}\nTarget DPR: ${Array.isArray(snap.targetDpr) ? snap.targetDpr.join('-') : snap.targetDpr}\nStatus: ${snap.isSleeping ? 'Sleeping (Background Tab)' : 'Active'}`
         )
       },
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const win = window as any
+    const win = window as unknown as Record<string, unknown>
     Object.assign(win, commands)
 
     return () => {
@@ -281,15 +287,12 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
     setShowDistance,
     setDistanceMetric,
     toggleDistanceMetric,
-    distanceMetric,
     setShowCoordinates,
     toggleCoordinates,
     setCoordFrame,
     toggleCoordFrame,
-    coordFrame,
     setCameraElevation,
     toggleCameraElevation,
-    cameraElevation,
     setCameraAngles,
     cameraAnglesRef,
     handleResetCameraAngles,
@@ -300,9 +303,5 @@ export function useHomeConsoleCommands(opts: UseHomeConsoleCommandsOptions): voi
     setGlitchImageRate,
     setGlitchInterval,
     setPowerMode,
-    powerMode,
-    targetFps,
-    targetDpr,
-    isSleeping,
   ])
 }

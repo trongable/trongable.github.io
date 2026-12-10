@@ -29,50 +29,50 @@ export function useGlitchScheduler({
   isThemeLockedRef.current = isThemeLocked
   const burstTimeoutRef = useRef<number | null>(null)
 
-  const handleTriggerGlitchBurst = useCallback(() => {
-    if (isAnimationPaused || !isDocumentVisible || isReducedMotionEnabled()) return
+  const finishBurst = useCallback(() => {
+    setIsGlitching(false)
+    if (!isThemeLockedRef.current) {
+      randomizeRef.current()
+    }
+  }, [])
+
+  const clearBurstTimeout = useCallback(() => {
     if (burstTimeoutRef.current !== null) {
       window.clearTimeout(burstTimeoutRef.current)
       burstTimeoutRef.current = null
     }
+  }, [])
+
+  const handleTriggerGlitchBurst = useCallback(() => {
+    if (isAnimationPaused || !isDocumentVisible || isReducedMotionEnabled()) return
+    clearBurstTimeout()
     const burstDuration = 1200
     setGlitchDuration(burstDuration)
     setIsGlitching(true)
     burstTimeoutRef.current = window.setTimeout(() => {
       burstTimeoutRef.current = null
-      setIsGlitching(false)
-      if (!isThemeLockedRef.current) {
-        randomizeRef.current()
-      }
+      finishBurst()
     }, burstDuration)
-  }, [isAnimationPaused, isDocumentVisible])
+  }, [isAnimationPaused, isDocumentVisible, clearBurstTimeout, finishBurst])
 
   // Cancel active glitch and any pending manual burst if paused or hidden
   useEffect(() => {
     if (isAnimationPaused || !isDocumentVisible) {
       setIsGlitching(false)
-      if (burstTimeoutRef.current !== null) {
-        window.clearTimeout(burstTimeoutRef.current)
-        burstTimeoutRef.current = null
-      }
+      clearBurstTimeout()
     }
-  }, [isAnimationPaused, isDocumentVisible])
+  }, [isAnimationPaused, isDocumentVisible, clearBurstTimeout])
 
   useEffect(() => {
-    return () => {
-      if (burstTimeoutRef.current !== null) {
-        window.clearTimeout(burstTimeoutRef.current)
-        burstTimeoutRef.current = null
-      }
-    }
-  }, [])
+    return clearBurstTimeout
+  }, [clearBurstTimeout])
 
   // Periodic fullscreen GPU artifact glitch every `glitchInterval` seconds, lasting 400ms to 3,000ms
   useEffect(() => {
     if (isReducedMotionEnabled() || !isDocumentVisible || isAnimationPaused) return
 
-    let timerId: number
-    let resetId: number
+    let timerId: number | undefined
+    let resetId: number | undefined
 
     const triggerGlitch = () => {
       const baseMs = glitchInterval * 1000
@@ -82,10 +82,7 @@ export function useGlitchScheduler({
         setGlitchDuration(burstDuration)
         setIsGlitching(true)
         resetId = window.setTimeout(() => {
-          setIsGlitching(false)
-          if (!isThemeLockedRef.current) {
-            randomizeRef.current()
-          }
+          finishBurst()
           triggerGlitch()
         }, burstDuration)
       }, nextInterval)
@@ -94,10 +91,10 @@ export function useGlitchScheduler({
     triggerGlitch()
 
     return () => {
-      window.clearTimeout(timerId)
-      window.clearTimeout(resetId)
+      if (timerId !== undefined) window.clearTimeout(timerId)
+      if (resetId !== undefined) window.clearTimeout(resetId)
     }
-  }, [glitchInterval, isDocumentVisible, isAnimationPaused])
+  }, [glitchInterval, isDocumentVisible, isAnimationPaused, finishBurst])
 
   return {
     isGlitching,

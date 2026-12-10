@@ -14,6 +14,7 @@ import {
 } from '@/features/gallery/data/galleryTunerConfig'
 import { Tuner } from '@/features/tuner/Tuner'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
+import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
 import { preloadUiSounds } from '@/utils/buttonSounds'
 import { preloadAndDecodeImage } from '@/utils/imagePreload'
 
@@ -22,7 +23,10 @@ export const GalleryPage: React.FC = () => {
 
   // Randomize gallery items once on page load, or preserve canonical order if random=false is present
   const [baseGalleryItems] = useState<GalleryItem[]>(() => {
-    if (typeof window !== 'undefined' && window.location.hash.includes('random=false')) {
+    if (
+      queryParams?.random === 'false' ||
+      (typeof window !== 'undefined' && window.location.hash.includes('random=false'))
+    ) {
       return GALLERY_DATA
     }
     return randomizeGallery(GALLERY_DATA)
@@ -122,13 +126,7 @@ export const GalleryPage: React.FC = () => {
       className="relative w-full h-full min-h-dvh bg-[#0c0b10] text-[var(--theme-primary)] flex flex-col overflow-hidden overscroll-none select-none lowercase"
     >
       {/* Minimalist Return Home Link matching other shell pages */}
-      <button
-        onClick={() => navigate('/?expanded=true')}
-        className="fixed top-6 left-6 font-mono text-xs tracking-widest lowercase text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer z-40"
-        aria-label="Return home"
-      >
-        ← home
-      </button>
+      <ReturnHomeButton onClick={() => navigate('/?expanded=true')} />
 
       {/* 3D Spherical Chamber */}
       <div className="flex-1 w-full h-full">

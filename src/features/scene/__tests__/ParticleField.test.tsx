@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, act } from '@testing-library/react'
-import { ParticleField, computeStarColors } from '../ParticleField'
+import { ParticleField } from '@/features/scene/ParticleField'
+import { computeStarColors } from '@/features/scene/particleFieldMath'
 import {
   stepFrame,
   runFrames,
@@ -102,19 +103,23 @@ describe('ParticleField Component & Star Colors', () => {
     })
 
     it('should reset isSettled guard and re-lerp when theme primary color changes', () => {
-      // Given: mounted with yellow theme
-      const { rerender } = render(
+      const { container, rerender } = render(
         <ParticleField
           count={50}
           theme={{ id: 'yellow', name: 'Volt Yellow', primary: '#e2f872', highlight: '#f5ff9e' }}
         />
       )
 
+      const pointsEl = container.querySelector('points') as unknown as {
+        rotation: { y: number; x: number }
+      }
+      expect(pointsEl).toBeInTheDocument()
+
       act(() => {
         stepFrame(0.016)
       })
+      const rotationAfterStep1 = pointsEl.rotation.y
 
-      // When: theme changes to teal
       rerender(
         <ParticleField
           count={50}
@@ -122,13 +127,11 @@ describe('ParticleField Component & Star Colors', () => {
         />
       )
 
-      // And stepping frames to converge to new color
       act(() => {
         runFrames(10, 0.016)
       })
 
-      // Then: executes without crashing
-      expect(true).toBe(true)
+      expect(pointsEl.rotation.y).toBeGreaterThan(rotationAfterStep1)
     })
   })
 })

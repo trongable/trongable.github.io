@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
+import type { TroikaTextHandle } from '@/utils/webglUtils'
 
 const CYAN_GLITCH = '#00f0ff'
 const MAGENTA_GLITCH = '#ff0055'
@@ -42,8 +43,7 @@ export function computeBadgeCameraDistance(
  * Formats and syncs the 3D telemetry distance/coordinate label when delta >= 0.01.
  */
 export function syncTelemetryLabel(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  distText: any,
+  distText: TroikaTextHandle | null,
   camera: THREE.Camera | undefined,
   worldPos: THREE.Vector3,
   distToCamera: number,
@@ -53,6 +53,7 @@ export function syncTelemetryLabel(
   vertexTag: string | undefined,
   scratch: TelemetryScratch
 ): void {
+  if (!distText) return
   let xVal = worldPos.x
   let yVal = worldPos.y
   let zVal = worldPos.z

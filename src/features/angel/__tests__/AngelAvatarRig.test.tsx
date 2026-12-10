@@ -6,10 +6,6 @@ import { stepFrame } from '@/testUtils/r3fTestUtils'
 import { AngelAvatarRig } from '@/features/angel/AngelAvatarRig'
 import { DEFAULT_ANGEL_CONFIG } from '@/features/angel/angelCatalog'
 
-vi.mock('@react-three/drei', () => ({
-  useGLTF: vi.fn(),
-}))
-
 const mockDisposals: ReturnType<typeof vi.fn>[] = []
 
 function makeMockScene(url: string) {
@@ -60,7 +56,6 @@ describe('AngelAvatarRig', () => {
 
   afterEach(() => {
     mockDisposals.length = 0
-    vi.restoreAllMocks()
   })
 
   it('mounts base + modular wardrobe GLBs, spins when active, and disposes cloned materials on unmount', () => {

@@ -2,7 +2,12 @@ import React from 'react'
 import { ThemeId, THEME_PALETTES, THEME_IDS } from '@/context/ThemeContext'
 import type { PowerMode } from '@/hooks/usePowerManager'
 import { isValidHex, normalizeHex } from '@/utils/colorUtils'
-import { TunerCheckbox, TunerSlider } from '@/features/tuner/TunerControls'
+import { TunerCheckbox, TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
+
+const POWER_MODE_OPTIONS: ReadonlyArray<{ id: PowerMode; label: string; ariaLabel: string }> = [
+  { id: 'standard', label: 'standard', ariaLabel: 'Power mode: standard' },
+  { id: 'eco', label: 'eco', ariaLabel: 'Power mode: eco' },
+]
 
 interface TunerVfxTabProps {
   currentThemeId: ThemeId
@@ -189,26 +194,15 @@ export const TunerVfxTab: React.FC<TunerVfxTabProps> = ({
         <span className="block text-[11px] font-semibold mb-1.5 opacity-90">
           Power & Performance
         </span>
-        <div className="grid grid-cols-2 gap-1.5 mb-2">
-          {(['standard', 'eco'] as PowerMode[]).map((mode) => {
-            const isActive = (powerMode || 'standard') === mode
-            return (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => onPowerModeChange?.(mode)}
-                className={`py-1 px-1.5 rounded text-[10px] uppercase font-semibold transition-colors cursor-pointer text-center ${
-                  isActive
-                    ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-bold shadow'
-                    : 'border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)]'
-                }`}
-                aria-label={`Power mode: ${mode}`}
-              >
-                {mode}
-              </button>
-            )
-          })}
-        </div>
+        <TunerStyleGrid
+          options={POWER_MODE_OPTIONS}
+          activeValue={powerMode || 'standard'}
+          onSelect={(mode) => onPowerModeChange?.(mode)}
+          gridClassName="grid grid-cols-2 gap-1.5 mb-2"
+          buttonClassName="py-1 px-1.5 rounded text-[10px] uppercase font-semibold transition-colors cursor-pointer text-center"
+          activeClassName="bg-[var(--theme-primary)] text-[#1c1b22] font-bold shadow"
+          inactiveClassName="border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)]"
+        />
         <div className="flex items-center justify-between text-[10px] opacity-75 font-mono px-1">
           <span>Target: {targetFps ? `${targetFps} FPS` : 'Uncapped'}</span>
           <span>DPR: {Array.isArray(targetDpr) ? `${targetDpr[1]}x` : `${targetDpr}x`}</span>

@@ -155,3 +155,27 @@ export function pickDistinctMarbleIndex(
   const offset = 1 + Math.floor(rng() * (totalCount - 1))
   return (excludeIndex + offset) % totalCount
 }
+
+/**
+ * Picks 1 to 4 distinct marble indices to receive RGB chromatic aberration
+ * during a single glitch burst.
+ */
+export function pickGlitchingMarbleIndices(
+  totalCount: number,
+  rng: () => number = Math.random
+): number[] {
+  if (totalCount <= 0) return []
+  const maxPick = Math.min(4, totalCount)
+  const count = 1 + Math.floor(rng() * maxPick)
+  const pool: number[] = []
+  for (let i = 0; i < totalCount; i++) {
+    pool.push(i)
+  }
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    const tmp = pool[i]
+    pool[i] = pool[j]
+    pool[j] = tmp
+  }
+  return pool.slice(0, count)
+}

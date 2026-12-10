@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
 import { useSound } from '@/context/SoundContext'
-import { useWrappedButtonSounds } from '@/utils/buttonSounds'
+import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
 
 /**
  * Global top-right mute/unmute toggle rendered across every route.

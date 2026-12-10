@@ -1,39 +1,11 @@
 import React from 'react'
-import type { CameraAngles } from '@/features/scene/SceneContainer'
-
-const DEFAULT_ANGLES: CameraAngles = { yaw: 0, pitch: 25.07, distance: 6.017 }
-
-interface CameraPreset {
-  label: string
-  testId: string
-  title: string
-  yaw: number
-  pitch: number
-}
-
-const CAMERA_PRESETS: readonly CameraPreset[] = [
-  {
-    label: 'Front',
-    testId: 'preset-front',
-    title: 'Front Eye-Level (Yaw 0°, Pitch 0°)',
-    yaw: 0,
-    pitch: 0,
-  },
-  {
-    label: 'Side',
-    testId: 'preset-side',
-    title: 'Side Profile (Yaw 90°, Pitch 0°)',
-    yaw: 90,
-    pitch: 0,
-  },
-  {
-    label: 'Top',
-    testId: 'preset-top',
-    title: 'Top Birds-Eye (Pitch 85°)',
-    yaw: 0,
-    pitch: 85,
-  },
-]
+import type { CameraAngles } from '@/features/scene/cameraMath'
+import {
+  CAMERA_ORBIT_PRESETS,
+  DEFAULT_CAMERA_ANGLES,
+  applyCameraOrbitPreset,
+  formatSignedDegrees,
+} from '@/features/tuner/cameraOrbitPresets'
 
 interface OrbitSliderRowProps {
   label: string
@@ -46,7 +18,7 @@ interface OrbitSliderRowProps {
   onChange: (value: number) => void
 }
 
-const OrbitSliderRow: React.FC<OrbitSliderRowProps> = ({
+function OrbitSliderRow({
   label,
   valueDisplay,
   testId,
@@ -55,28 +27,25 @@ const OrbitSliderRow: React.FC<OrbitSliderRowProps> = ({
   step,
   value,
   onChange,
-}) => (
-  <div className="mb-2">
-    <div className="flex justify-between mb-0.5 text-[10px] font-mono">
-      <span className="opacity-70">{label}</span>
-      <span className="text-[var(--theme-primary)] font-bold">{valueDisplay}</span>
+}: OrbitSliderRowProps) {
+  return (
+    <div className="mb-2">
+      <div className="flex justify-between mb-0.5 text-[10px] font-mono">
+        <span className="opacity-70">{label}</span>
+        <span className="text-[var(--theme-primary)] font-bold">{valueDisplay}</span>
+      </div>
+      <input
+        type="range"
+        data-testid={testId}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(parseFloat(e.target.value))}
+        className="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
+      />
     </div>
-    <input
-      type="range"
-      data-testid={testId}
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      onChange={(e) => onChange(parseFloat(e.target.value))}
-      className="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
-    />
-  </div>
-)
-
-function formatSignedDegrees(value: number | undefined, fallback: string): string {
-  if (value === undefined) return fallback
-  return `${value > 0 ? '+' : ''}${value.toFixed(0)}°`
+  )
 }
 
 interface TunerCameraOrbitSectionProps {
@@ -97,7 +66,7 @@ export const TunerCameraOrbitSection: React.FC<TunerCameraOrbitSectionProps> = (
 }) => {
   const updateAngle = (patch: Partial<CameraAngles>) => {
     onCameraAnglesChange?.({
-      ...(cameraAngles ?? DEFAULT_ANGLES),
+      ...(cameraAngles ?? DEFAULT_CAMERA_ANGLES),
       ...patch,
     })
   }
@@ -167,18 +136,13 @@ export const TunerCameraOrbitSection: React.FC<TunerCameraOrbitSectionProps> = (
       />
 
       <div className="flex gap-1 pt-1 border-t border-[var(--theme-primary)]/10 text-[9px] font-mono">
-        {CAMERA_PRESETS.map((preset) => (
+        {CAMERA_ORBIT_PRESETS.map((preset) => (
           <button
             key={preset.testId}
             type="button"
             data-testid={preset.testId}
             onClick={() =>
-              onCameraAnglesChange?.({
-                ...(cameraAngles ?? { distance: 6.017 }),
-                yaw: preset.yaw,
-                pitch: preset.pitch,
-                distance: cameraAngles?.distance ?? 6.0,
-              })
+              onCameraAnglesChange?.(applyCameraOrbitPreset(cameraAngles, preset))
             }
             className="flex-1 py-0.5 rounded border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)] cursor-pointer text-center"
             title={preset.title}

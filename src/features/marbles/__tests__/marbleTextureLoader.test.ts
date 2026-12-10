@@ -6,7 +6,7 @@ import {
   computeBitmapResizeOptions,
   disposeMarbleTexture,
   loadMarbleTexture,
-} from '@/features/marbles/shaders/marbleTextureLoader'
+} from '@/features/marbles/loaders/marbleTextureLoader'
 
 describe('marbleTextureLoader', () => {
   const originalFetch = globalThis.fetch

@@ -29,3 +29,15 @@ export const MENU_ITEMS: MenuItemConfig[] = [
     isExternal: true,
   },
 ]
+
+/**
+ * Merges canonical `MENU_ITEMS` with topology-specific layout slot descriptors.
+ */
+export function withMenuItemSlots<S extends object>(
+  slots: readonly S[]
+): Array<MenuItemConfig & S> {
+  return MENU_ITEMS.map((item, idx) => ({
+    ...item,
+    ...slots[idx],
+  }))
+}

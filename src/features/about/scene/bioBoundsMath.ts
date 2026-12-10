@@ -4,8 +4,48 @@
  */
 import * as THREE from 'three'
 import type { AboutBioParams } from '@/features/about/data/aboutTunerConfig'
-import type { SocialUvRegion } from '@/features/about/shaders/bioTextShader'
+import {
+  BioLayoutMode,
+  LAYOUT_METRICS,
+  SocialUvRegion,
+} from '@/features/about/scene/bioCanvasTexture'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
+
+const ABOUT_REF_VIEWPORT_HEIGHT = 2 * Math.tan((46 * Math.PI) / 360) * 6.2
+
+export function resolveBioPlaneLayout(
+  cssWidth: number,
+  cssHeight: number
+): { layoutMode: BioLayoutMode; planeWidth: number; planeHeight: number } {
+  const aspect = cssWidth / Math.max(1, cssHeight)
+  const refViewportWidth = ABOUT_REF_VIEWPORT_HEIGHT * aspect
+
+  const isMobilePortrait = cssWidth < 640 && cssHeight >= cssWidth
+  const isMobileLandscape = cssHeight < 540 && cssWidth > cssHeight
+  const layoutMode: BioLayoutMode = isMobilePortrait
+    ? 'mobile-portrait'
+    : isMobileLandscape
+      ? 'mobile-landscape'
+      : 'desktop'
+
+  const metrics = LAYOUT_METRICS[layoutMode]
+  const canvasAspectRatio = metrics.baseHeight / metrics.baseWidth
+
+  let planeWidth: number
+  if (layoutMode === 'mobile-portrait') {
+    planeWidth = Math.min(refViewportWidth * 0.96, 3.2)
+  } else if (layoutMode === 'mobile-landscape') {
+    planeWidth = Math.min(refViewportWidth * 0.88, ABOUT_REF_VIEWPORT_HEIGHT * 1.65)
+  } else {
+    planeWidth = Math.min(refViewportWidth * 0.8, 5.6)
+  }
+
+  return {
+    layoutMode,
+    planeWidth,
+    planeHeight: planeWidth * canvasAspectRatio,
+  }
+}
 
 export interface BioBoundsProjectionInput {
   cssW: number
@@ -115,20 +155,20 @@ export function hasBioExcludeRectChanged(
 
 /** Syncs texture and UV hit-rect uniforms onto a bio shader uniform bag. */
 export function syncBioTextureUniforms(
-  targetUniforms: BioUniformBag,
+  targetUniforms: THREE.ShaderMaterial['uniforms'],
   texture: THREE.Texture | null,
   linkUvRect: [number, number, number, number],
   contentUvRect: [number, number, number, number],
   socialRegions: SocialUvRegion[]
 ): void {
   targetUniforms.uMap.value = texture
-  targetUniforms.uLinkUvRect.value.set(
+  ;(targetUniforms.uLinkUvRect.value as THREE.Vector4).set(
     linkUvRect[0],
     linkUvRect[1],
     linkUvRect[2],
     linkUvRect[3]
   )
-  targetUniforms.uContentUvRect.value.set(
+  ;(targetUniforms.uContentUvRect.value as THREE.Vector4).set(
     contentUvRect[0],
     contentUvRect[1],
     contentUvRect[2],
@@ -137,21 +177,21 @@ export function syncBioTextureUniforms(
   const r0 = socialRegions[0]?.uvRect ?? [0, 0, 0, 0]
   const r1 = socialRegions[1]?.uvRect ?? [0, 0, 0, 0]
   const r2 = socialRegions[2]?.uvRect ?? [0, 0, 0, 0]
-  targetUniforms.uSocialUvRect0.value.set(r0[0], r0[1], r0[2], r0[3])
-  targetUniforms.uSocialUvRect1.value.set(r1[0], r1[1], r1[2], r1[3])
-  targetUniforms.uSocialUvRect2.value.set(r2[0], r2[1], r2[2], r2[3])
+  ;(targetUniforms.uSocialUvRect0.value as THREE.Vector4).set(r0[0], r0[1], r0[2], r0[3])
+  ;(targetUniforms.uSocialUvRect1.value as THREE.Vector4).set(r1[0], r1[1], r1[2], r1[3])
+  ;(targetUniforms.uSocialUvRect2.value as THREE.Vector4).set(r2[0], r2[1], r2[2], r2[3])
 }
 
 /** Syncs theme colors, plane aspect, and tuner bio parameters onto a bio shader uniform bag. */
 export function syncBioParamUniforms(
-  targetUniforms: BioUniformBag,
+  targetUniforms: THREE.ShaderMaterial['uniforms'],
   primaryHex: string,
   highlightHex: string,
   aspect: number,
   params: AboutBioParams
 ): void {
-  targetUniforms.uPrimaryColor.value.set(primaryHex)
-  targetUniforms.uHighlightColor.value.set(highlightHex)
+  ;(targetUniforms.uPrimaryColor.value as THREE.Color).set(primaryHex)
+  ;(targetUniforms.uHighlightColor.value as THREE.Color).set(highlightHex)
   targetUniforms.uAspect.value = aspect
   targetUniforms.uSwellRadius.value = params.swellRadius
   targetUniforms.uMaxBulge.value = params.swellBulge

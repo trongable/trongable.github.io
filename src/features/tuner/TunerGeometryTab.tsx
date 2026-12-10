@@ -6,10 +6,11 @@ import {
 } from '@/features/topologies/config/geometryConfig'
 import { AngelContainerStyle, ANGEL_CONTAINER_STYLES } from '@/features/angel/AngelContainerContext'
 import type { DistanceMetric, CoordFrame, CameraElevation } from '@/context/DebugDistanceContext'
-import type { CameraAngles } from '@/features/scene/SceneContainer'
+import type { CameraAngles } from '@/features/scene/cameraMath'
 import { TopologyParamControls } from '@/features/tuner/TopologyParamControls'
 import { TunerTelemetrySection } from '@/features/tuner/TunerTelemetrySection'
 import { TunerCameraOrbitSection } from '@/features/tuner/TunerCameraOrbitSection'
+import { TunerStyleGrid } from '@/features/tuner/TunerControls'
 
 interface TunerGeometryTabProps {
   activeMode: GeometryMode
@@ -39,6 +40,19 @@ interface TunerGeometryTabProps {
   onCameraAnglesChange?: (angles: CameraAngles) => void
   onResetCameraAngles?: () => void
 }
+
+const GEOMETRY_MODE_OPTIONS = GEOMETRY_MODES.map((mode) => ({
+  id: mode.id,
+  label: mode.label,
+  title: mode.name,
+}))
+
+const ANGEL_CONTAINER_OPTIONS = ANGEL_CONTAINER_STYLES.map((style) => ({
+  id: style.id,
+  label: style.label,
+  title: style.description,
+  testId: `angel-container-${style.id}`,
+}))
 
 /**
  * 3D Topologies tab: mode selector, Angel container style, telemetry HUD toggles,
@@ -70,26 +84,13 @@ export const TunerGeometryTab: React.FC<TunerGeometryTabProps> = ({
 }) => (
   <div>
     {/* Direct Mode Selector Grid */}
-    <div className="grid grid-cols-4 gap-1.5 mb-3">
-      {GEOMETRY_MODES.map((mode) => {
-        const isActive = mode.id === activeMode
-        return (
-          <button
-            key={mode.id}
-            type="button"
-            onClick={() => onModeChange(mode.id)}
-            className={`px-1.5 py-1 text-[10px] rounded transition-colors cursor-pointer text-center truncate ${
-              isActive
-                ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                : 'border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)]'
-            }`}
-            title={mode.name}
-          >
-            {mode.label}
-          </button>
-        )
-      })}
-    </div>
+    <TunerStyleGrid
+      options={GEOMETRY_MODE_OPTIONS}
+      activeValue={activeMode}
+      onSelect={onModeChange}
+      gridClassName="grid grid-cols-4 gap-1.5 mb-3"
+      buttonClassName="px-1.5 py-1 text-[10px] rounded transition-colors cursor-pointer text-center truncate"
+    />
 
     {/* Angel 3D Container Selector */}
     <div className="mb-3 pt-2.5 border-t border-[var(--theme-primary)]/20">
@@ -99,27 +100,13 @@ export const TunerGeometryTab: React.FC<TunerGeometryTabProps> = ({
         </span>
         <span className="text-[10px] opacity-70 lowercase">{activeAngelContainer}</span>
       </div>
-      <div className="grid grid-cols-3 gap-1 text-[10px]">
-        {ANGEL_CONTAINER_STYLES.map((style) => {
-          const isContainerActive = activeAngelContainer === style.id
-          return (
-            <button
-              key={style.id}
-              type="button"
-              data-testid={`angel-container-${style.id}`}
-              onClick={() => onContainerChange(style.id)}
-              className={`px-1 py-1 rounded transition-colors cursor-pointer text-center truncate capitalize ${
-                isContainerActive
-                  ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                  : 'border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)]'
-              }`}
-              title={style.description}
-            >
-              {style.label}
-            </button>
-          )
-        })}
-      </div>
+      <TunerStyleGrid
+        options={ANGEL_CONTAINER_OPTIONS}
+        activeValue={activeAngelContainer}
+        onSelect={onContainerChange}
+        gridClassName="grid grid-cols-3 gap-1 text-[10px]"
+        buttonClassName="px-1 py-1 rounded transition-colors cursor-pointer text-center truncate capitalize"
+      />
     </div>
 
     <TunerTelemetrySection

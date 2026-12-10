@@ -7,9 +7,6 @@ import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { HaloParams, GuideStyle } from '@/features/topologies/config/geometryConfig'
 import { MENU_ITEMS, MenuItemConfig } from '@/features/topologies/config/menuItems'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
-import { scrambleGlyphs, SCRAMBLE_GLYPHS } from '@/utils/glyphUtils'
-
-export { scrambleGlyphs, SCRAMBLE_GLYPHS }
 
 export type HaloItem = MenuItemConfig
 

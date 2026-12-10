@@ -9,7 +9,6 @@ interface ImageBadgeProps {
   textGroupRef: React.RefObject<THREE.Group | null>
   bgMeshRef: React.RefObject<THREE.Mesh | null>
   bgMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
-  floorMeshRef: React.RefObject<THREE.Mesh | null>
   floorMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
   accentMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
   glassMaterialRef: React.RefObject<THREE.MeshBasicMaterial | null>
@@ -33,7 +32,6 @@ export const ImageBadge: React.FC<ImageBadgeProps> = ({
   textGroupRef,
   bgMeshRef,
   bgMaterialRef,
-  floorMeshRef,
   floorMaterialRef,
   accentMaterialRef,
   glassMaterialRef,
@@ -72,7 +70,6 @@ export const ImageBadge: React.FC<ImageBadgeProps> = ({
             highlightColorHex={highlightColorHex}
             bgMeshRef={bgMeshRef}
             bgMaterialRef={bgMaterialRef}
-            floorMeshRef={floorMeshRef}
             floorMaterialRef={floorMaterialRef}
             accentMaterialRef={accentMaterialRef}
             glassMaterialRef={glassMaterialRef}

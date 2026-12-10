@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useState } from 'react'
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { safeGetStorageItem, safeSetStorageItem } from '@/utils/storageUtils'
 
 export const SOUND_MUTED_STORAGE_KEY = 'trongngyn_sound_muted'
 
@@ -14,39 +15,28 @@ const defaultSoundContextValue: SoundContextValue = {
 
 const SoundContext = createContext<SoundContextValue>(defaultSoundContextValue)
 
-function readInitialMutedState(): boolean {
-  if (typeof window === 'undefined') return false
-  try {
-    return window.localStorage.getItem(SOUND_MUTED_STORAGE_KEY) === 'true'
-  } catch {
-    return false
-  }
-}
-
 export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isMuted, setIsMutedState] = useState<boolean>(() => readInitialMutedState())
+  const [isMuted, setIsMutedState] = useState<boolean>(
+    () => safeGetStorageItem(SOUND_MUTED_STORAGE_KEY) === 'true'
+  )
 
   const toggleMute = useCallback(() => {
     setIsMutedState((prev) => {
       const next = !prev
-      if (typeof window !== 'undefined') {
-        try {
-          window.localStorage.setItem(SOUND_MUTED_STORAGE_KEY, next ? 'true' : 'false')
-        } catch {
-          // Ignore storage errors in restricted environments
-        }
-      }
+      safeSetStorageItem(SOUND_MUTED_STORAGE_KEY, next ? 'true' : 'false')
       return next
     })
   }, [])
 
+  const value = useMemo(() => ({ isMuted, toggleMute }), [isMuted, toggleMute])
+
   return (
-    <SoundContext.Provider value={{ isMuted, toggleMute }}>
+    <SoundContext.Provider value={value}>
       {children}
     </SoundContext.Provider>
   )
 }
 
 export function useSound(): SoundContextValue {
-  return useContext(SoundContext) || defaultSoundContextValue
+  return useContext(SoundContext)
 }

@@ -80,12 +80,32 @@ if (typeof HTMLCanvasElement !== 'undefined') {
   }
 }
 
+const r3fMocks = vi.hoisted(() => ({
+  useFrame: vi.fn(),
+  useThree: vi.fn(),
+  useGLTF: vi.fn(),
+}))
+
+const resetDefaultR3fMocks = () => {
+  r3fMocks.useFrame.mockImplementation((cb: Parameters<typeof registerFrameCallback>[0]) => {
+    registerFrameCallback(cb)
+  })
+  r3fMocks.useThree.mockImplementation(() => currentThreeState)
+  r3fMocks.useGLTF.mockImplementation(() => ({
+    scene: {
+      clone: () => ({
+        traverse: () => {},
+      }),
+    },
+  }))
+}
+
+resetDefaultR3fMocks()
+
 // Global default mocks for React Three Fiber and Drei in jsdom
 vi.mock('@react-three/fiber', () => ({
-  useFrame: (cb: any) => {
-    registerFrameCallback(cb)
-  },
-  useThree: () => currentThreeState,
+  useFrame: r3fMocks.useFrame,
+  useThree: r3fMocks.useThree,
   Canvas: ({ children, onPointerMissed, onClick, frameloop, gl }: any) =>
     React.createElement(
       'div',
@@ -106,13 +126,7 @@ vi.mock('@react-three/drei', () => ({
   Billboard: MockDreiBillboard,
   Text: MockDreiText,
   OrbitControls: () => null,
-  useGLTF: () => ({
-    scene: {
-      clone: () => ({
-        traverse: () => {},
-      }),
-    },
-  }),
+  useGLTF: r3fMocks.useGLTF,
 }))
 
 // Suppress known React unknown-tag and prop warnings for Three.js / R3F intrinsic elements in jsdom
@@ -170,6 +184,16 @@ console.error = (...args: unknown[]) => {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
+  if (typeof window !== 'undefined') {
+    window.location.hash = ''
+    try {
+      window.localStorage.clear()
+    } catch {
+      // Ignore storage access errors in restricted environments
+    }
+  }
   clearFrameRegistry()
   resetMockThreeState()
+  resetDefaultR3fMocks()
 })

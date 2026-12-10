@@ -2,21 +2,17 @@ import React, { useEffect } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { CameraElevation } from '@/context/DebugDistanceContext'
+import {
+  CameraAngles,
+  DEFAULT_ELEVATED_PITCH,
+  DEFAULT_ELEVATED_DIST,
+  DEFAULT_EYE_LEVEL_DIST,
+  ELEVATED_CAMERA_POS,
+  EYE_LEVEL_CAMERA_POS,
+  computeSphericalCameraPosition,
+} from '@/features/scene/cameraMath'
 
 const EPSILON = 0.0002
-
-export const DEFAULT_ELEVATED_PITCH = 25.07
-export const DEFAULT_ELEVATED_DIST = 6.017
-export const DEFAULT_EYE_LEVEL_DIST = 6.0
-
-export const ELEVATED_CAMERA_POS: [number, number, number] = [0, 2.55, 5.45]
-export const EYE_LEVEL_CAMERA_POS: [number, number, number] = [0, 0, 6.0]
-
-export interface CameraAngles {
-  yaw: number      // -180 to 180 degrees
-  pitch: number    // -85 to 85 degrees
-  distance: number // 2.5 to 12.0 units
-}
 
 interface CameraControllerProps {
   cameraElevation?: CameraElevation
@@ -44,7 +40,7 @@ export const CameraController: React.FC<CameraControllerProps> = ({
     if (isPaused && typeof invalidate === 'function') {
       invalidate()
     }
-  }, [isPaused, cameraAngles?.yaw, cameraAngles?.pitch, cameraAngles?.distance, invalidate])
+  }, [isPaused, cameraElevation, cameraAngles?.yaw, cameraAngles?.pitch, cameraAngles?.distance, invalidate])
 
   useFrame(() => {
     if (isPaused) {
@@ -53,12 +49,7 @@ export const CameraController: React.FC<CameraControllerProps> = ({
       const pitch = cameraAngles?.pitch ?? (isEyeLevel ? 0 : DEFAULT_ELEVATED_PITCH)
       const dist = cameraAngles?.distance ?? (isEyeLevel ? DEFAULT_EYE_LEVEL_DIST : DEFAULT_ELEVATED_DIST)
 
-      const thetaRad = THREE.MathUtils.degToRad(yaw)
-      const phiRad = THREE.MathUtils.degToRad(pitch)
-
-      const targetX = dist * Math.cos(phiRad) * Math.sin(thetaRad)
-      const targetY = dist * Math.sin(phiRad)
-      const targetZ = dist * Math.cos(phiRad) * Math.cos(thetaRad)
+      const [targetX, targetY, targetZ] = computeSphericalCameraPosition(yaw, pitch, dist)
 
       camera.position.set(targetX, targetY, targetZ)
       camera.lookAt(0, 0, 0)
