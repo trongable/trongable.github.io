@@ -242,4 +242,54 @@ describe('MarbleCascade Component', () => {
       THREE.TextureLoader.prototype.load = originalLoad
     }
   })
+
+  it('preserves existing GPU marble textures across dropTrigger increments (Redrop)', () => {
+    const texDisposeSpies = sampleSpecs.map(() => vi.fn())
+    const originalLoad = THREE.TextureLoader.prototype.load
+    const loadSpy = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(function (
+      url: string,
+      onLoad?: (tex: THREE.Texture<HTMLImageElement>) => void
+    ) {
+      const idx = Math.max(0, sampleSpecs.findIndex((s) => s.imageUrl === url))
+      const tex = new THREE.Texture() as THREE.Texture<HTMLImageElement>
+      tex.dispose = texDisposeSpies[idx]
+      onLoad?.(tex)
+      return tex
+    })
+
+    try {
+      const { rerender, unmount } = render(
+        <MarbleCascade
+          theme={TEST_THEME}
+          specs={sampleSpecs}
+          dropTrigger={0}
+          isPaused={false}
+          isGlitching={false}
+        />
+      )
+
+      expect(loadSpy).toHaveBeenCalledTimes(3)
+      loadSpy.mockClear()
+
+      // Shuffling order and incrementing dropTrigger must NOT re-mount slots or reload textures
+      const reordered = [sampleSpecs[2], sampleSpecs[0], sampleSpecs[1]]
+      rerender(
+        <MarbleCascade
+          theme={TEST_THEME}
+          specs={reordered}
+          dropTrigger={1}
+          isPaused={false}
+          isGlitching={false}
+        />
+      )
+
+      expect(loadSpy).not.toHaveBeenCalled()
+      texDisposeSpies.forEach((spy) => expect(spy).not.toHaveBeenCalled())
+
+      unmount()
+      texDisposeSpies.forEach((spy) => expect(spy).toHaveBeenCalledTimes(1))
+    } finally {
+      THREE.TextureLoader.prototype.load = originalLoad
+    }
+  })
 })

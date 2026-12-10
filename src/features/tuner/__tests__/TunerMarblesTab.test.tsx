@@ -42,6 +42,12 @@ describe('TunerMarblesTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'equirect' }))
     expect(onMarblesParamChange).toHaveBeenCalledWith('marbleWrapMode', 'equirect')
 
+    fireEvent.click(screen.getByRole('button', { name: 'full' }))
+    expect(onMarblesParamChange).toHaveBeenCalledWith('marbleTextureQuality', 'full')
+
+    fireEvent.click(screen.getByRole('button', { name: '512px' }))
+    expect(onMarblesParamChange).toHaveBeenCalledWith('marbleTextureQuality', '512')
+
     fireEvent.click(screen.getByRole('button', { name: 'concave' }))
     expect(onMarblesParamChange).toHaveBeenCalledWith('floorLensMode', 'concave')
 

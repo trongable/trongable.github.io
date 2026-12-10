@@ -5,8 +5,10 @@ export const POV_PITCH_MIN = 0.06
 export const POV_PITCH_MAX = 0.72
 export const POV_RUBBER_MAX_OVERSHOOT = 0.24
 export const POV_CAMERA_DISTANCE = 3.3
-export const POV_BULLET_TIME_SCALE = 0.18
+export const POV_BULLET_TIME_SCALE = 0.06
 export const POV_WHEEL_IDLE_MS = 140
+export const POV_AUTO_FOLLOW_MIN_SPEED = 0.32
+export const POV_MANUAL_HOLD_SECONDS = 0.9
 
 /**
  * Applies smooth asymptotic rubber-band resistance outside `[POV_PITCH_MIN, POV_PITCH_MAX]`.
@@ -116,6 +118,60 @@ export interface MarblePovOrbitState {
   targetRawPitch: number
   isDragging: boolean
   isWheelPanning: boolean
+  hasManualOffset: boolean
+  manualIdleSeconds: number
+}
+
+/**
+ * Updates `orbit.targetYaw` (and gently `orbit.targetRawPitch`) to stay behind a moving
+ * marble's horizontal velocity `(vx, vz)`, pausing during manual drag/pan and slowly
+ * Halo-centering back behind the travel vector after manual input stops.
+ */
+export function stepPovAutoCenterYaw(
+  orbit: MarblePovOrbitState,
+  vx: number,
+  vz: number,
+  dt: number,
+  isBulletTime: boolean = false
+): void {
+  if (dt <= 0) return
+  if (orbit.isDragging || orbit.isWheelPanning) {
+    orbit.manualIdleSeconds = 0
+    return
+  }
+
+  const horizSpeed = Math.hypot(vx, vz)
+  if (horizSpeed <= POV_AUTO_FOLLOW_MIN_SPEED) return
+
+  const behindYaw = computeTravelBehindYaw(vx, vz, orbit.targetYaw)
+  const desiredYaw = unwrapShortestAngle(orbit.targetYaw, behindYaw)
+  const yawDiff = desiredYaw - orbit.targetYaw
+  const timeScale = isBulletTime ? 0.5 : 1.0
+
+  if (orbit.hasManualOffset) {
+    orbit.manualIdleSeconds += dt
+    if (orbit.manualIdleSeconds < POV_MANUAL_HOLD_SECONDS) {
+      return
+    }
+    // Halo-style auto look centering: slowly pull back behind travel direction as marble moves
+    const speedFactor = Math.min(1.8, Math.max(0.45, horizSpeed / 4.5))
+    const recenterRate = 0.85 * speedFactor * timeScale
+    const yawAlpha = 1 - Math.exp(-recenterRate * dt)
+    orbit.targetYaw += yawDiff * yawAlpha
+
+    const pitchAlpha = 1 - Math.exp(-0.35 * speedFactor * timeScale * dt)
+    orbit.targetRawPitch += (POV_DEFAULT_PITCH - orbit.targetRawPitch) * pitchAlpha
+
+    if (Math.abs(desiredYaw - orbit.targetYaw) < 0.05) {
+      orbit.hasManualOffset = false
+      orbit.manualIdleSeconds = 0
+    }
+    return
+  }
+
+  const followRate = 3.8 * timeScale
+  const followAlpha = 1 - Math.exp(-followRate * dt)
+  orbit.targetYaw += yawDiff * followAlpha
 }
 
 export interface UseMarblePovOrbitOptions {
@@ -142,6 +198,8 @@ export function useMarblePovOrbit({
     targetRawPitch: POV_DEFAULT_PITCH,
     isDragging: false,
     isWheelPanning: false,
+    hasManualOffset: false,
+    manualIdleSeconds: 0,
   })
   const wasOrbitDragRef = useRef(false)
 
@@ -156,6 +214,8 @@ export function useMarblePovOrbit({
     if (!isActive) {
       orbitRef.current.isDragging = false
       orbitRef.current.isWheelPanning = false
+      orbitRef.current.hasManualOffset = false
+      orbitRef.current.manualIdleSeconds = 0
       orbitRef.current.rawPitch = POV_DEFAULT_PITCH
       orbitRef.current.targetRawPitch = POV_DEFAULT_PITCH
       wasOrbitDragRef.current = false
@@ -221,6 +281,8 @@ export function useMarblePovOrbit({
 
       orbitRef.current.targetYaw -= dx * 0.0075
       orbitRef.current.targetRawPitch += dy * 0.0055
+      orbitRef.current.hasManualOffset = true
+      orbitRef.current.manualIdleSeconds = 0
     }
 
     const handleWindowPointerUp = (e: PointerEvent) => {
@@ -256,6 +318,8 @@ export function useMarblePovOrbit({
       orbitRef.current.targetYaw += dx * 0.0045
       orbitRef.current.targetRawPitch -= dy * 0.0038
       orbitRef.current.isWheelPanning = true
+      orbitRef.current.hasManualOffset = true
+      orbitRef.current.manualIdleSeconds = 0
 
       if (wheelIdleTimer !== null) {
         clearTimeout(wheelIdleTimer)

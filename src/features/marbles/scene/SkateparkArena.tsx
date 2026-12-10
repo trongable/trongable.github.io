@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
-import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
+import { MARBLE_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import { POV_BULLET_TIME_SCALE } from '@/features/marbles/hooks/useMarblePovOrbit'
 import {
   DEFAULT_MARBLES_PARAMS,
@@ -62,7 +62,7 @@ const AcceleratorPadMesh: React.FC<{
 export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
   layout,
   theme,
-  floorY = ABOUT_FLOOR_Y,
+  floorY = MARBLE_FLOOR_Y,
   isPaused = false,
   isBulletTime = false,
   floorCursorRef,

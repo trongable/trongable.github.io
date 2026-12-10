@@ -103,19 +103,22 @@ export function resolveSpherePair(
   const ny = dy / dist
   const nz = dz / dist
 
-  // Propagate pile membership backward when colliding with a marble already in the pile
-  if (a.hasJoinedPile || b.hasJoinedPile) {
+  // Propagate pile membership backward when colliding near the foreground pile
+  const pileReachZ = cfg.pileStartZ - Math.max(1.5, 4.1 - cfg.pileHalfWidth * 0.75)
+  if ((a.hasJoinedPile || b.hasJoinedPile) && Math.max(a.z, b.z) >= pileReachZ) {
     a.hasJoinedPile = true
     b.hasJoinedPile = true
   }
 
-  // Wake a sleeping neighbor if hit by a moving marble (lower threshold during well/lens rolling)
+  // Wake a sleeping neighbor only on genuine inward normal impact (not resting gravity tick or tangential slide)
   const relVx = b.vx - a.vx
   const relVy = b.vy - a.vy
   const relVz = b.vz - a.vz
+  const velAlongNormal = relVx * nx + relVy * ny + relVz * nz
   const impactSpeed = Math.hypot(relVx, relVy, relVz)
-  const wakeThreshold = cfg.hasActiveWell || cfg.hasActiveFloorLens ? 0.06 : 0.14
-  if (impactSpeed > wakeThreshold) {
+  const shouldWake =
+    cfg.hasActiveWell || cfg.hasActiveFloorLens ? impactSpeed > 0.06 : -velAlongNormal > 0.22
+  if (shouldWake) {
     if (a.isSleeping) wakeMarbleBody(a)
     if (b.isSleeping) wakeMarbleBody(b)
   }
@@ -163,14 +166,56 @@ export function resolveSpherePair(
     if (!a.isSleeping) a.z = Math.min(maxZA, a.z - excess)
   }
 
-  if (iter !== 0) return
+  if (!cfg.mayhemMode) {
+    const activeHalfWA = a.hasJoinedPile || a.z >= cfg.pileStartZ ? cfg.pileHalfWidth : cfg.laneHalfWidth
+    const activeHalfWB = b.hasJoinedPile || b.z >= cfg.pileStartZ ? cfg.pileHalfWidth : cfg.laneHalfWidth
+    const maxXA = Math.max(0.45, activeHalfWA - a.radius)
+    const maxXB = Math.max(0.45, activeHalfWB - b.radius)
+    if (!a.isSleeping && a.x > maxXA) {
+      const excess = a.x - maxXA
+      a.x = maxXA
+      if (!b.isSleeping) b.x -= excess
+    } else if (!a.isSleeping && a.x < -maxXA) {
+      const excess = -maxXA - a.x
+      a.x = -maxXA
+      if (!b.isSleeping) b.x += excess
+    }
+    if (!b.isSleeping && b.x > maxXB) {
+      const excess = b.x - maxXB
+      b.x = maxXB
+      if (!a.isSleeping) a.x = Math.max(-maxXA, a.x - excess)
+    } else if (!b.isSleeping && b.x < -maxXB) {
+      const excess = -maxXB - b.x
+      b.x = -maxXB
+      if (!a.isSleeping) a.x = Math.min(maxXA, a.x + excess)
+    }
+  }
 
-  const velAlongNormal = relVx * nx + relVy * ny + relVz * nz
-  if (velAlongNormal >= 0) return
+  const postVelAlongNormal = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz
+  if (postVelAlongNormal >= 0) return
 
-  const isRestingContact = -velAlongNormal <= SPHERE_RESTITUTION_THRESHOLD
+  const isRestingContact = -postVelAlongNormal <= SPHERE_RESTITUTION_THRESHOLD
+  if (iter !== 0) {
+    if (isRestingContact && !cfg.hasActiveWell && !cfg.hasActiveFloorLens) {
+      const jRest = -postVelAlongNormal / invMassSum
+      if (!a.isSleeping) {
+        a.vx -= jRest * invMassA * nx
+        a.vy -= jRest * invMassA * ny
+        a.vz -= jRest * invMassA * nz
+      }
+      if (!b.isSleeping) {
+        b.vx += jRest * invMassB * nx
+        b.vy += jRest * invMassB * ny
+        b.vz += jRest * invMassB * nz
+      }
+      if (!a.isSleeping && a.y <= minYA + 0.002 && a.vy < 0) a.vy = 0
+      if (!b.isSleeping && b.y <= minYB + 0.002 && b.vy < 0) b.vy = 0
+    }
+    return
+  }
+
   const e = isRestingContact ? 0.0 : 0.42
-  const jImpulse = (-(1 + e) * velAlongNormal) / invMassSum
+  const jImpulse = (-(1 + e) * postVelAlongNormal) / invMassSum
   if (!a.isSleeping) {
     a.vx -= jImpulse * invMassA * nx
     a.vy -= jImpulse * invMassA * ny
@@ -182,22 +227,40 @@ export function resolveSpherePair(
     b.vz += jImpulse * invMassB * nz
   }
 
-  // Only damp micro-jitter on near-stationary resting contacts when no gravity well is driving motion
-  if (!cfg.hasActiveWell && !cfg.hasActiveFloorLens && impactSpeed < 0.12) {
+  // Only damp micro-jitter on near-stationary resting contacts inside the pile when no gravity well is driving motion
+  if (
+    !cfg.hasActiveWell &&
+    !cfg.hasActiveFloorLens &&
+    a.hasJoinedPile &&
+    b.hasJoinedPile &&
+    impactSpeed < 0.24
+  ) {
     if (!a.isSleeping) {
-      a.vx *= 0.90
-      a.vy *= 0.85
-      a.vz *= 0.90
+      a.vx *= 0.84
+      a.vy *= 0.80
+      a.vz *= 0.84
     }
     if (!b.isSleeping) {
-      b.vx *= 0.90
-      b.vy *= 0.85
-      b.vz *= 0.90
+      b.vx *= 0.84
+      b.vy *= 0.80
+      b.vz *= 0.84
     }
   }
 
   if (!a.isSleeping && a.y <= minYA + 0.002 && a.vy < 0) a.vy = 0
   if (!b.isSleeping && b.y <= minYB + 0.002 && b.vy < 0) b.vy = 0
+  if (!cfg.mayhemMode) {
+    const activeHalfWA = a.hasJoinedPile || a.z >= cfg.pileStartZ ? cfg.pileHalfWidth : cfg.laneHalfWidth
+    const activeHalfWB = b.hasJoinedPile || b.z >= cfg.pileStartZ ? cfg.pileHalfWidth : cfg.laneHalfWidth
+    const maxXA = Math.max(0.45, activeHalfWA - a.radius)
+    const maxXB = Math.max(0.45, activeHalfWB - b.radius)
+    if (!a.isSleeping && a.x >= maxXA - 0.001 && a.vx > 0 && a.hasJoinedPile) a.vx = 0
+    if (!a.isSleeping && a.x <= -maxXA + 0.001 && a.vx < 0 && a.hasJoinedPile) a.vx = 0
+    if (!b.isSleeping && b.x >= maxXB - 0.001 && b.vx > 0 && b.hasJoinedPile) b.vx = 0
+    if (!b.isSleeping && b.x <= -maxXB + 0.001 && b.vx < 0 && b.hasJoinedPile) b.vx = 0
+    if (!a.isSleeping && a.z >= maxZA - 0.001 && a.vz > 0 && a.hasJoinedPile) a.vz = 0
+    if (!b.isSleeping && b.z >= maxZB - 0.001 && b.vz > 0 && b.hasJoinedPile) b.vz = 0
+  }
 }
 
 function applyWorldAxisAngle(
@@ -342,7 +405,14 @@ export function updateSleepLatch(
       continue
     }
 
-    if (horizSpeed < CALM_HORIZ_SPEED_THRESHOLD && Math.abs(b.vy) < CALM_VERT_SPEED_THRESHOLD) {
+    const netDispSpeed =
+      Math.hypot(b.x - b.prevX, b.y - b.prevY, b.z - b.prevZ) / Math.max(1e-4, dt)
+    const isCalmVelocity =
+      horizSpeed < CALM_HORIZ_SPEED_THRESHOLD && Math.abs(b.vy) < CALM_VERT_SPEED_THRESHOLD
+    const isWedgedCalm =
+      !checkWell && netDispSpeed < 0.025 && horizSpeed < 0.22 && Math.abs(b.vy) < 0.25
+
+    if (isCalmVelocity || isWedgedCalm) {
       const settleDamp = Math.exp(-dt * 4.0)
       b.vx *= settleDamp
       b.vz *= settleDamp

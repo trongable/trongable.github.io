@@ -5,10 +5,17 @@ import type { ThemeColor } from '@/context/ThemeContext'
 import type { MarbleSpec } from '@/features/marbles/data/marblesData'
 import { MarblesSceneParams, MARBLE_WRAP_MODE_INDEX } from '@/features/marbles/data/marblesTunerConfig'
 import {
+  MARBLE_TEXTURE_MAX_DIM,
+  MarbleTextureUploadQueue,
+  MarbleUploadQueueItem,
+} from '@/features/marbles/shaders/marbleTextureLoader'
+import {
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
   configureMarbleTexture,
   createOrnamentMarbleUniforms,
+  disposeMarbleTexture,
+  loadMarbleTexture,
   syncMarbleThemeUniform,
 } from '@/features/marbles/shaders/ornamentMarbleShader'
 
@@ -52,6 +59,8 @@ export interface MarbleMeshSlotProps {
   theme: ThemeColor
   params: MarblesSceneParams
   maxAnisotropy: number
+  uploadQueue?: MarbleTextureUploadQueue
+  onTextureQueued?: () => void
   onMeshMount: (idx: number, el: THREE.Mesh | null) => void
   onMatMount: (idx: number, el: THREE.ShaderMaterial | null) => void
   onTexMount?: (idx: number, tex: THREE.Texture | null) => void
@@ -70,6 +79,8 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
   theme,
   params,
   maxAnisotropy,
+  uploadQueue,
+  onTextureQueued,
   onMeshMount,
   onMatMount,
   onTexMount,
@@ -80,49 +91,102 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
   const texRef = useRef<THREE.Texture | null>(null)
   const onTexMountRef = useRef(onTexMount)
   onTexMountRef.current = onTexMount
+  const onTextureQueuedRef = useRef(onTextureQueued)
+  onTextureQueuedRef.current = onTextureQueued
+  const slotIndexRef = useRef(slotIndex)
+  slotIndexRef.current = slotIndex
 
   const uniforms = useMemo(
     () => createOrnamentMarbleUniforms(spec, theme.primary, params),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spec.imageAspect, spec.swirlPhase]
+    []
   )
 
   useEffect(() => {
+    onTexMountRef.current?.(slotIndex, texRef.current)
+  }, [slotIndex])
+
+  useEffect(() => {
     let active = true
+    let queuedItem: MarbleUploadQueueItem | null = null
+    const maxDimension =
+      params.marbleTextureQuality === 'full' ? null : MARBLE_TEXTURE_MAX_DIM
 
-    if (typeof Image !== 'undefined') {
-      const loader = new THREE.TextureLoader()
-      loader.setCrossOrigin('anonymous')
-      loader.load(
-        spec.imageUrl,
-        (loadedTex) => {
-          if (!active) {
-            loadedTex.dispose()
-            return
-          }
-          configureMarbleTexture(loadedTex, maxAnisotropy)
-
-          texRef.current = loadedTex
-          onTexMountRef.current?.(slotIndex, loadedTex)
-          uniforms.uMap.value = loadedTex
-          uniforms.uHasMap.value = true
-          if (localMatRef.current?.uniforms) {
-            localMatRef.current.uniforms.uMap.value = loadedTex
-            localMatRef.current.uniforms.uHasMap.value = true
-          }
-        },
-        undefined,
-        () => {}
-      )
+    const commitTexture = (loadedTex: THREE.Texture) => {
+      if (!active) {
+        disposeMarbleTexture(loadedTex)
+        return
+      }
+      const prevTex = texRef.current
+      texRef.current = loadedTex
+      onTexMountRef.current?.(slotIndexRef.current, loadedTex)
+      uniforms.uMap.value = loadedTex
+      uniforms.uHasMap.value = true
+      if (localMatRef.current?.uniforms) {
+        localMatRef.current.uniforms.uMap.value = loadedTex
+        localMatRef.current.uniforms.uHasMap.value = true
+      }
+      if (prevTex && prevTex !== loadedTex) {
+        disposeMarbleTexture(prevTex)
+      }
     }
+
+    const cancelLoad = loadMarbleTexture(spec.imageUrl, {
+      maxAnisotropy,
+      configureTexture: configureMarbleTexture,
+      priority: slotIndexRef.current,
+      maxDimension,
+      imageWidth: spec.imageWidth,
+      imageHeight: spec.imageHeight,
+      imageAspect: spec.imageAspect,
+      onLoaded: (loadedTex, usedFastPath) => {
+        if (!active) {
+          disposeMarbleTexture(loadedTex)
+          return
+        }
+        if (usedFastPath && uploadQueue) {
+          const item: MarbleUploadQueueItem = {
+            priority: slotIndexRef.current,
+            texture: loadedTex,
+            onCommitted: () => {
+              queuedItem = null
+              commitTexture(loadedTex)
+            },
+            onCancel: () => {
+              queuedItem = null
+            },
+          }
+          queuedItem = item
+          uploadQueue.enqueue(item)
+          onTextureQueuedRef.current?.()
+        } else {
+          commitTexture(loadedTex)
+        }
+      },
+    })
 
     return () => {
       active = false
-      onTexMountRef.current?.(slotIndex, null)
-      texRef.current?.dispose()
+      cancelLoad()
+      if (queuedItem) {
+        uploadQueue?.remove(queuedItem)
+        disposeMarbleTexture(queuedItem.texture)
+        queuedItem = null
+      }
+      onTexMountRef.current?.(slotIndexRef.current, null)
+      disposeMarbleTexture(texRef.current)
       texRef.current = null
     }
-  }, [spec.imageUrl, maxAnisotropy, uniforms, slotIndex])
+  }, [
+    spec.imageUrl,
+    spec.imageWidth,
+    spec.imageHeight,
+    spec.imageAspect,
+    maxAnisotropy,
+    params.marbleTextureQuality,
+    uploadQueue,
+    uniforms,
+  ])
 
   useEffect(() => {
     return () => {
@@ -133,6 +197,8 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
   useEffect(() => {
     const wrapIdx = MARBLE_WRAP_MODE_INDEX[params.marbleWrapMode]
     syncMarbleThemeUniform(uniforms, localMatRef.current, theme.primary)
+    uniforms.uImageAspect.value = spec.imageAspect
+    uniforms.uSwirlPhase.value = spec.swirlPhase
     uniforms.uWrapMode.value = wrapIdx
     uniforms.uWrapZoom.value = params.marbleWrapZoom
     uniforms.uFisheye.value = params.marbleFisheye
@@ -140,13 +206,15 @@ export const MarbleMeshSlot: React.FC<MarbleMeshSlotProps> = React.memo(({
     uniforms.uGloss.value = params.marbleGloss
 
     if (localMatRef.current?.uniforms) {
+      localMatRef.current.uniforms.uImageAspect.value = spec.imageAspect
+      localMatRef.current.uniforms.uSwirlPhase.value = spec.swirlPhase
       localMatRef.current.uniforms.uWrapMode.value = wrapIdx
       localMatRef.current.uniforms.uWrapZoom.value = params.marbleWrapZoom
       localMatRef.current.uniforms.uFisheye.value = params.marbleFisheye
       localMatRef.current.uniforms.uSwirlIntensity.value = params.marbleSwirlIntensity
       localMatRef.current.uniforms.uGloss.value = params.marbleGloss
     }
-  }, [theme.primary, params, uniforms])
+  }, [theme.primary, params, spec.imageAspect, spec.swirlPhase, uniforms])
 
   const setMeshRef = useCallback(
     (el: THREE.Mesh | null) => {

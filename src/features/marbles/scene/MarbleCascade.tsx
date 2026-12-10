@@ -5,7 +5,7 @@ import type { ThemeColor } from '@/context/ThemeContext'
 import { MARBLE_SPECS, MarbleSpec, pickDistinctMarbleIndex } from '@/features/marbles/data/marblesData'
 import { MarblesSceneParams, DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
 import {
-  ABOUT_FLOOR_Y,
+  MARBLE_FLOOR_Y,
   createMarbleStates,
   kickMarblesForMayhem,
   knockMarble,
@@ -21,6 +21,10 @@ import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { useWrappedButtonSounds } from '@/utils/buttonSounds'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import { MarbleMeshSlot } from '@/features/marbles/scene/MarbleMeshSlot'
+import {
+  MARBLE_GPU_UPLOAD_BUDGET_MS,
+  MarbleTextureUploadQueue,
+} from '@/features/marbles/shaders/marbleTextureLoader'
 
 export interface MarblePovTelemetry {
   index: number | null
@@ -51,6 +55,7 @@ export interface MarbleCascadeProps {
   povTelemetryRef?: React.RefObject<MarblePovTelemetry>
   wasOrbitDragRef?: React.RefObject<boolean>
   onSelectPovMarble?: (idx: number) => void
+  onPovMarbleInteract?: (nativeEvent?: Event) => void
   onTriggerMayhem?: () => void
 }
 
@@ -84,7 +89,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   dropTrigger = 0,
   isPaused = false,
   isGlitching = false,
-  floorY = ABOUT_FLOOR_Y,
+  floorY = MARBLE_FLOOR_Y,
   laneHalfWidth = MARBLE_LANE_HALF_WIDTH,
   params = DEFAULT_MARBLES_PARAMS,
   floorCursorRef,
@@ -96,12 +101,14 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   povTelemetryRef,
   wasOrbitDragRef,
   onSelectPovMarble,
+  onPovMarbleInteract,
   onTriggerMayhem,
 }) => {
-  const { gl } = useThree()
+  const { gl, invalidate } = useThree()
   const maxAnisotropy = getClampedMaxAnisotropy(gl)
 
   const sharedSphereGeo = useMemo(() => new THREE.SphereGeometry(1, 36, 26), [])
+  const uploadQueue = useMemo(() => new MarbleTextureUploadQueue(), [])
   const meshRefs = useRef<(THREE.Mesh | null)[]>([])
   const matRefs = useRef<(THREE.ShaderMaterial | null)[]>([])
   const slotTexturesRef = useRef<(THREE.Texture | null)[]>([])
@@ -126,6 +133,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
     mayhemMode,
     focusedMarbleIndex,
     onSelectPovMarble,
+    onPovMarbleInteract,
     onTriggerMayhem,
   })
   interactionStateRef.current = {
@@ -133,6 +141,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
     mayhemMode,
     focusedMarbleIndex,
     onSelectPovMarble,
+    onPovMarbleInteract,
     onTriggerMayhem,
   }
 
@@ -145,8 +154,12 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   const handleSlotTexMount = useCallback((idx: number, tex: THREE.Texture | null) => {
     slotTexturesRef.current[idx] = tex
   }, [])
+  const handleTextureQueued = useCallback(() => {
+    invalidate?.()
+  }, [invalidate])
   const commitPovSelection = useCallback(
-    (idx: number) => {
+    (idx: number, nativeEvent?: Event) => {
+      interactionStateRef.current.onPovMarbleInteract?.(nativeEvent)
       playMarbleSound()
       const b = bodiesRef.current[idx]
       if (b && povTelemetryRef?.current) {
@@ -170,6 +183,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
       if (state.isPaused) return
       e.stopPropagation()
       if (state.mayhemMode) {
+        state.onPovMarbleInteract?.(e.nativeEvent)
         pendingTapRef.current = {
           idx,
           x: e.nativeEvent?.clientX ?? 0,
@@ -199,10 +213,11 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
         lastPointerTapRef.current.idx === idx &&
         performance.now() - lastPointerTapRef.current.at < 80
       ) {
+        interactionStateRef.current.onPovMarbleInteract?.(e.nativeEvent)
         lastPointerTapRef.current.at = -Infinity
         return
       }
-      commitPovSelection(idx)
+      commitPovSelection(idx, e.nativeEvent)
     },
     [commitPovSelection, wasOrbitDragRef]
   )
@@ -218,7 +233,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
       const dist = Math.hypot((e.clientX ?? 0) - pending.x, (e.clientY ?? 0) - pending.y)
       if (dist >= 6) return
       lastPointerTapRef.current = { idx: pending.idx, at: performance.now() }
-      commitPovSelection(pending.idx)
+      commitPovSelection(pending.idx, e)
     }
     const handleWindowPointerCancel = () => {
       pendingTapRef.current = null
@@ -288,14 +303,21 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
 
   useEffect(() => {
     return () => {
+      uploadQueue.clear()
       sharedSphereGeo.dispose()
       if (typeof document !== 'undefined') {
         document.body.style.cursor = 'default'
       }
     }
-  }, [sharedSphereGeo])
+  }, [sharedSphereGeo, uploadQueue])
 
   useFrame((_, delta) => {
+    if (uploadQueue.size > 0) {
+      uploadQueue.drain(gl, MARBLE_GPU_UPLOAD_BUDGET_MS)
+      if (uploadQueue.size > 0) {
+        invalidate?.()
+      }
+    }
     const bodies = bodiesRef.current
     const rawDt = Math.min(Math.max(delta, 0), 0.05)
 
@@ -437,13 +459,15 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
     <group data-testid="marbles-marble-cascade">
       {specs.map((spec, idx) => (
         <MarbleMeshSlot
-          key={`${spec.id}-${dropTrigger}`}
+          key={spec.id}
           slotIndex={idx}
           spec={spec}
           sharedGeo={sharedSphereGeo}
           theme={theme}
           params={params}
           maxAnisotropy={maxAnisotropy}
+          uploadQueue={uploadQueue}
+          onTextureQueued={handleTextureQueued}
           onMeshMount={handleSlotMeshMount}
           onMatMount={handleSlotMatMount}
           onTexMount={handleSlotTexMount}

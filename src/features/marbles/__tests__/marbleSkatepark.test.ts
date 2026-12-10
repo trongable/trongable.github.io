@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   SKATEPARK_ARENA_HALF_X,
+  SKATEPARK_ARENA_HALF_Z,
+  SKATEPARK_ARENA_MAX_Z,
+  SKATEPARK_ARENA_MIN_Z,
   SKATEPARK_CENTER_X,
   SKATEPARK_CENTER_Z,
   evaluateRampHeight,
@@ -10,10 +13,12 @@ import {
 import { buildRampGeometries } from '../math/skateparkGeometry'
 
 describe('marbleSkatepark', () => {
-  it('generates a center square of 4 cardinal pads and inward-pointing border pads along all 4 walls', () => {
+  it('expands the arena 4x (2x width, 2x depth) with center hub and 16 inward-pointing border pads', () => {
     const layout = generateSkateparkLayout(42)
 
-    expect(SKATEPARK_ARENA_HALF_X).toBeGreaterThanOrEqual(7.0)
+    expect(SKATEPARK_ARENA_HALF_X).toBe(15.6)
+    expect(SKATEPARK_ARENA_HALF_Z).toBe(12.8)
+    expect(SKATEPARK_ARENA_MAX_Z - SKATEPARK_ARENA_MIN_Z).toBeCloseTo(25.6, 5)
 
     const cardinalPads = layout.pads.filter((p) => p.isCenterCardinal)
     expect(cardinalPads).toHaveLength(4)
@@ -28,9 +33,9 @@ describe('marbleSkatepark', () => {
       expect(Math.hypot(pad.x - SKATEPARK_CENTER_X, pad.z - SKATEPARK_CENTER_Z)).toBeLessThan(1.4)
     })
 
-    // Perimeter border pads line North, South, East, West walls pointing inward
+    // Perimeter border pads line North, South, East, West walls pointing inward (4 strips per wall = 16)
     const borderPads = layout.pads.filter((p) => p.isBorderPad)
-    expect(borderPads.length).toBeGreaterThanOrEqual(8)
+    expect(borderPads).toHaveLength(16)
     const borderDirs = borderPads.map((p) => [p.dirX, p.dirZ])
     expect(borderDirs).toContainEqual([0, 1]) // North wall pointing inward (+Z)
     expect(borderDirs).toContainEqual([0, -1]) // South wall pointing inward (-Z)
@@ -38,14 +43,14 @@ describe('marbleSkatepark', () => {
     expect(borderDirs).toContainEqual([-1, 0]) // East wall pointing inward (-X)
   })
 
-  it('keeps all ramps strictly orthogonal with generous spacing and integrated ramp boosters', () => {
+  it('generates more ramps with inward-biased edge orientation and zero pad-to-ramp-back traps', () => {
     const layoutA = generateSkateparkLayout(101)
     const layoutB = generateSkateparkLayout(202)
 
-    expect(layoutA.ramps.length).toBeGreaterThanOrEqual(8)
-    expect(layoutA.pads.length).toBeGreaterThanOrEqual(14)
+    expect(layoutA.ramps.length).toBeGreaterThanOrEqual(14)
+    expect(layoutA.pads.length).toBeGreaterThanOrEqual(24)
 
-    // Different seeds produce varied procedural quadrant ramp directions/positions
+    // Different seeds produce varied procedural ramp directions/positions
     expect(
       layoutA.ramps.map((r) => [r.x, r.z, r.dirX, r.dirZ])
     ).not.toEqual(layoutB.ramps.map((r) => [r.x, r.z, r.dirX, r.dirZ]))
@@ -67,6 +72,41 @@ describe('marbleSkatepark', () => {
         expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(2.2)
       }
     }
+
+    // Edge ramps across seeds statistically point inward and never point flat backs straight into nearby pads
+    let edgeTotal = 0
+    let edgeInward = 0
+    for (const seed of [11, 42, 77, 101, 202, 505, 1337, 4242]) {
+      const layout = generateSkateparkLayout(seed)
+      layout.ramps.forEach((ramp) => {
+        const nx = (ramp.x - SKATEPARK_CENTER_X) / SKATEPARK_ARENA_HALF_X
+        const nz = (ramp.z - SKATEPARK_CENTER_Z) / SKATEPARK_ARENA_HALF_Z
+        const edgeFactor = Math.max(Math.abs(nx), Math.abs(nz))
+        if (edgeFactor >= 0.55) {
+          edgeTotal += 1
+          if (ramp.dirX * nx + ramp.dirZ * nz < -0.25) {
+            edgeInward += 1
+          }
+        }
+
+        // Verify no pad blasts straight into this ramp's flat back wall within trap distance
+        const backX = ramp.x + ramp.dirX * (ramp.length * 0.5)
+        const backZ = ramp.z + ramp.dirZ * (ramp.length * 0.5)
+        layout.pads.forEach((pad) => {
+          if (pad.dirX === -ramp.dirX && pad.dirZ === -ramp.dirZ) {
+            const relX = backX - pad.x
+            const relZ = backZ - pad.z
+            const along = relX * pad.dirX + relZ * pad.dirZ
+            const across = Math.abs(-relX * pad.dirZ + relZ * pad.dirX)
+            const hitsBackTrap =
+              along >= -0.2 && along <= 3.8 && across <= pad.width * 0.5 + ramp.width * 0.5
+            expect(hitsBackTrap).toBe(false)
+          }
+        })
+      })
+    }
+    expect(edgeTotal).toBeGreaterThan(20)
+    expect(edgeInward / edgeTotal).toBeGreaterThan(0.65)
 
     // Ramp curve starts flush at 0 and rises steeply at the lip
     const sample = layoutA.ramps[0]

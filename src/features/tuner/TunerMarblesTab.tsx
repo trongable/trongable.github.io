@@ -3,6 +3,7 @@ import {
   FloorLensMode,
   MARBLES_PARAM_BOUNDS,
   MarblesSceneParams,
+  MarbleTextureQuality,
   MarbleWrapMode,
 } from '@/features/marbles/data/marblesTunerConfig'
 import { TunerCheckbox, TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
@@ -26,6 +27,11 @@ const WRAP_MODE_OPTIONS: readonly { id: MarbleWrapMode; label: string }[] = [
   { id: 'reflection', label: 'reflection' },
   { id: 'surface', label: 'surface' },
   { id: 'equirect', label: 'equirect' },
+]
+
+const TEXTURE_QUALITY_OPTIONS: readonly { id: MarbleTextureQuality; label: string }[] = [
+  { id: '512', label: '512px' },
+  { id: 'full', label: 'full' },
 ]
 
 const FLOOR_LENS_OPTIONS: readonly { id: FloorLensMode; label: string }[] = [
@@ -112,6 +118,14 @@ export const TunerMarblesTab: React.FC<TunerMarblesTabProps> = ({
           activeValue={marblesParams.marbleWrapMode}
           onSelect={(mode) => onMarblesParamChange('marbleWrapMode', mode)}
           columns={3}
+        />
+
+        <TunerStyleGrid
+          label="Texture Quality"
+          options={TEXTURE_QUALITY_OPTIONS}
+          activeValue={marblesParams.marbleTextureQuality}
+          onSelect={(quality) => onMarblesParamChange('marbleTextureQuality', quality)}
+          columns={2}
         />
 
         <TunerSlider

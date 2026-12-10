@@ -4,6 +4,9 @@ import * as THREE from 'three'
 import { render, fireEvent, act } from '@testing-library/react'
 import {
   POV_CAMERA_DISTANCE,
+  POV_BULLET_TIME_SCALE,
+  POV_DEFAULT_PITCH,
+  POV_MANUAL_HOLD_SECONDS,
   POV_PITCH_MAX,
   POV_PITCH_MIN,
   POV_RUBBER_MAX_OVERSHOOT,
@@ -11,6 +14,7 @@ import {
   computeLowerThirdLookTarget,
   computeRubberBandPitch,
   computeTravelBehindYaw,
+  stepPovAutoCenterYaw,
   unwrapShortestAngle,
   useMarblePovOrbit,
 } from '../hooks/useMarblePovOrbit'
@@ -112,5 +116,53 @@ describe('useMarblePovOrbit math helpers & touchpad panning', () => {
       expect(projected.x).toBeCloseTo(0, 4)
       expect(projected.y).toBeCloseTo(-1 / 3, 4)
     }
+  })
+
+  it('uses slower 0.06x bullet time and continuously follows velocity with Halo-style post-drag auto-centering', () => {
+    expect(POV_BULLET_TIME_SCALE).toBe(0.06)
+
+    const orbit = {
+      yaw: 0,
+      targetYaw: 0,
+      rawPitch: POV_DEFAULT_PITCH,
+      targetRawPitch: POV_DEFAULT_PITCH,
+      isDragging: false,
+      isWheelPanning: false,
+      hasManualOffset: false,
+      manualIdleSeconds: 0,
+    }
+
+    // Moving East (+X) -> targetYaw should swing smoothly toward -PI/2
+    for (let i = 0; i < 40; i++) {
+      stepPovAutoCenterYaw(orbit, 6, 0, 1 / 60, false)
+    }
+    expect(orbit.targetYaw).toBeLessThan(-0.9)
+    expect(orbit.targetYaw).toBeGreaterThan(-Math.PI / 2 - 0.05)
+
+    // User manually drags away -> camera holds offset while dragging and during grace window
+    orbit.isDragging = true
+    orbit.targetYaw = 1.2
+    orbit.hasManualOffset = true
+    stepPovAutoCenterYaw(orbit, 6, 0, 0.5, false)
+    expect(orbit.targetYaw).toBe(1.2)
+
+    orbit.isDragging = false
+    stepPovAutoCenterYaw(orbit, 6, 0, POV_MANUAL_HOLD_SECONDS * 0.5, false)
+    expect(orbit.targetYaw).toBe(1.2)
+
+    // Past hold window while marble moves -> slowly pulls back toward -PI/2 (Halo auto look centering)
+    const afterHoldSteps = 90
+    for (let i = 0; i < afterHoldSteps; i++) {
+      stepPovAutoCenterYaw(orbit, 6, 0, 1 / 60, false)
+    }
+    expect(orbit.targetYaw).toBeLessThan(1.2)
+    expect(orbit.targetYaw).toBeGreaterThan(-Math.PI / 2)
+
+    // Continuing to move eventually re-centers back behind velocity and clears manual offset
+    for (let i = 0; i < 360; i++) {
+      stepPovAutoCenterYaw(orbit, 6, 0, 1 / 60, false)
+    }
+    expect(orbit.targetYaw).toBeCloseTo(-Math.PI / 2, 1)
+    expect(orbit.hasManualOffset).toBe(false)
   })
 })

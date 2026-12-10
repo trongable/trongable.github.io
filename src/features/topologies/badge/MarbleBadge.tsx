@@ -5,10 +5,13 @@ import type { ThemeColor } from '@/context/ThemeContext'
 import type { DistanceMetric } from '@/context/DebugDistanceContext'
 import { MARBLE_SPECS, pickDistinctMarbleIndex } from '@/features/marbles/data/marblesData'
 import {
+  MARBLE_TEXTURE_MAX_DIM,
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
   configureMarbleTexture,
   createOrnamentMarbleUniforms,
+  disposeMarbleTexture,
+  loadMarbleTexture,
   syncMarbleThemeUniform,
 } from '@/features/marbles/shaders/ornamentMarbleShader'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
@@ -134,35 +137,35 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
     }
   }
 
-  // Load all 14 marble textures with explicit GPU disposal
+  // Load all marble textures off-thread with concurrency cap and explicit GPU disposal
   useEffect(() => {
-    if (typeof Image === 'undefined') return
     let active = true
-    const loader = new THREE.TextureLoader()
-    loader.setCrossOrigin('anonymous')
-
-    MARBLE_SPECS.forEach((spec, idx) => {
-      loader.load(
-        spec.imageUrl,
-        (tex) => {
+    const cancellations = MARBLE_SPECS.map((spec, idx) =>
+      loadMarbleTexture(spec.imageUrl, {
+        maxAnisotropy,
+        configureTexture: configureMarbleTexture,
+        priority: idx === activeIndexRef.current ? -1 : idx,
+        maxDimension: MARBLE_TEXTURE_MAX_DIM,
+        imageWidth: spec.imageWidth,
+        imageHeight: spec.imageHeight,
+        imageAspect: spec.imageAspect,
+        onLoaded: (tex) => {
           if (!active) {
-            tex.dispose()
+            disposeMarbleTexture(tex)
             return
           }
-          configureMarbleTexture(tex, maxAnisotropy)
           marbleTexturesRef.current[idx] = tex
           if (idx === activeIndexRef.current) {
             applyMarbleTexture(idx)
           }
         },
-        undefined,
-        () => {}
-      )
-    })
+      })
+    )
 
     return () => {
       active = false
-      marbleTexturesRef.current.forEach((tex) => tex?.dispose())
+      cancellations.forEach((cancel) => cancel())
+      marbleTexturesRef.current.forEach((tex) => disposeMarbleTexture(tex))
       marbleTexturesRef.current = MARBLE_SPECS.map(() => null)
       sphereGeo.dispose()
       matRef.current?.dispose()

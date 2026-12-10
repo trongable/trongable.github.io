@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
-import { ABOUT_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
+import { MARBLE_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import { MarblesSceneParams, DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
 import {
   FLOOR_LENS_UNIFORMS_GLSL,
@@ -44,8 +44,8 @@ uniform float uFadeExpansion;
 varying vec3 vWorldPos;
 void main() {
   vec2 center = mix(vec2(0.0, 1.0), vec2(0.0, -2.3), uFadeExpansion);
-  float inner = mix(4.5, 9.2, uFadeExpansion);
-  float outer = mix(13.5, 19.0, uFadeExpansion);
+  float inner = mix(6.0, 18.5, uFadeExpansion);
+  float outer = mix(15.5, 28.0, uFadeExpansion);
   float dist = length(vWorldPos.xz - center);
   float fade = 1.0 - smoothstep(inner, outer, dist);
   if (fade < 0.01) discard;
@@ -65,7 +65,7 @@ void main() {
 
 export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
   theme,
-  floorY = ABOUT_FLOOR_Y,
+  floorY = MARBLE_FLOOR_Y,
   floorCursorRef,
   params = DEFAULT_MARBLES_PARAMS,
   skateparkActive = false,
@@ -108,28 +108,50 @@ export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
   )
 
   const { gridGeo, backingGeo } = useMemo(() => {
-    const halfW = 16
-    const minZ = -18
-    const maxZ = 10
+    const halfW = 24
+    const minZ = -24
+    const maxZ = 18
     const step = 0.75
 
-    const points: THREE.Vector3[] = []
+    const xCount = Math.floor((halfW * 2 + 0.001) / step) + 1
+    const zSegs = Math.ceil((maxZ - minZ - 0.001) / step)
+    const zCount = Math.floor((maxZ - minZ + 0.001) / step) + 1
+    const xSegs = Math.ceil((halfW * 2 - 0.001) / step)
+    const totalFloats = (xCount * zSegs + zCount * xSegs) * 6
+
+    const positions = new Float32Array(totalFloats)
+    let offset = 0
+
     for (let x = -halfW; x <= halfW + 0.001; x += step) {
       for (let z = minZ; z < maxZ - 0.001; z += step) {
         const nextZ = Math.min(maxZ, z + step)
-        points.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 0, nextZ))
+        positions[offset++] = x
+        positions[offset++] = 0
+        positions[offset++] = z
+        positions[offset++] = x
+        positions[offset++] = 0
+        positions[offset++] = nextZ
       }
     }
     for (let z = minZ; z <= maxZ + 0.001; z += step) {
       for (let x = -halfW; x < halfW - 0.001; x += step) {
         const nextX = Math.min(halfW, x + step)
-        points.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(nextX, 0, z))
+        positions[offset++] = x
+        positions[offset++] = 0
+        positions[offset++] = z
+        positions[offset++] = nextX
+        positions[offset++] = 0
+        positions[offset++] = z
       }
     }
 
-    const gGeo = new THREE.BufferGeometry().setFromPoints(points)
+    const gGeo = new THREE.BufferGeometry()
+    gGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(offset === totalFloats ? positions : positions.subarray(0, offset), 3)
+    )
     // Subdivide backing plane to match grid curvature so concave dips never occlude sunken marbles
-    const bGeo = new THREE.PlaneGeometry(halfW * 2, maxZ - minZ, 48, 42)
+    const bGeo = new THREE.PlaneGeometry(halfW * 2, maxZ - minZ, 64, 56)
     bGeo.rotateX(-Math.PI / 2)
 
     return { gridGeo: gGeo, backingGeo: bGeo }
@@ -211,7 +233,7 @@ export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
       <mesh
         geometry={backingGeo}
         material={backingMat}
-        position={[0, -0.005, -4]}
+        position={[0, -0.005, -3]}
         renderOrder={0}
       />
       <lineSegments geometry={gridGeo} material={gridMat} renderOrder={1} />

@@ -181,10 +181,12 @@ describe('MarblesPage Component', () => {
     expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-01')
     expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
 
-    // Click same marble 1 again under StrictMode -> activates bullet time (must not double-toggle back off)
+    // Click same marble 1 again under StrictMode -> activates bullet time (announced outside bottom bar)
     fireEvent.pointerDown(marble1, { clientX: 200, clientY: 200 })
     fireEvent.pointerUp(window, { clientX: 200, clientY: 200 })
-    expect(screen.getByTestId('marbles-bullet-time-badge')).toHaveTextContent('bullet time')
+    const bulletBadge = screen.getByTestId('marbles-bullet-time-badge')
+    expect(bulletBadge).toHaveTextContent('bullet time')
+    expect(screen.getByTestId('marbles-pov-hud')).not.toContainElement(bulletBadge)
 
     // Click another marble 2 -> smoothly transitions POV to marble-02
     fireEvent.click(marble2)
@@ -194,7 +196,7 @@ describe('MarblesPage Component', () => {
     fireEvent.click(marble2)
     expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
 
-    // Left/Right arrows inside POV pill cycle through marbles (including wrap-around)
+    // Left/Right arrows inside POV pill cycle through marbles (including wrap-around to marble-46)
     fireEvent.click(screen.getByRole('button', { name: 'Next marble POV' }))
     expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-03')
 
@@ -203,12 +205,53 @@ describe('MarblesPage Component', () => {
     expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-01')
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous marble POV' }))
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-14')
+    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-46')
 
     // Missing a marble / clicking empty canvas does NOT exit POV mode
     const canvas = screen.getByTestId('r3f-canvas')
     fireEvent.click(canvas)
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-14')
+    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-46')
+
+    // Machinima mode hides all button elements while allowing left/right side clicks to cycle marbles
+    // and marble clicks to toggle bullet time
+    const sceneContainer = screen.getByTestId('marbles-scene-container')
+    vi.spyOn(sceneContainer, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 600,
+      width: 1000,
+      height: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enter machinima mode' }))
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-machinima', 'true')
+    expect(screen.queryByTestId('marbles-pov-hud')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Return home' })).not.toBeInTheDocument()
+
+    // Left side click cycles to previous marble (marble-45)
+    fireEvent.click(sceneContainer, { clientX: 100, clientY: 300 })
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-45')
+
+    // Right side click cycles to next marble (marble-46)
+    fireEvent.click(sceneContainer, { clientX: 900, clientY: 300 })
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-46')
+
+    // Clicking the focused marble directly toggles bullet time without cycling prev/next
+    const marble46 = screen.getByTestId('marbles-marble-marble-46')
+    fireEvent.click(marble46, { clientX: 500, clientY: 350 })
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-bullet-time', 'true')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-46')
+    expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
+
+    // First Escape exits Machinima mode back to POV HUD; second Escape exits POV mode
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByTestId('marbles-page')).not.toHaveAttribute('data-machinima')
+    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-46')
+    expect(screen.getByTestId('marbles-bullet-time-badge')).toHaveTextContent('bullet time')
 
     // Exit POV via Escape key
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -249,5 +292,26 @@ describe('MarblesPage Component', () => {
     } finally {
       randSpy.mockRestore()
     }
+  })
+
+  it('initializes marble texture quality from ?marbleTex query param and exposes live Tuner toggle', () => {
+    window.location.hash = '#/marbles?tuner=true&marbleTex=full'
+
+    render(
+      <RouterProvider>
+        <ThemeProvider>
+          <TunerProvider>
+            <MarblesPage />
+          </TunerProvider>
+        </ThemeProvider>
+      </RouterProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /toggle parameter drawer/i }))
+    expect(screen.getByRole('button', { name: 'full' })).toHaveClass('bg-[var(--theme-primary)]')
+    expect(screen.getByRole('button', { name: '512px' })).not.toHaveClass('bg-[var(--theme-primary)]')
+
+    fireEvent.click(screen.getByRole('button', { name: '512px' }))
+    expect(screen.getByRole('button', { name: '512px' })).toHaveClass('bg-[var(--theme-primary)]')
   })
 })

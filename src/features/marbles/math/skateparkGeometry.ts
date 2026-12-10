@@ -224,10 +224,10 @@ export function buildArenaBorderAndHubGeometry(
   pushSubdividedLine(points, centerX - s, 0.025, centerZ + s, centerX - s, centerZ - s, 8)
 
   // Outer physical arena boundary rails
-  pushSubdividedLine(points, -hx, 0.03, minZ, hx, minZ, 16)
-  pushSubdividedLine(points, hx, 0.03, minZ, hx, maxZ, 16)
-  pushSubdividedLine(points, hx, 0.03, maxZ, -hx, maxZ, 16)
-  pushSubdividedLine(points, -hx, 0.03, maxZ, -hx, minZ, 16)
+  pushSubdividedLine(points, -hx, 0.03, minZ, hx, minZ, 32)
+  pushSubdividedLine(points, hx, 0.03, minZ, hx, maxZ, 32)
+  pushSubdividedLine(points, hx, 0.03, maxZ, -hx, maxZ, 32)
+  pushSubdividedLine(points, -hx, 0.03, maxZ, -hx, minZ, 32)
 
   return new THREE.BufferGeometry().setFromPoints(points)
 }

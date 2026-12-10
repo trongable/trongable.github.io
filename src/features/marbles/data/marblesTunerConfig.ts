@@ -1,3 +1,7 @@
+import type { MarbleTextureQuality } from '@/features/marbles/shaders/marbleTextureLoader'
+
+export type { MarbleTextureQuality }
+
 export type FloorLensMode = 'convex' | 'concave' | 'off'
 
 export type MarbleWrapMode = 'reflection' | 'surface' | 'equirect'
@@ -11,6 +15,7 @@ export const MARBLE_WRAP_MODE_INDEX: Record<MarbleWrapMode, number> = {
 export interface MarblesSceneParams {
   // Marble Photo Wrapping & Ornament Shading
   marbleWrapMode: MarbleWrapMode
+  marbleTextureQuality: MarbleTextureQuality
   marbleWrapZoom: number
   marbleFisheye: number
   marbleSwirlIntensity: number
@@ -29,6 +34,7 @@ export interface MarblesSceneParams {
 
 export const DEFAULT_MARBLES_PARAMS: MarblesSceneParams = {
   marbleWrapMode: 'surface',
+  marbleTextureQuality: '512',
   marbleWrapZoom: 1.0,
   marbleFisheye: 0.36,
   marbleSwirlIntensity: 0.06,
@@ -36,7 +42,7 @@ export const DEFAULT_MARBLES_PARAMS: MarblesSceneParams = {
   marbleChromaticAberration: 0.0,
   marbleGravity: 9.8,
   marbleRestitution: 0.50,
-  marblePileStopZ: 2.28,
+  marblePileStopZ: 2.60,
   floorLensMode: 'concave',
   floorLensStrength: 0.55,
   floorLensRadius: 2.0,
@@ -51,8 +57,19 @@ export const MARBLES_PARAM_BOUNDS = {
   marbleChromaticAberration: { min: 0.0, max: 0.15, step: 0.005 },
   marbleGravity: { min: 3.0, max: 14.0, step: 0.2 },
   marbleRestitution: { min: 0.10, max: 0.85, step: 0.02 },
-  marblePileStopZ: { min: 1.20, max: 2.80, step: 0.04 },
+  marblePileStopZ: { min: 1.20, max: 3.10, step: 0.04 },
   floorLensStrength: { min: 0.0, max: 1.5, step: 0.05 },
   floorLensRadius: { min: 1.0, max: 5.0, step: 0.1 },
   floorGravityWellStrength: { min: 0.0, max: 10.0, step: 0.5 },
+}
+
+/**
+ * Resolves initial marble texture decode resolution from route query params
+ * (`?marbleTex=full|hd` -> `'full'`, default `'512'`).
+ */
+export function resolveInitialMarbleTextureQuality(
+  queryParams?: Record<string, string>
+): MarbleTextureQuality {
+  const raw = queryParams?.marbleTex?.toLowerCase()
+  return raw === 'full' || raw === 'hd' ? 'full' : '512'
 }

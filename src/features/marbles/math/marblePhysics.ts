@@ -31,13 +31,13 @@ import {
   updateSleepLatch,
 } from '@/features/marbles/math/marbleCollisionSolver'
 
-export const ABOUT_FLOOR_Y = -1.75
+export const MARBLE_FLOOR_Y = -1.75
 export const MARBLE_GRAVITY = -9.8
-export const MARBLE_FRONT_STOP_Z = 2.28
-export const MARBLE_BACK_STOP_Z = -6.5
-export const MARBLE_PILE_START_Z = 1.15
-export const MARBLE_LANE_HALF_WIDTH = 2.6
-export const MARBLE_PILE_HALF_WIDTH = 1.65
+export const MARBLE_FRONT_STOP_Z = 2.60
+export const MARBLE_BACK_STOP_Z = -9.5
+export const MARBLE_PILE_START_Z = 0.15
+export const MARBLE_LANE_HALF_WIDTH = 4.2
+export const MARBLE_PILE_HALF_WIDTH = 2.9
 
 export interface MarbleBodyState {
   id: string
@@ -119,7 +119,7 @@ export interface ResolvedStepConfig {
 }
 
 const STEP_CFG: ResolvedStepConfig = {
-  floorY: ABOUT_FLOOR_Y,
+  floorY: MARBLE_FLOOR_Y,
   laneHalfWidth: MARBLE_LANE_HALF_WIDTH,
   pileHalfWidth: MARBLE_PILE_HALF_WIDTH,
   gravity: MARBLE_GRAVITY,
@@ -145,7 +145,7 @@ const STEP_CFG: ResolvedStepConfig = {
 }
 
 const SURFACE_CONTACT_SCRATCH: SphereFloorContact = {
-  minY: ABOUT_FLOOR_Y,
+  minY: MARBLE_FLOOR_Y,
   nx: 0,
   ny: 1,
   nz: 0,
@@ -244,7 +244,7 @@ function populateStepConfig(
 ): ResolvedStepConfig {
   const opts = typeof floorYOrOptions === 'object' ? floorYOrOptions : undefined
   const floorY =
-    opts?.floorY ?? (typeof floorYOrOptions === 'number' ? floorYOrOptions : ABOUT_FLOOR_Y)
+    opts?.floorY ?? (typeof floorYOrOptions === 'number' ? floorYOrOptions : MARBLE_FLOOR_Y)
   const laneHalfWidth = opts?.laneHalfWidth ?? laneHalfWidthArg
   const frontStopZ = opts?.pileStopZ ?? MARBLE_FRONT_STOP_Z
   const tiltAccelX = opts?.tiltAccelX ?? 0
@@ -255,7 +255,7 @@ function populateStepConfig(
 
   STEP_CFG.floorY = floorY
   STEP_CFG.laneHalfWidth = laneHalfWidth
-  STEP_CFG.pileHalfWidth = Math.min(MARBLE_PILE_HALF_WIDTH, Math.max(0.85, laneHalfWidth * 0.78))
+  STEP_CFG.pileHalfWidth = Math.min(MARBLE_PILE_HALF_WIDTH, Math.max(0.85, laneHalfWidth * 0.88))
   STEP_CFG.gravity = -Math.abs(opts?.gravity ?? Math.abs(MARBLE_GRAVITY))
   STEP_CFG.restitutionRatio = (opts?.restitutionScale ?? 0.5) / 0.5
   STEP_CFG.pileStartZ = Math.min(MARBLE_PILE_START_Z, frontStopZ - 0.9)
@@ -307,7 +307,7 @@ function populateStepConfig(
 export function stepMarblePhysics(
   bodies: MarbleBodyState[],
   delta: number,
-  floorYOrOptions: number | MarblePhysicsOptions = ABOUT_FLOOR_Y,
+  floorYOrOptions: number | MarblePhysicsOptions = MARBLE_FLOOR_Y,
   laneHalfWidthArg: number = MARBLE_LANE_HALF_WIDTH
 ): void {
   const dt = Math.min(Math.max(delta, 0), 0.05)
@@ -315,98 +315,115 @@ export function stepMarblePhysics(
 
   const cfg = populateStepConfig(floorYOrOptions, laneHalfWidthArg)
   const len = bodies.length
+  const substeps = cfg.mayhemMode && dt > 0.01 ? 2 : 1
+  const subDt = dt / substeps
 
-  for (let i = 0; i < len; i++) {
-    const b = bodies[i]
+  for (let sub = 0; sub < substeps; sub++) {
+    for (let i = 0; i < len; i++) {
+      const b = bodies[i]
 
-    if (cfg.mayhemMode) {
-      wakeMarbleBody(b)
-    }
-
-    if (cfg.shakeImpulseY > 0.01) {
-      wakeMarbleBody(b)
-      if (b.y <= cfg.floorY + b.radius + 0.15) {
-        b.vy += cfg.shakeImpulseY * (0.85 + 0.25 * (i % 3))
-      }
-    } else if (cfg.hasActiveTilt) {
-      wakeMarbleBody(b)
-    }
-
-    if (cfg.hasActiveWell) {
-      applyCursorGravityWell(b, dt, cfg)
-    }
-
-    if (b.isSleeping) {
-      if (cfg.hasActiveFloorLens) {
-        evaluateSphereFloorContact(b.x, b.z, b.radius, cfg, SURFACE_CONTACT_SCRATCH)
-        if (
-          Math.abs(b.y - SURFACE_CONTACT_SCRATCH.minY) > 0.002 ||
-          SURFACE_CONTACT_SCRATCH.gaussian > 0.02
-        ) {
-          wakeMarbleBody(b)
-        }
-      } else if (b.y < cfg.floorY + b.radius - 0.002) {
+      if (cfg.mayhemMode) {
         wakeMarbleBody(b)
       }
+
+      if (sub === 0) {
+        if (cfg.shakeImpulseY > 0.01) {
+          wakeMarbleBody(b)
+          if (b.y <= cfg.floorY + b.radius + 0.15) {
+            b.vy += cfg.shakeImpulseY * (0.85 + 0.25 * (i % 3))
+          }
+        } else if (cfg.hasActiveTilt) {
+          wakeMarbleBody(b)
+        }
+      }
+
+      if (cfg.hasActiveWell) {
+        applyCursorGravityWell(b, subDt, cfg)
+      }
+
+      if (b.isSleeping) {
+        if (cfg.hasActiveFloorLens) {
+          evaluateSphereFloorContact(b.x, b.z, b.radius, cfg, SURFACE_CONTACT_SCRATCH)
+          if (
+            Math.abs(b.y - SURFACE_CONTACT_SCRATCH.minY) > 0.002 ||
+            SURFACE_CONTACT_SCRATCH.gaussian > 0.02
+          ) {
+            wakeMarbleBody(b)
+          }
+        } else if (b.y < cfg.floorY + b.radius - 0.002) {
+          wakeMarbleBody(b)
+        }
+      }
+
+      if (b.isSleeping) continue
+
+      b.prevX = b.x
+      b.prevY = b.y
+      b.prevZ = b.z
+
+      b.vy += cfg.gravity * subDt
+      if (cfg.hasActiveTilt) {
+        b.vx += cfg.tiltAccelX * subDt
+        b.vz += cfg.tiltAccelZ * subDt
+      }
+      b.x += b.vx * subDt
+      b.y += b.vy * subDt
+      b.z += b.vz * subDt
+
+      const pileBackZ = cfg.pileStartZ - Math.max(1.8, 4.4 - cfg.pileHalfWidth * 0.75)
+      if (b.z >= cfg.pileStartZ) {
+        b.hasJoinedPile = true
+      } else if (b.z < pileBackZ) {
+        b.hasJoinedPile = false
+      }
+
+      evaluateSphereFloorContact(b.x, b.z, b.radius, cfg, SURFACE_CONTACT_SCRATCH)
+      if (b.y <= SURFACE_CONTACT_SCRATCH.minY) {
+        resolveFloorContactAndDrive(
+          b,
+          subDt,
+          SURFACE_CONTACT_SCRATCH.minY,
+          SURFACE_CONTACT_SCRATCH.nx,
+          SURFACE_CONTACT_SCRATCH.ny,
+          SURFACE_CONTACT_SCRATCH.nz,
+          cfg
+        )
+      }
+
+      if (cfg.mayhemMode && cfg.acceleratorPads && b.y <= SURFACE_CONTACT_SCRATCH.minY + 0.18) {
+        applyAcceleratorPads(b, subDt, cfg.acceleratorPads)
+      }
+
+      if (cfg.mayhemMode && cfg.ramps && cfg.ramps.length > 0) {
+        resolveRampSurfaceAndWalls(b, i, subDt, cfg, cfg.ramps, true)
+      } else {
+        RAMP_CONTACT_SCRATCH.hasContact[i] = false
+      }
+
+      clampBodyToBounds(b, cfg)
     }
 
-    if (b.isSleeping) continue
-
-    b.prevX = b.x
-    b.prevY = b.y
-    b.prevZ = b.z
-
-    b.vy += cfg.gravity * dt
-    if (cfg.hasActiveTilt) {
-      b.vx += cfg.tiltAccelX * dt
-      b.vz += cfg.tiltAccelZ * dt
-    }
-    b.x += b.vx * dt
-    b.y += b.vy * dt
-    b.z += b.vz * dt
-
-    if (b.z >= cfg.pileStartZ) {
-      b.hasJoinedPile = true
-    }
-
-    evaluateSphereFloorContact(b.x, b.z, b.radius, cfg, SURFACE_CONTACT_SCRATCH)
-    if (b.y <= SURFACE_CONTACT_SCRATCH.minY) {
-      resolveFloorContactAndDrive(
-        b,
-        dt,
-        SURFACE_CONTACT_SCRATCH.minY,
-        SURFACE_CONTACT_SCRATCH.nx,
-        SURFACE_CONTACT_SCRATCH.ny,
-        SURFACE_CONTACT_SCRATCH.nz,
-        cfg
-      )
-    }
-
-    if (cfg.mayhemMode && cfg.acceleratorPads && b.y <= SURFACE_CONTACT_SCRATCH.minY + 0.32) {
-      applyAcceleratorPads(b, dt, cfg.acceleratorPads)
-    }
-
-    if (cfg.mayhemMode && cfg.ramps && cfg.ramps.length > 0) {
-      resolveRampSurfaceAndWalls(b, i, dt, cfg, cfg.ramps)
-    } else {
-      RAMP_CONTACT_SCRATCH.hasContact[i] = false
-    }
-
-    clampBodyToBounds(b, cfg)
-  }
-
-  // Multi-pass sphere-sphere collision resolution with sleeping-body stabilization
-  const iterations = 4
-  for (let iter = 0; iter < iterations; iter++) {
-    for (let i = 0; i < len; i++) {
-      for (let j = i + 1; j < len; j++) {
-        resolveSpherePair(bodies[i], bodies[j], iter, cfg)
+    // Multi-pass sphere-sphere collision resolution with sleeping-body stabilization
+    const iterations = 4
+    for (let iter = 0; iter < iterations; iter++) {
+      for (let i = 0; i < len; i++) {
+        for (let j = i + 1; j < len; j++) {
+          resolveSpherePair(bodies[i], bodies[j], iter, cfg)
+        }
       }
     }
-  }
 
-  // Exact world-axis quaternion rolling from net displacement (zero slow-speed deadzone)
-  coupleMarbleRolls(bodies, dt, cfg)
+    // Re-enforce solid ramp surfaces/walls & arena bounds after pairwise impulses
+    if (cfg.mayhemMode && cfg.ramps && cfg.ramps.length > 0) {
+      for (let i = 0; i < len; i++) {
+        resolveRampSurfaceAndWalls(bodies[i], i, subDt, cfg, cfg.ramps, false)
+        clampBodyToBounds(bodies[i], cfg)
+      }
+    }
+
+    // Exact world-axis quaternion rolling from net displacement (zero slow-speed deadzone)
+    coupleMarbleRolls(bodies, subDt, cfg)
+  }
 
   // Sleep latch: once a marble in the pile stays calm for SLEEP_SETTLE_SECONDS, lock it still
   if (!cfg.hasActiveTilt && !cfg.mayhemMode) {

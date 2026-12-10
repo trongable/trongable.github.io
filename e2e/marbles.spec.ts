@@ -126,6 +126,9 @@ test.describe('Marbles Page (/marbles)', () => {
     await page.getByLabel('Skatepark Mayhem').check()
     await page.waitForTimeout(200)
     await page.getByRole('button', { name: 'convex', exact: true }).click()
+    await page.getByRole('button', { name: 'full', exact: true }).click()
+    await page.waitForTimeout(200)
+    await page.getByRole('button', { name: '512px', exact: true }).click()
     await page.mouse.move(box!.x + box!.width * 0.45, box!.y + box!.height * 0.55)
     await page.waitForTimeout(200)
 

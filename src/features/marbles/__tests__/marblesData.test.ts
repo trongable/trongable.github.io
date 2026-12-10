@@ -1,21 +1,31 @@
 import { describe, it, expect } from 'vitest'
 import {
   MARBLE_SPECS,
+  MARBLE_SPEC_RANGES,
   pickDistinctMarbleIndex,
   randomizeMarbleSpecs,
 } from '../data/marblesData'
 
 describe('marblesData', () => {
-  it('provides 14 varied-size marble specs with calibrated sRGB webp textures', () => {
-    expect(MARBLE_SPECS).toHaveLength(14)
+  it('provides 46 range-generated marble specs with calibrated sRGB webp textures', () => {
+    expect(MARBLE_SPECS).toHaveLength(46)
     const radii = new Set(MARBLE_SPECS.map((m) => m.radius))
-    expect(radii.size).toBe(14)
+    expect(radii.size).toBe(46)
     MARBLE_SPECS.forEach((m) => {
-      expect(m.imageUrl).toMatch(/^\/images\/about\/marble-(0[1-9]|1[0-4])\.webp$/)
+      expect(m.imageUrl).toMatch(/^\/images\/marbles\/marble-(0[1-9]|[1-3][0-9]|4[0-6])\.webp$/)
+      expect(m.imageAspect).toBeGreaterThan(0)
+      expect(m.radius).toBeGreaterThanOrEqual(MARBLE_SPEC_RANGES.radius.min - 0.005)
+      expect(m.radius).toBeLessThanOrEqual(MARBLE_SPEC_RANGES.radius.max + 0.005)
+      expect(m.spawnZ).toBeGreaterThanOrEqual(MARBLE_SPEC_RANGES.spawnZ.min)
+      expect(m.spawnZ).toBeLessThanOrEqual(MARBLE_SPEC_RANGES.spawnZ.max)
+      expect(m.forwardSpeed).toBeGreaterThanOrEqual(MARBLE_SPEC_RANGES.forwardSpeed.min)
+      expect(m.forwardSpeed).toBeLessThanOrEqual(MARBLE_SPEC_RANGES.forwardSpeed.max)
+      expect(m.restitution).toBeGreaterThanOrEqual(MARBLE_SPEC_RANGES.restitution.min)
+      expect(m.restitution).toBeLessThanOrEqual(MARBLE_SPEC_RANGES.restitution.max)
     })
   })
 
-  it('randomizes marble order, sizes, and initial arrangement while preserving all 14 unique images', () => {
+  it('randomizes marble order, sizes, and initial arrangement while preserving all 46 unique images', () => {
     let seed = 42
     const deterministicRng = () => {
       seed = (seed * 1664525 + 1013904223) % 4294967296
@@ -23,18 +33,19 @@ describe('marblesData', () => {
     }
 
     const randomized = randomizeMarbleSpecs(MARBLE_SPECS, deterministicRng)
-    expect(randomized).toHaveLength(14)
+    expect(randomized).toHaveLength(46)
 
     const urls = new Set(randomized.map((m) => m.imageUrl))
-    expect(urls.size).toBe(14)
+    expect(urls.size).toBe(46)
+    expect(new Set(randomized.map((m) => m.radius)).size).toBe(46)
     expect(randomized.map((m) => m.imageUrl)).not.toEqual(
       MARBLE_SPECS.map((m) => m.imageUrl)
     )
 
     // Radii stay within reasonable marble bounds and drop heights stay staggered
     randomized.forEach((m, idx) => {
-      expect(m.radius).toBeGreaterThanOrEqual(0.18)
-      expect(m.radius).toBeLessThanOrEqual(0.42)
+      expect(m.radius).toBeGreaterThanOrEqual(MARBLE_SPEC_RANGES.radius.min - 0.005)
+      expect(m.radius).toBeLessThanOrEqual(MARBLE_SPEC_RANGES.radius.max + 0.005)
       if (idx > 0) {
         expect(m.spawnY).toBeGreaterThan(randomized[idx - 1].spawnY)
       }
