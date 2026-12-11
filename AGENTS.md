@@ -24,6 +24,7 @@
 
 - **Unit & Component Tests**: Co-locate in `<feature>/__tests__/`. Add tests for every new feature, topology, or route.
 - **`vmThreads` Hygiene**: Restore mocked globals, timers, and DOM state in `afterEach`; reuse `vitest.setup.ts` mocks via `vi.mocked(...).mockImplementation(...)` in `beforeEach`; never reference top-level variables or `importOriginal` inside hoisted `vi.mock(...)`.
+- **CI Coverage & Environment Budgets**: Route pure-math/data `.test.ts` files without DOM dependencies to `'node'` in `vitest.config.ts` (`environmentMatchGlobs`), avoid per-frame heap allocations inside multi-hundred-step simulation test loops, and keep local `verify:ci` single-test runtimes well under `testTimeout` (account for `~3–4×` V8 coverage + GitHub Actions runner contention; use `process.env.CI` scaling only for genuinely heavy multi-seed stress tests rather than masking slow loops).
 - **Deterministic E2E**: Freeze/orient 3D scenes via URL params (`?paused=true&geo=<mode>&yaw=0&pitch=0`) instead of timeouts.
 
 ## Architecture & Feature Checklists

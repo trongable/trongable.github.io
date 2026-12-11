@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    testTimeout: process.env.CI ? 15000 : 5000,
     server: {
       deps: {
         inline: ['three'],
@@ -29,6 +30,14 @@ export default defineConfig({
       ['src/features/tuner/__tests__/terminalCommands.test.ts', 'node'],
       ['src/pages/home/__tests__/homeCameraMath.test.ts', 'node'],
       ['src/pages/home/__tests__/homeInteractionMath.test.ts', 'node'],
+      ['src/features/about/__tests__/aboutData.test.ts', 'node'],
+      ['src/features/about/__tests__/bioBoundsMath.test.ts', 'node'],
+      ['src/features/angel/__tests__/angelCatalog.test.ts', 'node'],
+      ['src/features/marbles/__tests__/marblePhysics.test.ts', 'node'],
+      ['src/features/marbles/__tests__/marbleFloorSurface.test.ts', 'node'],
+      ['src/features/marbles/__tests__/marbleSkatepark.test.ts', 'node'],
+      ['src/features/marbles/__tests__/marblesData.test.ts', 'node'],
+      ['src/features/marbles/__tests__/marbleTextureLoader.test.ts', 'node'],
     ],
     pool: 'vmThreads',
     globals: true,

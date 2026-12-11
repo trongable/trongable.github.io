@@ -322,7 +322,9 @@ export function stepMarblePhysics(
   const substeps = cfg.mayhemMode && dt > 0.01 ? 2 : 1
   const subDt = dt / substeps
 
+  let anyAwake = false
   for (let sub = 0; sub < substeps; sub++) {
+    anyAwake = false
     for (let i = 0; i < len; i++) {
       const b = bodies[i]
 
@@ -360,6 +362,7 @@ export function stepMarblePhysics(
       }
 
       if (b.isSleeping) continue
+      anyAwake = true
 
       b.prevX = b.x
       b.prevY = b.y
@@ -407,12 +410,18 @@ export function stepMarblePhysics(
       clampBodyToBounds(b, cfg)
     }
 
+    if (!anyAwake) continue
+
     // Multi-pass sphere-sphere collision resolution with sleeping-body stabilization
     const iterations = 4
     for (let iter = 0; iter < iterations; iter++) {
       for (let i = 0; i < len; i++) {
+        const a = bodies[i]
         for (let j = i + 1; j < len; j++) {
-          resolveSpherePair(bodies[i], bodies[j], iter, cfg)
+          const b = bodies[j]
+          if (!a.isSleeping || !b.isSleeping) {
+            resolveSpherePair(a, b, iter, cfg)
+          }
         }
       }
     }
@@ -430,7 +439,7 @@ export function stepMarblePhysics(
   }
 
   // Sleep latch: once a marble in the pile stays calm for SLEEP_SETTLE_SECONDS, lock it still
-  if (!cfg.hasActiveTilt && !cfg.mayhemMode) {
+  if (anyAwake && !cfg.hasActiveTilt && !cfg.mayhemMode) {
     updateSleepLatch(bodies, dt, cfg)
   }
 }

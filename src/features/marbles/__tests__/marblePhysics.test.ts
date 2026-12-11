@@ -20,6 +20,10 @@ import {
   SKATEPARK_ARENA_MIN_Z,
 } from '@/features/marbles/math/marbleSkatepark'
 
+const IS_CI = Boolean(
+  (globalThis as { process?: { env?: { CI?: string } } }).process?.env?.CI
+)
+
 function createTestRng(initialSeed: number): () => number {
   let seed = initialSeed
   return () => {
@@ -179,12 +183,16 @@ describe('marblePhysics', () => {
 
         let maxFrameDelta = 0
         for (let step = 0; step < 300; step++) {
-          const prev = bodies.map((b) => ({ x: b.x, y: b.y, z: b.z }))
           stepMarblePhysics(bodies, 1 / 60, { floorY: MARBLE_FLOOR_Y, laneHalfWidth })
-          bodies.forEach((b, idx) => {
-            const d = Math.hypot(b.x - prev[idx].x, b.y - prev[idx].y, b.z - prev[idx].z)
+          for (let idx = 0; idx < bodies.length; idx++) {
+            const b = bodies[idx]
+            const d = Math.hypot(
+              b.x - settled[idx].x,
+              b.y - settled[idx].y,
+              b.z - settled[idx].z
+            )
             if (d > maxFrameDelta) maxFrameDelta = d
-          })
+          }
         }
 
         expect(maxFrameDelta).toBe(0)
@@ -196,7 +204,7 @@ describe('marblePhysics', () => {
         })
       }
     }
-  }, 15000)
+  }, IS_CI ? 30000 : 10000)
 
   it('attracts marbles in concave mode, repels in convex mode, and wakes sleeping marbles', () => {
     const bodies = createMarbleStates([MARBLE_SPECS[0]])
