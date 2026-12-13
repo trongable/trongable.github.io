@@ -8,6 +8,7 @@ interface TunerHudPillProps {
   isEffectiveGallery: boolean
   isEffectiveAbout?: boolean
   isEffectiveMarbles?: boolean
+  isEffectiveBismuth?: boolean
   currentMetaName: string
   currentMetaLabel: string
   isOpen: boolean
@@ -26,6 +27,7 @@ export const TunerHudPill: React.FC<TunerHudPillProps> = ({
   isEffectiveGallery,
   isEffectiveAbout = false,
   isEffectiveMarbles = false,
+  isEffectiveBismuth = false,
   currentMetaName,
   currentMetaLabel,
   isOpen,
@@ -38,7 +40,8 @@ export const TunerHudPill: React.FC<TunerHudPillProps> = ({
   const domainKey = resolveTunerDomainKey(
     isEffectiveGallery,
     isEffectiveAbout,
-    isEffectiveMarbles
+    isEffectiveMarbles,
+    isEffectiveBismuth
   )
   const sceneBadge = domainKey === 'home' ? null : HUD_PILL_SCENE_BADGES[domainKey]
 

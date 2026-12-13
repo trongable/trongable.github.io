@@ -7,6 +7,7 @@ import type { PowerMode } from '@/hooks/usePowerManager'
 import type { GalleryChamberParams } from '@/features/gallery/data/galleryTunerConfig'
 import type { AboutBioParams } from '@/features/about/data/aboutTunerConfig'
 import type { MarblesSceneParams } from '@/features/marbles/data/marblesTunerConfig'
+import type { BismuthParams } from '@/features/bismuth/data/bismuthConfig'
 
 export type TunerTabId = 'geo' | 'vfx'
 
@@ -90,4 +91,14 @@ export interface TunerProps {
   onToggleSkatepark?: (active: boolean) => void
   onToggleArenaZoom?: (zoomed: boolean) => void
   onRegenerateSkatepark?: () => void
+  // Bismuth Scene Specific Controls
+  isBismuthPage?: boolean
+  bismuthParams?: BismuthParams
+  onBismuthParamChange?: <K extends keyof BismuthParams>(
+    key: K,
+    val: BismuthParams[K]
+  ) => void
+  onResetBismuthParams?: () => void
+  onRegrowBismuth?: () => void
+  onNewBismuthSeed?: () => void
 }

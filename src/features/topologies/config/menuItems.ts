@@ -20,6 +20,7 @@ export const MENU_ITEMS: MenuItemConfig[] = [
   { label: 'gallery', path: '/gallery' },
   { label: 'more', path: '/more' },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png' },
+  { label: 'bismuth', path: '/bismuth' },
   {
     label: 'dchc',
     path: 'https://dc-hardcore.com',

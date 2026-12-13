@@ -20,6 +20,11 @@ describe('terminalCommands', () => {
       path: '/ui-catalog',
       statusMessage: '[navigating to ui-catalog]',
     })
+    expect(resolveTerminalCommand('bismuth')).toEqual({
+      type: 'navigate',
+      path: '/bismuth',
+      statusMessage: '[navigating to bismuth]',
+    })
     expect(resolveTerminalCommand('   ')).toEqual({
       type: 'empty',
       statusMessage: null,

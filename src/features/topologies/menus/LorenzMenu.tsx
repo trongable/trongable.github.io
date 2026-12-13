@@ -23,6 +23,7 @@ const ITEMS = withMenuItemSlots<{ initial: [number, number, number] }>([
   { initial: [0.05, 0.05, 0.0] },
   { initial: [-0.1, 0.0, 0.0] },
   { initial: [0.0, -0.1, 0.0] },
+  { initial: [-0.05, 0.08, -0.05] },
   { initial: [0.0, 0.1, 0.0] },
 ])
 

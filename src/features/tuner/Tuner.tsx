@@ -3,11 +3,13 @@ import { DEFAULT_GEOMETRY_PARAMS } from '@/features/topologies/config/geometryCo
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
 import { DEFAULT_ABOUT_BIO_PARAMS } from '@/features/about/data/aboutTunerConfig'
 import { DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
+import { DEFAULT_BISMUTH_PARAMS } from '@/features/bismuth/data/bismuthConfig'
 import { TunerProps } from '@/features/tuner/tunerTypes'
 import { useTunerBindings } from '@/features/tuner/useTunerBindings'
 import { TunerGalleryTab } from '@/features/tuner/TunerGalleryTab'
 import { TunerAboutTab } from '@/features/tuner/TunerAboutTab'
 import { TunerMarblesTab } from '@/features/tuner/TunerMarblesTab'
+import { TunerBismuthTab } from '@/features/tuner/TunerBismuthTab'
 import { TunerGeometryTab } from '@/features/tuner/TunerGeometryTab'
 import { TunerVfxTab } from '@/features/tuner/TunerVfxTab'
 import { CompactInspectDock } from '@/features/tuner/CompactInspectDock'
@@ -78,11 +80,23 @@ export const Tuner: React.FC<TunerProps> = ({
   onToggleSkatepark,
   onToggleArenaZoom,
   onRegenerateSkatepark,
+  isBismuthPage = false,
+  bismuthParams = DEFAULT_BISMUTH_PARAMS,
+  onBismuthParamChange = noop,
+  onResetBismuthParams = noop,
+  onRegrowBismuth,
+  onNewBismuthSeed,
 }) => {
   const isEffectiveGallery = Boolean(isGalleryPage)
   const isEffectiveAbout = Boolean(isAboutPage)
   const isEffectiveMarbles = Boolean(isMarblesPage)
-  const domainKey = resolveTunerDomainKey(isEffectiveGallery, isEffectiveAbout, isEffectiveMarbles)
+  const isEffectiveBismuth = Boolean(isBismuthPage)
+  const domainKey = resolveTunerDomainKey(
+    isEffectiveGallery,
+    isEffectiveAbout,
+    isEffectiveMarbles,
+    isEffectiveBismuth
+  )
   const domainMeta = TUNER_DOMAIN_META[domainKey]
   const {
     isTerminalOpen,
@@ -167,6 +181,7 @@ export const Tuner: React.FC<TunerProps> = ({
                       gallery: onResetVideoParams,
                       about: onResetAboutParams,
                       marbles: onResetMarblesParams,
+                      bismuth: onResetBismuthParams,
                       home: activeMode ? () => onResetParams?.(activeMode) : undefined,
                     }
                     resetHandlers[domainKey]?.()
@@ -244,10 +259,21 @@ export const Tuner: React.FC<TunerProps> = ({
             />
           )}
 
+          {activeTab === 'geo' && isEffectiveBismuth && bismuthParams && onBismuthParamChange && (
+            <TunerBismuthTab
+              bismuthParams={bismuthParams}
+              onBismuthParamChange={onBismuthParamChange}
+              onResetBismuthParams={onResetBismuthParams}
+              onRegrowBismuth={onRegrowBismuth}
+              onNewBismuthSeed={onNewBismuthSeed}
+            />
+          )}
+
           {activeTab === 'geo' &&
             !isEffectiveGallery &&
             !isEffectiveAbout &&
-            !isEffectiveMarbles && (
+            !isEffectiveMarbles &&
+            !isEffectiveBismuth && (
             <TunerGeometryTab
               activeMode={activeMode}
               currentMetaName={currentMeta.name}
@@ -314,6 +340,7 @@ export const Tuner: React.FC<TunerProps> = ({
         isEffectiveGallery={isEffectiveGallery}
         isEffectiveAbout={isEffectiveAbout}
         isEffectiveMarbles={isEffectiveMarbles}
+        isEffectiveBismuth={isEffectiveBismuth}
         currentMetaName={currentMeta.name}
         currentMetaLabel={currentMeta.label}
         isOpen={isOpen}

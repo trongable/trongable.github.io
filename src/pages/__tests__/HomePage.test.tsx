@@ -608,6 +608,7 @@ describe('HomePage Component', () => {
     const marblesBtn = screen.getByRole('button', { name: 'marbles' })
     const moreBtn = screen.getByRole('button', { name: 'more' })
     const angelBtn = screen.getByRole('button', { name: 'angel' })
+    const bismuthBtn = screen.getByRole('button', { name: 'bismuth' })
 
     expect(srNav).toBeInTheDocument()
 
@@ -622,6 +623,9 @@ describe('HomePage Component', () => {
 
     fireEvent.click(angelBtn)
     expect(window.location.hash).toBe('#/angel')
+
+    fireEvent.click(bismuthBtn)
+    expect(window.location.hash).toBe('#/bismuth')
   })
 
   it('hides Tuner HUD and removes localStorage persistence when closing via onClose', () => {

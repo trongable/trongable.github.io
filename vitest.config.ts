@@ -38,6 +38,7 @@ export default defineConfig({
       ['src/features/marbles/__tests__/marbleSkatepark.test.ts', 'node'],
       ['src/features/marbles/__tests__/marblesData.test.ts', 'node'],
       ['src/features/marbles/__tests__/marbleTextureLoader.test.ts', 'node'],
+      ['src/features/bismuth/__tests__/bismuthCrystalMath.test.ts', 'node'],
     ],
     pool: 'vmThreads',
     globals: true,

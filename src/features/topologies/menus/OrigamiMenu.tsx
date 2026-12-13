@@ -25,6 +25,7 @@ export const ORIGAMI_ITEMS: OrigamiItem[] = withMenuItemSlots<{ normal: THREE.Ve
   { normal: new THREE.Vector3(0.0, 0.85, 0.50).normalize() },
   { normal: new THREE.Vector3(0.85, 0.45, 0.40).normalize() },
   { normal: new THREE.Vector3(-0.45, -0.65, 0.60).normalize() },
+  { normal: new THREE.Vector3(-0.75, -0.25, 0.62).normalize() },
   { normal: new THREE.Vector3(0.0, -0.75, 0.65).normalize() },
 ])
 

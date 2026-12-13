@@ -203,13 +203,14 @@ describe('TesseractMenu Component', () => {
 
       // Then: distance badges render with respective 4D vertex tags
       const distanceBadges = screen.getAllByTestId('distance-badge')
-      expect(distanceBadges.length).toBe(6)
+      expect(distanceBadges.length).toBe(7)
 
       const badgeTexts = distanceBadges.map((badge) => badge.textContent)
       expect(badgeTexts.some((txt) => txt?.includes('[V13 outer]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V3 inner]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V7 inner]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V10 outer]'))).toBe(true)
+      expect(badgeTexts.some((txt) => txt?.includes('[V9 outer]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V0 inner]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V15 outer]'))).toBe(true)
     })

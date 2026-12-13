@@ -201,7 +201,7 @@ describe('Geometry Mathematical Topologies', () => {
     })
 
     it('has normalized 3D facet normals', () => {
-      expect(ORIGAMI_ITEMS).toHaveLength(6)
+      expect(ORIGAMI_ITEMS).toHaveLength(7)
       ORIGAMI_ITEMS.forEach((item) => {
         expect(item.normal.length()).toBeCloseTo(1.0, 4)
       })
@@ -210,7 +210,7 @@ describe('Geometry Mathematical Topologies', () => {
 
   describe('Tri-Axial Astrolabe (Concept 3)', () => {
     it('defines concentric gimbal rings with distinct radii and non-zero tilts', () => {
-      expect(ASTROLABE_ITEMS).toHaveLength(6)
+      expect(ASTROLABE_ITEMS).toHaveLength(7)
       ASTROLABE_ITEMS.forEach((item) => {
         expect(item.baseRadius).toBeGreaterThan(0)
         expect(item.speedMult).not.toBe(0)

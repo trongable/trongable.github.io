@@ -31,6 +31,7 @@ export const ASTROLABE_ITEMS: AstrolabeItem[] = withMenuItemSlots<AstrolabeSlot>
   { baseRadius: 1.85, speedMult: 1.05, tilt: [20, -25, 15] },
   { baseRadius: 1.65, speedMult: -1.15, tilt: [-40, 45, -15] },
   { baseRadius: 1.30, speedMult: -1.35, tilt: [15, -60, -25] },
+  { baseRadius: 1.12, speedMult: -1.48, tilt: [-55, 25, -35] },
   { baseRadius: 0.95, speedMult: 1.65, tilt: [65, -30, 40] },
 ])
 

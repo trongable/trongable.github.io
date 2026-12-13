@@ -23,6 +23,9 @@ export function resolveTerminalCommand(rawCmd: string): TerminalCommandAction {
   if (cmd === 'ui-catalog') {
     return { type: 'navigate', path: '/ui-catalog', statusMessage: '[navigating to ui-catalog]' }
   }
+  if (cmd === 'bismuth') {
+    return { type: 'navigate', path: '/bismuth', statusMessage: '[navigating to bismuth]' }
+  }
   if (cmd.length > 0) {
     return { type: 'unknown', statusMessage: `[unknown command: "${rawCmd}"]` }
   }

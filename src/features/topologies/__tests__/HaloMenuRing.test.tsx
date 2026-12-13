@@ -14,10 +14,10 @@ describe('HaloMenuRing Component', () => {
   })
 
   describe('Initialization & Mounting', () => {
-    it('should define 6 orbital navigation items including marbles, angel, and gallery', () => {
-      // Given & Then: items schema holds 6 destinations
-      expect(HALO_ITEMS).toHaveLength(6)
-      expect(HALO_ITEMS.map((i) => i.label)).toEqual(['about', 'marbles', 'gallery', 'more', 'angel', 'dchc'])
+    it('should define 7 orbital navigation items including marbles, angel, bismuth, and gallery', () => {
+      // Given & Then: items schema holds 7 destinations
+      expect(HALO_ITEMS).toHaveLength(7)
+      expect(HALO_ITEMS.map((i) => i.label)).toEqual(['about', 'marbles', 'gallery', 'more', 'angel', 'bismuth', 'dchc'])
       expect(HALO_ITEMS.find((i) => i.label === 'angel')?.imageUrl).toBe('/images/angel.png')
       expect(HALO_ITEMS.find((i) => i.label === 'dchc')?.imageFrames).toHaveLength(8)
       expect(HALO_ITEMS.find((i) => i.label === 'dchc')?.containerStyle).toBe('none')
@@ -48,6 +48,7 @@ describe('HaloMenuRing Component', () => {
       expect(screen.getByText('gallery')).toBeInTheDocument()
       expect(screen.getByText('more')).toBeInTheDocument()
       expect(screen.getByTestId('image-badge-angel')).toBeInTheDocument()
+      expect(screen.getByText('bismuth')).toBeInTheDocument()
       expect(screen.getByText('dchc')).toBeInTheDocument()
     })
   })

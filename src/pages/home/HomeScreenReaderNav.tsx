@@ -15,6 +15,7 @@ export const HomeScreenReaderNav: React.FC<HomeScreenReaderNavProps> = ({ onSele
       <button onClick={() => onSelect('/gallery')}>gallery</button>
       <button onClick={() => onSelect('/more')}>more</button>
       <button onClick={() => onSelect('/angel')}>angel</button>
+      <button onClick={() => onSelect('/bismuth')}>bismuth</button>
       <a href="https://dc-hardcore.com" target="_blank" rel="noopener noreferrer">
         dchc
       </a>

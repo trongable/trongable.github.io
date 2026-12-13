@@ -68,6 +68,17 @@ describe('App Route Navigation', () => {
     expect(screen.getByRole('button', { name: 'Return home' })).toBeInTheDocument()
   })
 
+  it('renders bismuth page when navigating to /bismuth', () => {
+    render(<App />)
+    act(() => {
+      window.location.hash = '#/bismuth'
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(screen.getByTestId('bismuth-page')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'bismuth' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Return home' })).toBeInTheDocument()
+  })
+
   it('renders internal ui-catalog page when navigating to /ui-catalog', () => {
     render(<App />)
     act(() => {

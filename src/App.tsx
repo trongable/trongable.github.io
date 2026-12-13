@@ -12,6 +12,7 @@ import { AboutPage } from '@/pages/AboutPage'
 import { MarblesPage } from '@/pages/MarblesPage'
 import { MorePage } from '@/pages/MorePage'
 import { GalleryPage } from '@/pages/GalleryPage'
+import { BismuthPage } from '@/pages/BismuthPage'
 import { UiCatalogPage } from '@/pages/internal/UiCatalogPage'
 
 const AngelPage = lazy(() =>
@@ -94,6 +95,8 @@ const AppContent: React.FC = () => {
         )
       case '/gallery':
         return <GalleryPage />
+      case '/bismuth':
+        return <BismuthPage />
       case '/ui-catalog':
         return <UiCatalogPage />
       case '/':

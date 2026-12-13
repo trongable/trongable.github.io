@@ -27,11 +27,12 @@ const ITEMS = withMenuItemSlots<{
   phaseOffset: number
 }>([
   { orbitTilt: [25, 0, 15], phaseOffset: 0 },
-  { orbitTilt: [-45, 15, -35], phaseOffset: (Math.PI * 2) / 6 },
-  { orbitTilt: [10, 25, -20], phaseOffset: (Math.PI * 4) / 6 },
-  { orbitTilt: [-30, 40, -10], phaseOffset: (Math.PI * 6) / 6 },
-  { orbitTilt: [-15, -50, 35], phaseOffset: (Math.PI * 8) / 6 },
-  { orbitTilt: [50, -45, 30], phaseOffset: (Math.PI * 10) / 6 },
+  { orbitTilt: [-45, 15, -35], phaseOffset: (Math.PI * 2) / 7 },
+  { orbitTilt: [10, 25, -20], phaseOffset: (Math.PI * 4) / 7 },
+  { orbitTilt: [-30, 40, -10], phaseOffset: (Math.PI * 6) / 7 },
+  { orbitTilt: [-15, -50, 35], phaseOffset: (Math.PI * 8) / 7 },
+  { orbitTilt: [-35, -20, 45], phaseOffset: (Math.PI * 10) / 7 },
+  { orbitTilt: [50, -45, 30], phaseOffset: (Math.PI * 12) / 7 },
 ])
 
 const STATIC_TILT_EULERS = ITEMS.map(

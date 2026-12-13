@@ -27,6 +27,7 @@ export const TESSERACT_ITEMS = withMenuItemSlots<{ vertexIdx: number }>([
   { vertexIdx: 15 },
   { vertexIdx: 7 },
   { vertexIdx: 10 },
+  { vertexIdx: 9 },
   { vertexIdx: 0 },
 ])
 
