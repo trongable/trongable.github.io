@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { GalleryPage } from '../GalleryPage'
 import { RouterProvider } from '@/routes/Router'
@@ -10,6 +10,11 @@ describe('GalleryPage Component', () => {
   beforeEach(() => {
     clearFrameRegistry()
     window.location.hash = '#/gallery'
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('renders navbar, return home button, and 3D chamber', () => {

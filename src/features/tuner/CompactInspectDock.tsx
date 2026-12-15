@@ -1,11 +1,10 @@
 import React from 'react'
 import type { CameraAngles } from '@/features/scene/cameraMath'
 import {
-  CAMERA_ORBIT_PRESETS,
-  DEFAULT_CAMERA_ANGLES,
-  applyCameraOrbitPreset,
   formatSignedDegrees,
+  updateCameraOrbitAngle,
 } from '@/features/tuner/cameraOrbitPresets'
+import { CameraOrbitPresetButtons } from '@/features/tuner/TunerCameraOrbitSection'
 
 interface CompactInspectDockProps {
   cameraAngles?: CameraAngles
@@ -59,10 +58,9 @@ export const CompactInspectDock: React.FC<CompactInspectDockProps> = ({
         step="1"
         value={cameraAngles?.yaw ?? 0}
         onChange={(e) =>
-          onCameraAnglesChange?.({
-            ...(cameraAngles ?? DEFAULT_CAMERA_ANGLES),
-            yaw: parseFloat(e.target.value),
-          })
+          onCameraAnglesChange?.(
+            updateCameraOrbitAngle(cameraAngles, { yaw: parseFloat(e.target.value) })
+          )
         }
         className="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
       />
@@ -83,29 +81,20 @@ export const CompactInspectDock: React.FC<CompactInspectDockProps> = ({
         step="1"
         value={cameraAngles?.pitch ?? 25.07}
         onChange={(e) =>
-          onCameraAnglesChange?.({
-            ...(cameraAngles ?? DEFAULT_CAMERA_ANGLES),
-            pitch: parseFloat(e.target.value),
-          })
+          onCameraAnglesChange?.(
+            updateCameraOrbitAngle(cameraAngles, { pitch: parseFloat(e.target.value) })
+          )
         }
         className="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
       />
     </div>
 
     <div className="flex gap-1 pt-1 text-[8px] font-mono">
-      {CAMERA_ORBIT_PRESETS.map((preset) => (
-        <button
-          key={preset.compactTestId}
-          type="button"
-          data-testid={preset.compactTestId}
-          onClick={() =>
-            onCameraAnglesChange?.(applyCameraOrbitPreset(cameraAngles, preset))
-          }
-          className="flex-1 py-0.5 rounded border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)] cursor-pointer text-center"
-        >
-          {preset.label}
-        </button>
-      ))}
+      <CameraOrbitPresetButtons
+        compact={true}
+        cameraAngles={cameraAngles}
+        onCameraAnglesChange={onCameraAnglesChange}
+      />
     </div>
   </div>
 )

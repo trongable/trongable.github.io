@@ -1,4 +1,89 @@
 import * as THREE from 'three'
+import type { GuideStyle } from '@/features/topologies/config/geometryConfig'
+
+/**
+ * Builds the primary Three.js geometry for a `ProceduralGuide` ring or 3D curve.
+ * Callers own `.dispose()` on the returned `BufferGeometry`.
+ */
+export function createGuidePrimaryGeometry(
+  style: GuideStyle,
+  radius: number,
+  width: number,
+  curve?: THREE.Curve<THREE.Vector3>
+): THREE.BufferGeometry {
+  if (curve) {
+    switch (style) {
+      case 'wireframe':
+        return new THREE.TubeGeometry(curve, 180, width, 8, true)
+      case 'hex':
+        return new THREE.TubeGeometry(curve, 180, width, 6, true)
+      case 'ribbed':
+        return createRibbedTubeGeometry(curve, width, 54, 180, 16)
+      case 'dashed':
+      case 'points': {
+        const points = curve.getPoints(240)
+        const geom = new THREE.BufferGeometry().setFromPoints(points)
+        if (style === 'dashed') {
+          const line = new THREE.LineLoop(geom)
+          line.computeLineDistances()
+          geom.dispose()
+          return line.geometry
+        }
+        return geom
+      }
+      case 'glow':
+      case 'solid':
+      default:
+        return new THREE.TubeGeometry(curve, 180, width, 16, true)
+    }
+  }
+
+  switch (style) {
+    case 'wireframe':
+      return new THREE.TorusGeometry(radius, width, 8, 80)
+    case 'hex':
+      return new THREE.TorusGeometry(radius, width, 6, 96)
+    case 'ribbed':
+      return createRibbedTorusGeometry(radius, width, 48, 180, 16)
+    case 'dashed':
+    case 'points': {
+      const points: THREE.Vector3[] = []
+      const segments = 180
+      for (let i = 0; i <= segments; i++) {
+        const theta = (i / segments) * Math.PI * 2
+        points.push(new THREE.Vector3(Math.cos(theta) * radius, Math.sin(theta) * radius, 0))
+      }
+      const geom = new THREE.BufferGeometry().setFromPoints(points)
+      if (style === 'dashed') {
+        const line = new THREE.LineLoop(geom)
+        line.computeLineDistances()
+        geom.dispose()
+        return line.geometry
+      }
+      return geom
+    }
+    case 'glow':
+    case 'solid':
+    default:
+      return new THREE.TorusGeometry(radius, width, 16, 120)
+  }
+}
+
+/**
+ * Builds the inner additive glow core geometry when `style === 'glow'`.
+ */
+export function createGuideCoreGeometry(
+  style: GuideStyle,
+  radius: number,
+  width: number,
+  curve?: THREE.Curve<THREE.Vector3>
+): THREE.BufferGeometry | null {
+  if (style !== 'glow') return null
+  const coreWidth = width * 0.45
+  return curve
+    ? new THREE.TubeGeometry(curve, 180, coreWidth, 12, true)
+    : new THREE.TorusGeometry(radius, coreWidth, 12, 100)
+}
 
 /**
  * Procedurally generates a corrugated/ribbed torus geometry where the tube radius

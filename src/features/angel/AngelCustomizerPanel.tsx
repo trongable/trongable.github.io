@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ANGEL_CONTAINER_STYLES } from '@/features/angel/AngelContainerContext'
+import { ANGEL_CONTAINER_STYLES } from '@/features/angel/angelContainerMeta'
 import {
   AngelAvatarConfig,
   AngelCategory,
@@ -8,6 +8,7 @@ import {
 } from '@/features/angel/angelCatalog'
 import type { CameraFocusPreset } from '@/features/angel/AngelStudioCanvas'
 import { BodyCustomizerTab, ColorRow } from '@/features/angel/CustomizerControls'
+import { TunerStyleGrid } from '@/features/tuner/TunerControls'
 
 const CATEGORIES: { id: AngelCategory; label: string }[] = [
   { id: 'body', label: 'body' },
@@ -30,6 +31,112 @@ const SLOT_CONFIG_KEYS: Record<
   bottoms: { idKey: 'bottomId', colorKey: 'bottomColor' },
   footwear: { idKey: 'footwearId', colorKey: 'footwearColor' },
 }
+
+const OPTION_GRID_BUTTON_CLASS =
+  'px-2.5 py-2 rounded text-[11px] lowercase text-left cursor-pointer transition-colors'
+const OPTION_GRID_ACTIVE_CLASS = 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
+const OPTION_GRID_INACTIVE_CLASS =
+  'border border-[var(--theme-primary)]/25 opacity-80 hover:opacity-100 hover:border-[var(--theme-primary)]'
+
+function isWardrobeSlot(tab: AngelCategory): tab is WardrobeSlotCategory {
+  return tab === 'hair' || tab === 'tops' || tab === 'bottoms' || tab === 'footwear'
+}
+
+const WardrobeSlotTab: React.FC<{
+  slot: WardrobeSlotCategory
+  config: AngelAvatarConfig
+  onUpdate: <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => void
+}> = ({ slot, config, onUpdate }) => {
+  const { idKey, colorKey } = SLOT_CONFIG_KEYS[slot]
+  const selectedId = config[idKey]
+  const options = getItemsByCategory(slot).map((item) => ({
+    id: item.id,
+    label: item.label,
+    testId: `item-${slot}-${item.id}`,
+  }))
+
+  return (
+    <>
+      <TunerStyleGrid
+        options={options}
+        activeValue={selectedId}
+        onSelect={(id) => onUpdate(idKey, id)}
+        gridClassName="grid grid-cols-2 gap-1.5"
+        buttonClassName={OPTION_GRID_BUTTON_CLASS}
+        activeClassName={OPTION_GRID_ACTIVE_CLASS}
+        inactiveClassName={OPTION_GRID_INACTIVE_CLASS}
+      />
+      {selectedId !== 'none' && (
+        <ColorRow
+          label={`${slot} color`}
+          value={config[colorKey]}
+          onChange={(hex) => onUpdate(colorKey, hex)}
+        />
+      )}
+    </>
+  )
+}
+
+const AccessoriesTab: React.FC<{
+  config: AngelAvatarConfig
+  onUpdate: <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => void
+}> = ({ config, onUpdate }) => (
+  <>
+    <div className="grid grid-cols-2 gap-1.5">
+      {getItemsByCategory('accessories').map((item) => {
+        const isSelected = config.accessoryIds.includes(item.id)
+        return (
+          <button
+            key={item.id}
+            type="button"
+            data-testid={`item-accessories-${item.id}`}
+            onClick={() => updateAccessoryList(config, item.id, onUpdate)}
+            className={`${OPTION_GRID_BUTTON_CLASS} ${
+              isSelected ? OPTION_GRID_ACTIVE_CLASS : OPTION_GRID_INACTIVE_CLASS
+            }`}
+          >
+            {item.label}
+          </button>
+        )
+      })}
+    </div>
+    {config.accessoryIds.length > 0 && (
+      <ColorRow
+        label="accessory color"
+        value={config.accessoryColor}
+        onChange={(hex) => onUpdate('accessoryColor', hex)}
+      />
+    )}
+  </>
+)
+
+function updateAccessoryList(
+  config: AngelAvatarConfig,
+  itemId: string,
+  onUpdate: <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => void
+) {
+  onUpdate('accessoryIds', toggleAccessory(config.accessoryIds, itemId))
+}
+
+const StageTab: React.FC<{
+  config: AngelAvatarConfig
+  onUpdate: <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => void
+}> = ({ config, onUpdate }) => (
+  <TunerStyleGrid
+    options={ANGEL_CONTAINER_STYLES.map((st) => ({
+      id: st.id,
+      label: st.label,
+      title: st.description,
+      testId: `stage-${st.id}`,
+    }))}
+    activeValue={config.containerStyle}
+    onSelect={(id) => onUpdate('containerStyle', id)}
+    gridClassName="grid grid-cols-2 gap-1.5"
+    buttonClassName={OPTION_GRID_BUTTON_CLASS}
+    activeClassName={OPTION_GRID_ACTIVE_CLASS}
+    inactiveClassName={OPTION_GRID_INACTIVE_CLASS}
+  />
+)
 
 export interface AngelCustomizerPanelProps {
   config: AngelAvatarConfig
@@ -63,9 +170,6 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
   const update = <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => {
     onChange({ ...config, [key]: val })
   }
-
-  const isWardrobeSlot = (tab: AngelCategory): tab is WardrobeSlotCategory =>
-    tab === 'hair' || tab === 'tops' || tab === 'bottoms' || tab === 'footwear'
 
   return (
     <aside
@@ -134,100 +238,11 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
       {/* Tab Content */}
       <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
         {activeTab === 'body' && <BodyCustomizerTab config={config} onUpdate={update} />}
-
-        {isWardrobeSlot(activeTab) && (() => {
-          const { idKey, colorKey } = SLOT_CONFIG_KEYS[activeTab]
-          const selectedId = config[idKey]
-          return (
-            <>
-              <div className="grid grid-cols-2 gap-1.5">
-                {getItemsByCategory(activeTab).map((item) => {
-                  const isSelected = selectedId === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-testid={`item-${activeTab}-${item.id}`}
-                      onClick={() => update(idKey, item.id)}
-                      className={`px-2.5 py-2 rounded text-[11px] lowercase text-left cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                          : 'border border-[var(--theme-primary)]/25 opacity-80 hover:opacity-100 hover:border-[var(--theme-primary)]'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  )
-                })}
-              </div>
-              {selectedId !== 'none' && (
-                <ColorRow
-                  label={`${activeTab} color`}
-                  value={config[colorKey]}
-                  onChange={(hex) => update(colorKey, hex)}
-                />
-              )}
-            </>
-          )
-        })()}
-
-        {activeTab === 'accessories' && (
-          <>
-            <div className="grid grid-cols-2 gap-1.5">
-              {getItemsByCategory('accessories').map((item) => {
-                const isSelected = config.accessoryIds.includes(item.id)
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`item-accessories-${item.id}`}
-                    onClick={() =>
-                      update('accessoryIds', toggleAccessory(config.accessoryIds, item.id))
-                    }
-                    className={`px-2.5 py-2 rounded text-[11px] lowercase text-left cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                        : 'border border-[var(--theme-primary)]/25 opacity-80 hover:opacity-100 hover:border-[var(--theme-primary)]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                )
-              })}
-            </div>
-            {config.accessoryIds.length > 0 && (
-              <ColorRow
-                label="accessory color"
-                value={config.accessoryColor}
-                onChange={(hex) => update('accessoryColor', hex)}
-              />
-            )}
-          </>
+        {isWardrobeSlot(activeTab) && (
+          <WardrobeSlotTab slot={activeTab} config={config} onUpdate={update} />
         )}
-
-        {activeTab === 'stage' && (
-          <div className="grid grid-cols-2 gap-1.5">
-            {ANGEL_CONTAINER_STYLES.map((st) => {
-              const isSelected = config.containerStyle === st.id
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  data-testid={`stage-${st.id}`}
-                  onClick={() => update('containerStyle', st.id)}
-                  className={`px-2.5 py-2 rounded text-[11px] lowercase text-left cursor-pointer transition-colors ${
-                    isSelected
-                      ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                      : 'border border-[var(--theme-primary)]/25 opacity-80 hover:opacity-100 hover:border-[var(--theme-primary)]'
-                  }`}
-                  title={st.description}
-                >
-                  {st.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
+        {activeTab === 'accessories' && <AccessoriesTab config={config} onUpdate={update} />}
+        {activeTab === 'stage' && <StageTab config={config} onUpdate={update} />}
       </div>
 
       {/* Bottom Action Bar */}

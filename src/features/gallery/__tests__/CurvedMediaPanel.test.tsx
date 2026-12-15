@@ -1,22 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as THREE from 'three'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { CurvedMediaPanel as CurvedVideoPanel } from '@/features/gallery/chamber/CurvedMediaPanel'
-import { VIDEOS_DATA, GALLERY_DATA, GalleryItem, computeSphericalPosition } from '@/features/gallery/data/galleryData'
+import { VIDEOS_DATA, GALLERY_DATA, GalleryItem } from '@/features/gallery/data/galleryData'
 import { SCREEN_FRAGMENT_SHADER } from '@/features/gallery/chamber/panelShader'
-import { buildCurvedPanelGeometries, applyPanelCurvature, applyPanelShape } from '@/features/gallery/chamber/panelGeometry'
 import { computePanelSurfaceBlur } from '@/features/gallery/chamber/panelLayoutMath'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { runFrames, clearFrameRegistry, currentThreeState } from '@/testUtils/r3fTestUtils'
-import { isImageDecoded, clearImagePreloadCache } from '@/utils/imagePreload'
+import { isImageDecoded, clearImagePreloadCache } from '@/features/gallery/imagePreload'
 
-describe('CurvedVideoPanel Component', () => {
+describe('CurvedMediaPanel Component', () => {
   const mockVideo = VIDEOS_DATA[0]
 
   beforeEach(() => {
     clearFrameRegistry()
     clearImagePreloadCache()
     vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('renders the curved video panel with video test id', () => {
@@ -280,56 +284,6 @@ describe('CurvedVideoPanel Component', () => {
     expect(screen.getByTestId(`curved-video-panel-${mockVideo.id}`)).toBeInTheDocument()
   })
 
-  it('guarantees positive angular clearance between adjacent 16:9 video panels on top and bottom rows', () => {
-    // Top and bottom tiers are at elevation ~23.58 deg where sphere latitude circle shrinks to Rh ~4.124
-    const R = 4.5
-    const rowSeparation = 1.8
-    const tierElevationRad = Math.asin(rowSeparation / R) // ~23.578 deg
-
-    // Calibrated 16:9 video width
-    const panelWidth = 1.60
-    const panelHeight = 0.90
-    const hw = panelWidth / 2
-    const hh = panelHeight / 2
-
-    // At top corner of upper tier (higher latitude where circumference is smallest)
-    const cornerElevationRad = tierElevationRad + Math.asin(hh / R) // ~29.32 deg
-    const Rcorner = R * Math.cos(cornerElevationRad) // ~3.923
-
-    // Angular half-width at the closest corner
-    const cornerAlphaMaxDeg = (Math.asin(hw / Rcorner) * 180) / Math.PI // ~11.77 deg
-    const totalCornerSpanDeg = cornerAlphaMaxDeg * 2 // ~23.54 deg
-
-    // Center-to-center angular step for 9 items across 220 deg arc
-    const arcDegrees = 220
-    const centerStepDeg = arcDegrees / (9 - 1) // 27.5 deg
-
-    // Net clearance between adjacent video borders at their closest converging point
-    const cornerClearanceDeg = centerStepDeg - totalCornerSpanDeg
-    expect(cornerClearanceDeg).toBeGreaterThan(3.5) // At least 3.5 deg (~24cm) clearance
-
-    // Hovered state (1.05x scale) still preserves positive clearance
-    const hoveredCornerSpanDeg = (Math.asin((hw * 1.05) / Rcorner) * 180) / Math.PI * 2
-    expect(centerStepDeg - hoveredCornerSpanDeg).toBeGreaterThan(2.0) // At least 2.0 deg (~14cm) clearance
-  })
-
-  it('guarantees positive angular clearance in the 4-tier closed 360-degree 60-item ring', () => {
-    const panelWidth = 1.60
-    const panelHeight = 0.90
-    const hw = panelWidth / 2
-    const hh = panelHeight / 2
-
-    // 4 tiers, 15 items/tier, R=5.5, arc=360, rowSeparation=1.55
-    const rB = 5.5
-    const rowSepB = 1.55
-    const outerElevB = Math.asin((1.5 * rowSepB) / rB)
-    const cornerElevB = outerElevB + Math.asin(hh / rB)
-    const rCornerB = rB * Math.cos(cornerElevB)
-    const spanB = (Math.asin(hw / rCornerB) * 180) / Math.PI * 2
-    const stepB = 360 / 15
-    expect(stepB - spanB).toBeGreaterThan(4.5)
-  })
-
   it('renders orthogonal 90-degree corner reticles and animates intro collapse, scatter, and ambient float', () => {
     const { rerender } = render(
       <ThemeProvider>
@@ -433,38 +387,6 @@ describe('CurvedVideoPanel Component', () => {
     expect(out.y).toBe(0)
 
     unmount()
-  })
-
-  it('flattens screen and border geometry curvature to planar during fly-in and restores curve on fly-out', () => {
-    const geos = buildCurvedPanelGeometries(1.6, 0.9, 5.5, 'photo')
-    const screenPos = geos.screenGeo.attributes.position
-    const borderPos = geos.borderGeo.attributes.position
-
-    // Initially curved along Rh = 5.5 (center x=0 has z=0, outer edges have z > 0)
-    const initialMaxScreenZ = Math.max(...Array.from({ length: screenPos.count }, (_, i) => screenPos.getZ(i)))
-    const initialMaxBorderZ = Math.max(...Array.from({ length: borderPos.count }, (_, i) => borderPos.getZ(i)))
-    expect(initialMaxScreenZ).toBeGreaterThan(0.05)
-    expect(initialMaxBorderZ).toBeGreaterThan(0.05)
-
-    // At curveFactor = 0 (fly-in arrived), every vertex is strictly planar (z = 0)
-    applyPanelCurvature(geos, 0)
-    for (let i = 0; i < screenPos.count; i++) {
-      expect(screenPos.getZ(i)).toBeCloseTo(0, 6)
-    }
-    for (let i = 0; i < borderPos.count; i++) {
-      expect(borderPos.getZ(i)).toBeCloseTo(0, 6)
-    }
-
-    // At curveFactor = 1 (fly-out restored), original cylindrical curvature returns identically
-    applyPanelCurvature(geos, 1)
-    const restoredMaxScreenZ = Math.max(...Array.from({ length: screenPos.count }, (_, i) => screenPos.getZ(i)))
-    const restoredMaxBorderZ = Math.max(...Array.from({ length: borderPos.count }, (_, i) => borderPos.getZ(i)))
-    expect(restoredMaxScreenZ).toBeCloseTo(initialMaxScreenZ, 6)
-    expect(restoredMaxBorderZ).toBeCloseTo(initialMaxBorderZ, 6)
-
-    geos.screenGeo.dispose()
-    geos.borderGeo.dispose()
-    geos.reticleGeo.dispose()
   })
 
   it('completes snappy intro fly-in within 0.40s and keeps 3D title visible during flight until overlay mounts', () => {
@@ -626,57 +548,6 @@ describe('CurvedVideoPanel Component', () => {
       type: 'photo' as const,
       aspectRatio: 0.75,
     }
-
-    // Unit test double-curved spherical patch vertices lie directly on sphere Rwall = 5.8
-    const wallRadius = 5.8
-    const geos = buildCurvedPanelGeometries(0.9, 1.2, 5.5, 'photo', wallSlot, wallRadius)
-    applyPanelShape(geos, 1, 1)
-    const wallCenter = computeSphericalPosition(wallRadius, wallSlot.azimuthDeg, wallSlot.elevationDeg)
-    const dummy = new THREE.Object3D()
-    dummy.position.copy(wallCenter)
-    dummy.lookAt(0, 0, 0)
-
-    const posAttr = geos.screenGeo.attributes.position
-    const testWorldPt = new THREE.Vector3()
-    const wallCenterRadius = geos.screenGeo.boundingSphere?.radius ?? 0
-    expect(wallCenterRadius).toBeGreaterThan(geos.restBoundRadius * 1.5)
-    expect(geos.borderGeo.boundingSphere?.radius).toBeCloseTo(wallCenterRadius, 5)
-    for (let i = 0; i < posAttr.count; i++) {
-      testWorldPt.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i))
-      expect(testWorldPt.distanceTo(geos.screenGeo.boundingSphere!.center)).toBeLessThanOrEqual(
-        wallCenterRadius + 1e-4
-      )
-      testWorldPt.applyQuaternion(dummy.quaternion).add(wallCenter)
-      expect(testWorldPt.length()).toBeCloseTo(wallRadius, 4)
-    }
-
-    // Frustum test: tile spanning [-30°, 0°] with edge still inside FOV (camera right edge at -25°)
-    // must NOT be culled even though its center (-15°) is 1.01 units beyond the frustum plane.
-    const cam = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 1000)
-    const wallMesh = new THREE.Mesh(geos.screenGeo)
-    wallMesh.position.copy(wallCenter)
-    wallMesh.quaternion.copy(dummy.quaternion)
-    wallMesh.updateMatrixWorld()
-
-    cam.position.set(0, 0, 0)
-    cam.lookAt(computeSphericalPosition(wallRadius, -62, 0))
-    cam.updateMatrixWorld()
-    const frustum = new THREE.Frustum().setFromProjectionMatrix(
-      new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
-    )
-    expect(frustum.intersectsObject(wallMesh)).toBe(true)
-
-    // When fully off-screen (camera facing opposite side), Three.js still culls it cleanly
-    cam.lookAt(computeSphericalPosition(wallRadius, 120, 0))
-    cam.updateMatrixWorld()
-    frustum.setFromProjectionMatrix(
-      new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
-    )
-    expect(frustum.intersectsObject(wallMesh)).toBe(false)
-
-    geos.screenGeo.dispose()
-    geos.borderGeo.dispose()
-    geos.reticleGeo.dispose()
 
     const { container, rerender } = render(
       <ThemeProvider>

@@ -8,6 +8,17 @@ import { DEFAULT_ANGEL_CONFIG } from '@/features/angel/angelCatalog'
 
 const mockDisposals: ReturnType<typeof vi.fn>[] = []
 
+function attachDisposableCloneSpy(mat: THREE.MeshStandardMaterial) {
+  const origClone = mat.clone.bind(mat)
+  mat.clone = () => {
+    const cloned = origClone()
+    const spy = vi.fn(cloned.dispose.bind(cloned))
+    cloned.dispose = spy
+    mockDisposals.push(spy)
+    return cloned
+  }
+}
+
 function makeMockScene(url: string) {
   const group = new THREE.Group()
   if (url.includes('base-angel.glb')) {
@@ -18,16 +29,7 @@ function makeMockScene(url: string) {
     const faceMat = new THREE.MeshStandardMaterial({ color: '#ffffff' })
     faceMat.name = 'mat_face_overlay'
 
-    ;[skinMat, wingMat, faceMat].forEach((m) => {
-      const origClone = m.clone.bind(m)
-      m.clone = () => {
-        const cloned = origClone()
-        const spy = vi.fn(cloned.dispose.bind(cloned))
-        cloned.dispose = spy
-        mockDisposals.push(spy)
-        return cloned
-      }
-    })
+    ;[skinMat, wingMat, faceMat].forEach(attachDisposableCloneSpy)
 
     const skinMesh = new THREE.Mesh(new THREE.BufferGeometry(), skinMat)
     const wingMesh = new THREE.Mesh(new THREE.BufferGeometry(), wingMat)
@@ -35,14 +37,7 @@ function makeMockScene(url: string) {
     group.add(skinMesh, wingMesh, faceMesh)
   } else {
     const partMat = new THREE.MeshStandardMaterial({ color: '#ffffff' })
-    const origClone = partMat.clone.bind(partMat)
-    partMat.clone = () => {
-      const cloned = origClone()
-      const spy = vi.fn(cloned.dispose.bind(cloned))
-      cloned.dispose = spy
-      mockDisposals.push(spy)
-      return cloned
-    }
+    attachDisposableCloneSpy(partMat)
     group.add(new THREE.Mesh(new THREE.BufferGeometry(), partMat))
   }
   return { scene: group }

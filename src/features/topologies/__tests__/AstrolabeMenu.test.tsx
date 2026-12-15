@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { AstrolabeMenu, ASTROLABE_ITEMS } from '@/features/topologies/menus/AstrolabeMenu'
+import { AstrolabeMenu } from '@/features/topologies/menus/AstrolabeMenu'
+import { ASTROLABE_ITEMS } from '@/features/topologies/config/topologySlots'
 import { DEFAULT_GEOMETRY_PARAMS } from '@/features/topologies/config/geometryConfig'
 import {
   stepFrame,
@@ -14,7 +15,7 @@ describe('AstrolabeMenu Component', () => {
   })
 
   describe('Initialization & Mounting', () => {
-    it('should render all 4 ASTROLABE_ITEMS navigation badges when mounted', () => {
+    it('should render all 6 ASTROLABE_ITEMS navigation badges when mounted', () => {
       // Given: default astrolabe params
       const params = DEFAULT_GEOMETRY_PARAMS.astrolabe
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import { usePowerManager } from '@/hooks/usePowerManager'
 import { useTuner } from '@/features/tuner/TunerContext'
@@ -86,7 +86,7 @@ export function useScenePageShell({
     onTriggerGlitch: glitch.handleTriggerGlitchBurst,
     isPaused: isAnimationPaused,
     onTogglePause: (paused?: boolean) =>
-      setIsAnimationPaused(typeof paused === 'boolean' ? paused : !isAnimationPaused),
+      setIsAnimationPaused((prev) => (typeof paused === 'boolean' ? paused : !prev)),
   }
 
   return {
@@ -101,4 +101,21 @@ export function useScenePageShell({
     tunerBaseProps,
     tunerShellProps,
   }
+}
+
+/**
+ * Shared `[params, handleParamChange, handleResetParams]` hook for scene-specific Tuner parameter bags.
+ */
+export function useTunerParamState<T extends object>(initialState: T | (() => T)) {
+  const [params, setParams] = useState<T>(initialState)
+
+  const handleParamChange = useCallback(<K extends keyof T>(key: K, val: T[K]) => {
+    setParams((prev) => ({ ...prev, [key]: val }))
+  }, [])
+
+  const handleResetParams = useCallback(() => {
+    setParams(typeof initialState === 'function' ? (initialState as () => T)() : initialState)
+  }, [initialState])
+
+  return [params, handleParamChange, handleResetParams] as const
 }

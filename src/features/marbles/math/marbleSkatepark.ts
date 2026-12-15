@@ -1,53 +1,56 @@
-export const SKATEPARK_CENTER_X = 0
-export const SKATEPARK_CENTER_Z = -2.3
-export const SKATEPARK_ARENA_HALF_X = 15.6
-export const SKATEPARK_ARENA_HALF_Z = 12.8
-export const SKATEPARK_ARENA_MIN_Z = SKATEPARK_CENTER_Z - SKATEPARK_ARENA_HALF_Z
-export const SKATEPARK_ARENA_MAX_Z = SKATEPARK_CENTER_Z + SKATEPARK_ARENA_HALF_Z
-
-export interface RampSpec {
-  id: string
-  x: number
-  z: number
-  dirX: number
-  dirZ: number
-  length: number
-  width: number
-  height: number
-  angle: number
-  boostAccel: number
-  targetSpeed: number
-  isCardinalReturn?: boolean
-}
-
-export interface AcceleratorPadSpec {
-  id: string
-  x: number
-  z: number
-  dirX: number
-  dirZ: number
-  width: number
-  length: number
-  angle: number
-  boostAccel: number
-  targetSpeed: number
-  isCenterCardinal?: boolean
-  isBorderPad?: boolean
-}
-
-export interface SkateparkLayout {
-  seed: number
-  centerX: number
-  centerZ: number
-  ramps: RampSpec[]
-  pads: AcceleratorPadSpec[]
-}
+/**
+ * Procedural skatepark layout generator for `/marbles` Mayhem mode.
+ * Places the 4-way center accelerator hub, perimeter inward strips, cardinal ramps,
+ * and seeded outer/inner quadrant ramps while forbidding pad-to-ramp-back traps.
+ */
+import {
+  AcceleratorPadSpec,
+  RampSpec,
+  SKATEPARK_ARENA_HALF_X,
+  SKATEPARK_ARENA_HALF_Z,
+  SKATEPARK_ARENA_MAX_Z,
+  SKATEPARK_ARENA_MIN_Z,
+  SKATEPARK_CENTER_X,
+  SKATEPARK_CENTER_Z,
+  SkateparkLayout,
+} from '@/features/marbles/math/marbleSkateparkTypes'
 
 const ORTHOGONAL_DIRS: readonly [number, number][] = [
   [0, -1], // North (-Z)
   [0, 1], // South (+Z)
   [1, 0], // East (+X)
   [-1, 0], // West (-X)
+]
+
+const BACK_WALL_CORRIDOR_CLEARANCE = 4.2
+
+const PROCEDURAL_ZONES: readonly {
+  tag: string
+  xMin: number
+  xMax: number
+  zMinOffset: number
+  zMaxOffset: number
+}[] = [
+  // 4 inner quadrant zones
+  { tag: 'q-ne', xMin: 3.4, xMax: 6.4, zMinOffset: -5.2, zMaxOffset: -2.6 },
+  { tag: 'q-nw', xMin: -6.4, xMax: -3.4, zMinOffset: -5.2, zMaxOffset: -2.6 },
+  { tag: 'q-se', xMin: 3.4, xMax: 6.4, zMinOffset: 2.6, zMaxOffset: 5.2 },
+  { tag: 'q-sw', xMin: -6.4, xMax: -3.4, zMinOffset: 2.6, zMaxOffset: 5.2 },
+  // 4 outer corner zones (strong inward bias)
+  { tag: 'c-ne', xMin: 9.2, xMax: 12.8, zMinOffset: -10.1, zMaxOffset: -6.8 },
+  { tag: 'c-nw', xMin: -12.8, xMax: -9.2, zMinOffset: -10.1, zMaxOffset: -6.8 },
+  { tag: 'c-se', xMin: 9.2, xMax: 12.8, zMinOffset: 6.8, zMaxOffset: 10.1 },
+  { tag: 'c-sw', xMin: -12.8, xMax: -9.2, zMinOffset: 6.8, zMaxOffset: 10.1 },
+  // 4 outer cardinal edge zones (strong inward bias toward interior)
+  { tag: 'e-n', xMin: -2.4, xMax: 2.4, zMinOffset: -10.4, zMaxOffset: -8.2 },
+  { tag: 'e-s', xMin: -2.4, xMax: 2.4, zMinOffset: 8.2, zMaxOffset: 10.4 },
+  { tag: 'e-e', xMin: 10.2, xMax: 13.0, zMinOffset: -2.2, zMaxOffset: 2.2 },
+  { tag: 'e-w', xMin: -13.0, xMax: -10.2, zMinOffset: -2.2, zMaxOffset: 2.2 },
+  // 4 mid-outer wing zones
+  { tag: 'w-nne', xMin: 4.5, xMax: 8.2, zMinOffset: -10.2, zMaxOffset: -7.4 },
+  { tag: 'w-nnw', xMin: -8.2, xMax: -4.5, zMinOffset: -10.2, zMaxOffset: -7.4 },
+  { tag: 'w-sse', xMin: 4.5, xMax: 8.2, zMinOffset: 7.4, zMaxOffset: 10.2 },
+  { tag: 'w-ssw', xMin: -8.2, xMax: -4.5, zMinOffset: 7.4, zMaxOffset: 10.2 },
 ]
 
 function createSeededRng(seed: number): () => number {
@@ -119,25 +122,6 @@ function makePad(
   }
 }
 
-/**
- * Evaluates a curved concave kicker ramp height at normalized position `u in [0, 1]`
- * (0 = flush low entry edge, 1 = raised launch lip).
- */
-export function evaluateRampHeight(ramp: RampSpec, u: number): number {
-  const clamped = Math.max(0, Math.min(1, u))
-  return ramp.height * Math.pow(clamped, 1.75)
-}
-
-/**
- * Evaluates analytic dHeight / dAlong along the ramp direction for smooth 3D launch velocity.
- */
-export function evaluateRampSlope(ramp: RampSpec, u: number): number {
-  const clamped = Math.max(0.001, Math.min(1, u))
-  return (1.75 * ramp.height * Math.pow(clamped, 0.75)) / Math.max(0.2, ramp.length)
-}
-
-const BACK_WALL_CORRIDOR_CLEARANCE = 4.2
-
 function corridorHitsRampBack(
   padX: number,
   padZ: number,
@@ -174,8 +158,7 @@ function pickBiasedOrthogonalDir(
   let totalWeight = 0
 
   for (let i = 0; i < ORTHOGONAL_DIRS.length; i++) {
-    const dir = ORTHOGONAL_DIRS[i]
-    const [dx, dz] = dir
+    const [dx, dz] = ORTHOGONAL_DIRS[i]
     if (!canUseDir(dx, dz)) continue
 
     const outwardDot = dx * nx + dz * nz
@@ -208,19 +191,7 @@ function pickBiasedOrthogonalDir(
   return weighted[weighted.length - 1].dir
 }
 
-/**
- * Procedurally generates a 4x-area (2x width x 2x depth) orthogonal floor skatepark around `(0, -2.3)`:
- * - Center square hub of 4 cardinal accelerator pads pointing N (-Z), S (+Z), E (+X), W (-X)
- * - Full perimeter border lining of inward-pointing accelerator pads along all 4 arena walls
- * - Inner cardinal launch ramps + numerous procedural inner/edge ramps with inward-biased edge
- *   directions and anti-clump corridor clearances so pads never trap marbles against flat ramp backs
- */
-export function generateSkateparkLayout(seed: number = 1337): SkateparkLayout {
-  const rng = createSeededRng(seed)
-  const cx = SKATEPARK_CENTER_X
-  const cz = SKATEPARK_CENTER_Z
-
-  // 1. Center square of 4 cardinal accelerator pads pointing outward in all 4 directions
+function buildStaticHubAndBorderPads(cx: number, cz: number): AcceleratorPadSpec[] {
   const hubOffset = 1.15
   const pads: AcceleratorPadSpec[] = [
     makePad('pad-center-north', cx, cz - hubOffset, 0, -1, 1.12, 1.24, 78, 13.2, {
@@ -237,7 +208,6 @@ export function generateSkateparkLayout(seed: number = 1337): SkateparkLayout {
     }),
   ]
 
-  // 2. Perimeter border accelerator strips along all 4 walls (4 strips/wall), pointing strictly inward
   const borderWidth = 1.05
   const northZ = SKATEPARK_ARENA_MIN_Z + 0.56
   const southZ = SKATEPARK_ARENA_MAX_Z - 0.56
@@ -270,7 +240,43 @@ export function generateSkateparkLayout(seed: number = 1337): SkateparkLayout {
     )
   })
 
-  // 3. Four inner cardinal launch ramps with generous runway clearance before the 2x outer walls
+  return pads
+}
+
+function isPointClearOfCircles(
+  x: number,
+  z: number,
+  radius: number,
+  edgeInset: number,
+  occupied: readonly { x: number; z: number; r: number }[]
+): boolean {
+  if (
+    Math.abs(x) > SKATEPARK_ARENA_HALF_X - edgeInset ||
+    z < SKATEPARK_ARENA_MIN_Z + edgeInset ||
+    z > SKATEPARK_ARENA_MAX_Z - edgeInset
+  ) {
+    return false
+  }
+  for (let i = 0; i < occupied.length; i++) {
+    const o = occupied[i]
+    if (Math.hypot(x - o.x, z - o.z) < o.r + radius) return false
+  }
+  return true
+}
+
+/**
+ * Procedurally generates a 4x-area (2x width x 2x depth) orthogonal floor skatepark around `(0, -2.3)`:
+ * - Center square hub of 4 cardinal accelerator pads pointing N (-Z), S (+Z), E (+X), W (-X)
+ * - Full perimeter border lining of inward-pointing accelerator pads along all 4 arena walls
+ * - Inner cardinal launch ramps + numerous procedural inner/edge ramps with inward-biased edge
+ *   directions and anti-clump corridor clearances so pads never trap marbles against flat ramp backs
+ */
+export function generateSkateparkLayout(seed: number = 1337): SkateparkLayout {
+  const rng = createSeededRng(seed)
+  const cx = SKATEPARK_CENTER_X
+  const cz = SKATEPARK_CENTER_Z
+
+  const pads = buildStaticHubAndBorderPads(cx, cz)
   const ramps: RampSpec[] = [
     makeRamp('ramp-cardinal-north', cx, cz - 5.2, 0, -1, 1.75, 2.25, 1.25, true),
     makeRamp('ramp-cardinal-south', cx, cz + 5.2, 0, 1, 1.75, 2.25, 1.25, true),
@@ -287,36 +293,6 @@ export function generateSkateparkLayout(seed: number = 1337): SkateparkLayout {
     { x: cx, z: cz, r: 2.1 },
     ...ramps.map((r) => ({ x: r.x, z: r.z, r: 1.35 })),
   ]
-
-  const isRampClear = (x: number, z: number, radius: number): boolean => {
-    if (
-      Math.abs(x) > SKATEPARK_ARENA_HALF_X - 2.1 ||
-      z < SKATEPARK_ARENA_MIN_Z + 2.1 ||
-      z > SKATEPARK_ARENA_MAX_Z - 2.1
-    ) {
-      return false
-    }
-    for (let i = 0; i < occupiedRamps.length; i++) {
-      const o = occupiedRamps[i]
-      if (Math.hypot(x - o.x, z - o.z) < o.r + radius) return false
-    }
-    return true
-  }
-
-  const isPadClear = (x: number, z: number, radius: number): boolean => {
-    if (
-      Math.abs(x) > SKATEPARK_ARENA_HALF_X - 1.65 ||
-      z < SKATEPARK_ARENA_MIN_Z + 1.65 ||
-      z > SKATEPARK_ARENA_MAX_Z - 1.65
-    ) {
-      return false
-    }
-    for (let i = 0; i < occupiedPads.length; i++) {
-      const o = occupiedPads[i]
-      if (Math.hypot(x - o.x, z - o.z) < o.r + radius) return false
-    }
-    return true
-  }
 
   const isRampBackSafeFromPads = (candidate: RampSpec): boolean => {
     for (let i = 0; i < pads.length; i++) {
@@ -363,44 +339,14 @@ export function generateSkateparkLayout(seed: number = 1337): SkateparkLayout {
     return true
   }
 
-  // 4. Procedural inner-quadrant, mid-wing, and outer-edge ramps with inward edge bias
-  const candidateZones: Array<{
-    tag: string
-    xMin: number
-    xMax: number
-    zMin: number
-    zMax: number
-  }> = [
-    // 4 inner quadrant zones
-    { tag: 'q-ne', xMin: 3.4, xMax: 6.4, zMin: cz - 5.2, zMax: cz - 2.6 },
-    { tag: 'q-nw', xMin: -6.4, xMax: -3.4, zMin: cz - 5.2, zMax: cz - 2.6 },
-    { tag: 'q-se', xMin: 3.4, xMax: 6.4, zMin: cz + 2.6, zMax: cz + 5.2 },
-    { tag: 'q-sw', xMin: -6.4, xMax: -3.4, zMin: cz + 2.6, zMax: cz + 5.2 },
-    // 4 outer corner zones (strong inward bias)
-    { tag: 'c-ne', xMin: 9.2, xMax: 12.8, zMin: cz - 10.1, zMax: cz - 6.8 },
-    { tag: 'c-nw', xMin: -12.8, xMax: -9.2, zMin: cz - 10.1, zMax: cz - 6.8 },
-    { tag: 'c-se', xMin: 9.2, xMax: 12.8, zMin: cz + 6.8, zMax: cz + 10.1 },
-    { tag: 'c-sw', xMin: -12.8, xMax: -9.2, zMin: cz + 6.8, zMax: cz + 10.1 },
-    // 4 outer cardinal edge zones (strong inward bias toward interior)
-    { tag: 'e-n', xMin: -2.4, xMax: 2.4, zMin: cz - 10.4, zMax: cz - 8.2 },
-    { tag: 'e-s', xMin: -2.4, xMax: 2.4, zMin: cz + 8.2, zMax: cz + 10.4 },
-    { tag: 'e-e', xMin: 10.2, xMax: 13.0, zMin: cz - 2.2, zMax: cz + 2.2 },
-    { tag: 'e-w', xMin: -13.0, xMax: -10.2, zMin: cz - 2.2, zMax: cz + 2.2 },
-    // 4 mid-outer wing zones
-    { tag: 'w-nne', xMin: 4.5, xMax: 8.2, zMin: cz - 10.2, zMax: cz - 7.4 },
-    { tag: 'w-nnw', xMin: -8.2, xMax: -4.5, zMin: cz - 10.2, zMax: cz - 7.4 },
-    { tag: 'w-sse', xMin: 4.5, xMax: 8.2, zMin: cz + 7.4, zMax: cz + 10.2 },
-    { tag: 'w-ssw', xMin: -8.2, xMax: -4.5, zMin: cz + 7.4, zMax: cz + 10.2 },
-  ]
-
-  candidateZones.forEach((zone) => {
+  PROCEDURAL_ZONES.forEach((zone) => {
     const rx = zone.xMin + rng() * (zone.xMax - zone.xMin)
-    const rz = zone.zMin + rng() * (zone.zMax - zone.zMin)
+    const rz = cz + zone.zMinOffset + rng() * (zone.zMaxOffset - zone.zMinOffset)
     const rampLen = 1.5 + rng() * 0.35
     const rampW = 1.55 + rng() * 0.4
     const rampH = 0.92 + rng() * 0.28
 
-    if (!isRampClear(rx, rz, 1.45)) return
+    if (!isPointClearOfCircles(rx, rz, 1.45, 2.1, occupiedRamps)) return
 
     const pickedDir = pickBiasedOrthogonalDir(rx, rz, cx, cz, rng, (dx, dz) => {
       const probe = makeRamp(`probe-${zone.tag}`, rx, rz, dx, dz, rampLen, rampW, rampH)
@@ -418,7 +364,10 @@ export function generateSkateparkLayout(seed: number = 1337): SkateparkLayout {
     const leadDist = rampLen * 0.5 + 1.3 + rng() * 0.45
     const px = rx - dirX * leadDist
     const pz = rz - dirZ * leadDist
-    if (isPadClear(px, pz, 0.9) && isPadSafeFromRampBacks(px, pz, dirX, dirZ, 0.55)) {
+    if (
+      isPointClearOfCircles(px, pz, 0.9, 1.65, occupiedPads) &&
+      isPadSafeFromRampBacks(px, pz, dirX, dirZ, 0.55)
+    ) {
       pads.push(makePad(`pad-${zone.tag}`, px, pz, dirX, dirZ, 1.05, 1.25, 74, 12.4))
       occupiedPads.push({ x: px, z: pz, r: 1.0 })
     }

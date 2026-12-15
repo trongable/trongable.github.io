@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { HomePage } from '@/pages/HomePage'
+import type { HomeConsoleCommands } from '@/pages/home/homeConsoleCommands'
 import { RouterProvider } from '@/routes/Router'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { AngelContainerProvider } from '@/features/angel/AngelContainerContext'
@@ -60,8 +61,14 @@ vi.mock('@/features/topologies/GeometryDispatcher', () => ({
 }))
 
 describe('HomePage Component', () => {
+  const getConsoleWindow = () => window as unknown as HomeConsoleCommands
+
   beforeEach(() => {
     window.localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('renders the unpretentious "welcome" prompt initially', () => {
@@ -208,9 +215,8 @@ describe('HomePage Component', () => {
     expect(screen.queryByTestId('geometry-tuner')).not.toBeInTheDocument()
 
     // Invoke secret console command
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     act(() => {
-      ;(window as any).tuner()
+      getConsoleWindow().tuner()
     })
 
     // Now revealed in the DOM
@@ -220,8 +226,7 @@ describe('HomePage Component', () => {
 
     // Invoke again to toggle off
     act(() => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(window as any).tuner()
+      getConsoleWindow().tuner()
     })
     expect(screen.queryByTestId('geometry-tuner')).not.toBeInTheDocument()
   })
@@ -317,7 +322,7 @@ describe('HomePage Component', () => {
     )
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const win = window as any
+    const win = getConsoleWindow()
     expect(typeof win.setPowerMode).toBe('function')
     expect(typeof win.powerMode).toBe('function')
 
@@ -430,7 +435,7 @@ describe('HomePage Component', () => {
     )
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const win = window as any
+    const win = getConsoleWindow()
     expect(typeof win.setAngelContainer).toBe('function')
     expect(typeof win.angelContainer).toBe('function')
     expect(typeof win.angelContainers).toBe('function')
@@ -492,7 +497,7 @@ describe('HomePage Component', () => {
     )
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const win = window as any
+    const win = getConsoleWindow()
     expect(typeof win.toggleDistance).toBe('function')
     expect(typeof win.showDistance).toBe('function')
 
@@ -709,7 +714,7 @@ describe('HomePage Component', () => {
       </RouterProvider>
     )
 
-    const win = window as any
+    const win = getConsoleWindow()
     expect(typeof win.pause).toBe('function')
     expect(typeof win.togglePause).toBe('function')
     expect(typeof win.isPaused).toBe('function')
@@ -768,7 +773,7 @@ describe('HomePage Component', () => {
       </RouterProvider>
     )
 
-    const win = window as any
+    const win = getConsoleWindow()
     expect(typeof win.setCameraElevation).toBe('function')
     expect(typeof win.toggleCameraElevation).toBe('function')
     expect(typeof win.cameraElevation).toBe('function')
@@ -820,7 +825,7 @@ describe('HomePage Component', () => {
       </RouterProvider>
     )
 
-    const win = window as any
+    const win = getConsoleWindow()
     expect(typeof win.setInspectYaw).toBe('function')
     expect(typeof win.setInspectPitch).toBe('function')
     expect(typeof win.setInspectDistance).toBe('function')
@@ -878,7 +883,7 @@ describe('HomePage Component', () => {
     expect(sceneContainer).toHaveAttribute('data-camera-pitch', '30')
     expect(sceneContainer).toHaveAttribute('data-camera-dist', '8.5')
 
-    const win = window as any
+    const win = getConsoleWindow()
     expect(win.cameraAngles().yaw).toBe(45)
     expect(win.cameraAngles().pitch).toBe(30)
     expect(win.cameraAngles().distance).toBe(8.5)
@@ -888,7 +893,6 @@ describe('HomePage Component', () => {
     const playSpy = vi.fn()
     const wrapperSpy = vi.spyOn(buttonSounds, 'useWrappedButtonSounds').mockImplementation(() => ({
       play: playSpy,
-      triggerRef: { current: null },
     }))
     try {
       render(

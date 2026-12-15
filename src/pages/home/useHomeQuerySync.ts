@@ -4,7 +4,12 @@ import type { CameraElevation } from '@/context/DebugDistanceContext'
 import {
   AngelContainerStyle,
   isValidAngelContainer,
-} from '@/features/angel/AngelContainerContext'
+} from '@/features/angel/angelContainerMeta'
+
+import {
+  isHomeDistanceParam,
+  parseHomeElevationParam,
+} from '@/pages/home/homeQueryParams'
 
 interface UseHomeQuerySyncOptions {
   queryParams: Record<string, string>
@@ -51,23 +56,18 @@ export function useHomeQuerySync({
   }, [queryParams.container, setAngelContainer, setIsExpanded])
 
   useEffect(() => {
-    const isDistParam =
-      queryParams.dist === 'true' ||
-      queryParams.dist === '1' ||
-      queryParams.debugDistance === 'true' ||
-      queryParams.debugDistance === '1'
-    if (isDistParam) {
+    if (isHomeDistanceParam(queryParams)) {
       setShowDistance(true)
       setIsExpanded(true)
     }
-  }, [queryParams.dist, queryParams.debugDistance, setShowDistance, setIsExpanded])
+  }, [queryParams, setShowDistance, setIsExpanded])
 
   useEffect(() => {
-    const elev = queryParams.elevation ?? queryParams.camera
-    if (elev === 'eye-level' || elev === 'elevated') {
+    const elev = parseHomeElevationParam(queryParams)
+    if (elev) {
       setCameraElevation(elev)
     }
-  }, [queryParams.elevation, queryParams.camera, setCameraElevation])
+  }, [queryParams, setCameraElevation])
 
   // Escape key collapses the topology menu and restores the "welcome" trigger
   useEffect(() => {

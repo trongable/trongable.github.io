@@ -1,14 +1,12 @@
 /**
- * Pure frustum projection, UV hit-testing, and shader uniform sync helpers
- * for `GravitationalBioText`.
+ * Pure frustum projection and UV hit-testing math helpers for `GravitationalBioText`.
  */
 import * as THREE from 'three'
-import type { AboutBioParams } from '@/features/about/data/aboutTunerConfig'
 import {
   BioLayoutMode,
   LAYOUT_METRICS,
   SocialUvRegion,
-} from '@/features/about/scene/bioCanvasTexture'
+} from '@/features/about/data/bioLayoutMetrics'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 
 const ABOUT_REF_VIEWPORT_HEIGHT = 2 * Math.tan((46 * Math.PI) / 360) * 6.2
@@ -58,32 +56,6 @@ export interface BioBoundsProjectionInput {
   positionZ: number
   planeWidth: number
   planeHeight: number
-}
-
-export interface BioUniformBag {
-  [uniform: string]: THREE.IUniform<unknown>
-  uMap: { value: THREE.Texture | null }
-  uPrimaryColor: { value: THREE.Color }
-  uHighlightColor: { value: THREE.Color }
-  uSwellCenter: { value: THREE.Vector2 }
-  uSwellStrength: { value: number }
-  uSwellRadius: { value: number }
-  uMaxBulge: { value: number }
-  uRadialLensing: { value: number }
-  uSwellRingOpacity: { value: number }
-  uSwellGlowOpacity: { value: number }
-  uTextSharpness: { value: number }
-  uFlyProgress: { value: number }
-  uGlobalOpacity: { value: number }
-  uAspect: { value: number }
-  uLinkUvRect: { value: THREE.Vector4 }
-  uContentUvRect: { value: THREE.Vector4 }
-  uBackdropStrength: { value: number }
-  uSocialUvRect0: { value: THREE.Vector4 }
-  uSocialUvRect1: { value: THREE.Vector4 }
-  uSocialUvRect2: { value: THREE.Vector4 }
-  uLinkHovered: { value: number }
-  uHoveredSocialIndex: { value: number }
 }
 
 /** Checks whether `(u, v)` falls inside `[uMin, vMin, uMax, vMax]`. */
@@ -151,52 +123,4 @@ export function hasBioExcludeRectChanged(
     Math.abs(prev.right - next.right) >= 0.5 ||
     Math.abs(prev.bottom - next.bottom) >= 0.5
   )
-}
-
-/** Syncs texture and UV hit-rect uniforms onto a bio shader uniform bag. */
-export function syncBioTextureUniforms(
-  targetUniforms: THREE.ShaderMaterial['uniforms'],
-  texture: THREE.Texture | null,
-  linkUvRect: [number, number, number, number],
-  contentUvRect: [number, number, number, number],
-  socialRegions: SocialUvRegion[]
-): void {
-  targetUniforms.uMap.value = texture
-  ;(targetUniforms.uLinkUvRect.value as THREE.Vector4).set(
-    linkUvRect[0],
-    linkUvRect[1],
-    linkUvRect[2],
-    linkUvRect[3]
-  )
-  ;(targetUniforms.uContentUvRect.value as THREE.Vector4).set(
-    contentUvRect[0],
-    contentUvRect[1],
-    contentUvRect[2],
-    contentUvRect[3]
-  )
-  const r0 = socialRegions[0]?.uvRect ?? [0, 0, 0, 0]
-  const r1 = socialRegions[1]?.uvRect ?? [0, 0, 0, 0]
-  const r2 = socialRegions[2]?.uvRect ?? [0, 0, 0, 0]
-  ;(targetUniforms.uSocialUvRect0.value as THREE.Vector4).set(r0[0], r0[1], r0[2], r0[3])
-  ;(targetUniforms.uSocialUvRect1.value as THREE.Vector4).set(r1[0], r1[1], r1[2], r1[3])
-  ;(targetUniforms.uSocialUvRect2.value as THREE.Vector4).set(r2[0], r2[1], r2[2], r2[3])
-}
-
-/** Syncs theme colors, plane aspect, and tuner bio parameters onto a bio shader uniform bag. */
-export function syncBioParamUniforms(
-  targetUniforms: THREE.ShaderMaterial['uniforms'],
-  primaryHex: string,
-  highlightHex: string,
-  aspect: number,
-  params: AboutBioParams
-): void {
-  ;(targetUniforms.uPrimaryColor.value as THREE.Color).set(primaryHex)
-  ;(targetUniforms.uHighlightColor.value as THREE.Color).set(highlightHex)
-  targetUniforms.uAspect.value = aspect
-  targetUniforms.uSwellRadius.value = params.swellRadius
-  targetUniforms.uMaxBulge.value = params.swellBulge
-  targetUniforms.uRadialLensing.value = params.swellLensing
-  targetUniforms.uSwellRingOpacity.value = params.swellRingOpacity
-  targetUniforms.uSwellGlowOpacity.value = params.swellGlowOpacity
-  targetUniforms.uTextSharpness.value = params.textSharpness
 }

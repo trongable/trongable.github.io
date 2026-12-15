@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { GEOMETRY_MODES } from '@/features/topologies/config/geometryConfig'
-import { AngelContainerStyle, useAngelContainer } from '@/features/angel/AngelContainerContext'
+import { useAngelContainer } from '@/features/angel/AngelContainerContext'
+import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
 import {
   useDebugDistance,
   DistanceMetric,
@@ -36,6 +37,24 @@ type UseTunerBindingsInput = Pick<
   | 'cameraElevation'
   | 'onCameraElevationChange'
 >
+
+export function deriveTunerPalette(
+  customHexInput: string,
+  currentThemePrimary?: string,
+  currentThemeHighlight?: string
+): { activePrimaryHex: string; autoHighlightHex: string; contrastRatio: number } {
+  const normalizedInput = isValidHex(customHexInput) ? normalizeHex(customHexInput) : null
+  const activePrimaryHex = normalizedInput || currentThemePrimary || '#e2f872'
+  const autoHighlightHex = currentThemeHighlight || computeHighlightColor(activePrimaryHex)
+  const contrastRatio = getContrastRatio(autoHighlightHex, '#1c1b22')
+  return { activePrimaryHex, autoHighlightHex, contrastRatio }
+}
+
+export function getNextGeometryMode(activeMode: TunerProps['activeMode']) {
+  const currentIndex = GEOMETRY_MODES.findIndex((m) => m.id === activeMode)
+  const nextIndex = (currentIndex + 1) % GEOMETRY_MODES.length
+  return GEOMETRY_MODES[nextIndex].id
+}
 
 /**
  * Resolves Tuner local UI state (drawer open/tab, custom hex + WCAG contrast)
@@ -153,17 +172,15 @@ export function useTunerBindings({
     }
   }
 
-  const activePrimaryHex = isValidHex(customHexInput)
-    ? normalizeHex(customHexInput)!
-    : currentThemePrimary || '#e2f872'
-  const autoHighlightHex = currentThemeHighlight || computeHighlightColor(activePrimaryHex)
-  const contrastRatio = getContrastRatio(autoHighlightHex, '#1c1b22')
+  const { activePrimaryHex, autoHighlightHex, contrastRatio } = deriveTunerPalette(
+    customHexInput,
+    currentThemePrimary,
+    currentThemeHighlight
+  )
 
   const handleCycle = () => {
     if (!onModeChange) return
-    const currentIndex = GEOMETRY_MODES.findIndex((m) => m.id === activeMode)
-    const nextIndex = (currentIndex + 1) % GEOMETRY_MODES.length
-    onModeChange(GEOMETRY_MODES[nextIndex].id)
+    onModeChange(getNextGeometryMode(activeMode))
   }
 
   const currentMeta = GEOMETRY_MODES.find((m) => m.id === activeMode) || GEOMETRY_MODES[0]

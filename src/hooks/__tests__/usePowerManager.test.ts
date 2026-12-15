@@ -7,6 +7,8 @@ import {
 } from '../usePowerManager'
 
 describe('usePowerManager', () => {
+  const originalVisibilityDesc = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+
   beforeEach(() => {
     window.localStorage.clear()
     Object.defineProperty(document, 'visibilityState', {
@@ -17,6 +19,11 @@ describe('usePowerManager', () => {
   })
 
   afterEach(() => {
+    if (originalVisibilityDesc) {
+      Object.defineProperty(document, 'visibilityState', originalVisibilityDesc)
+    } else {
+      Reflect.deleteProperty(document, 'visibilityState')
+    }
     vi.restoreAllMocks()
   })
 

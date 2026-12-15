@@ -47,12 +47,21 @@ export function formatSignedDegrees(value: number | undefined, fallback: string)
   return `${value > 0 ? '+' : ''}${value.toFixed(0)}°`
 }
 
+export function updateCameraOrbitAngle(
+  current: CameraAngles | undefined,
+  patch: Partial<CameraAngles>
+): CameraAngles {
+  return {
+    ...(current ?? DEFAULT_CAMERA_ANGLES),
+    ...patch,
+  }
+}
+
 export function applyCameraOrbitPreset(
   current: CameraAngles | undefined,
   preset: Pick<CameraOrbitPreset, 'yaw' | 'pitch'>
 ): CameraAngles {
   return {
-    ...(current ?? { distance: 6.017 }),
     yaw: preset.yaw,
     pitch: preset.pitch,
     distance: current?.distance ?? 6.0,

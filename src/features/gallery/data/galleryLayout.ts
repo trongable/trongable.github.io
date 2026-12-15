@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GalleryItem, TierKind, RAW_GALLERY_DATA } from '@/features/gallery/data/galleryCatalog'
+import type { GalleryItem, TierKind } from '@/features/gallery/data/galleryCatalog'
 import {
   DEFAULT_GALLERY_CHAMBER_PARAMS,
   GalleryWallGridMode,
@@ -26,10 +26,15 @@ export function tierFactorForTier(tier: TierKind): number {
 }
 
 /**
- * Computes the vertical row multiplier for a gallery tier.
+ * Computes normalized spherical elevation angle in degrees for a tier multiplier and row spacing.
  */
-export function getTierFactor(tier: TierKind): number {
-  return tierFactorForTier(tier)
+function computeTierElevationDeg(tierFactor: number, rowSeparation: number): number {
+  // Normalize against default radius (5.5) so sphereRadius changes scale the chamber proportionally
+  const clampedRatio = Math.max(
+    -0.95,
+    Math.min(0.95, (tierFactor * rowSeparation) / DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius)
+  )
+  return THREE.MathUtils.radToDeg(Math.asin(clampedRatio))
 }
 
 /**
@@ -56,7 +61,6 @@ export function computePanelAzimuthDeg(
 export function computePanelSphericalAngles(
   item: Pick<GalleryItem, 'tier' | 'index' | 'indexInTier' | 'totalInTier'>,
   arcDegrees: number,
-  _sphereRadius: number,
   rowSeparation: number
 ): { azimuthDeg: number; elevationDeg: number } {
   const totalInTier = item.totalInTier ?? 9
@@ -65,13 +69,7 @@ export function computePanelSphericalAngles(
       ? item.indexInTier
       : (item.index - 1) % totalInTier
   const azimuthDeg = computePanelAzimuthDeg(indexInTier, totalInTier, arcDegrees)
-  const tierFactor = getTierFactor(item.tier)
-  // Normalize against default radius (5.5) so sphereRadius changes scale the chamber proportionally
-  const clampedRatio = Math.max(
-    -0.95,
-    Math.min(0.95, (tierFactor * rowSeparation) / DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius)
-  )
-  const elevationDeg = THREE.MathUtils.radToDeg(Math.asin(clampedRatio))
+  const elevationDeg = computeTierElevationDeg(tierFactorForTier(item.tier), rowSeparation)
   return { azimuthDeg, elevationDeg }
 }
 
@@ -128,13 +126,7 @@ export function layoutGalleryTiers(
 
     const indexInTier = remaining
     const totalInTier = chosen.count
-    const clampedRatio = Math.max(
-      -0.95,
-      Math.min(0.95, (chosen.factor * rowSeparation) / DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius)
-    )
-    const elevationDeg =
-      Math.round(THREE.MathUtils.radToDeg(Math.asin(clampedRatio)) * 100) / 100
-
+    const elevationDeg = Math.round(computeTierElevationDeg(chosen.factor, rowSeparation) * 100) / 100
     const azimuthDeg = computePanelAzimuthDeg(indexInTier, totalInTier, arcDegrees)
 
     return {
@@ -148,25 +140,6 @@ export function layoutGalleryTiers(
     }
   })
 }
-
-export const GALLERY_DATA: GalleryItem[] = layoutGalleryTiers(
-  RAW_GALLERY_DATA.map((item) => {
-    const isVideo = item.type === 'video'
-    // Photos use optimized 640px WebP thumbnails for 3D sphere texture; videos use YouTube thumbnail
-    const thumb = isVideo
-      ? item.imageUrl
-      : item.imageUrl.replace('/images/gallery/', '/images/gallery/thumbnails/').replace('.jpg', '.webp')
-
-    return {
-      ...item,
-      thumbnailUrl: thumb,
-      hqThumbnailUrl: item.hqImageUrl || item.imageUrl,
-    }
-  })
-)
-
-// Backward-compatible alias filtering strictly the videos
-export const VIDEOS_DATA: GalleryItem[] = GALLERY_DATA.filter((item) => item.type === 'video')
 
 /**
  * Randomizes gallery items across the spherical tiers on page load.
@@ -231,6 +204,25 @@ const WALL_COLS = 12
 const WALL_HALF_AZIM_DEG = 15
 const WALL_HALF_ELEV_DEG = 7.5
 
+function createWallSlotSpec(
+  itemIndex: number,
+  isOverflow: boolean,
+  row: number,
+  col: number,
+  rowElevations: readonly number[]
+): WallSlotSpec {
+  return {
+    itemIndex,
+    isOverflow,
+    row,
+    col,
+    azimuthDeg: -165 + col * 30,
+    elevationDeg: rowElevations[row],
+    cellHalfAzimDeg: WALL_HALF_AZIM_DEG,
+    cellHalfElevDeg: WALL_HALF_ELEV_DEG,
+  }
+}
+
 /**
  * Assigns resting gallery items to symmetrical Cerebro wall grid cells sorted by
  * elevation (top-to-bottom) and azimuth (left-to-right) so panels fly outward
@@ -241,7 +233,6 @@ export function computeWallSlots(
   items: Pick<GalleryItem, 'tier' | 'index' | 'indexInTier' | 'totalInTier'>[],
   wallGridMode: GalleryWallGridMode = '5x12',
   arcDegrees: number = DEFAULT_GALLERY_CHAMBER_PARAMS.arcDegrees,
-  sphereRadius: number = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius,
   rowSeparation: number = DEFAULT_GALLERY_CHAMBER_PARAMS.rowSeparation
 ): { primarySlots: WallSlotSpec[]; overflowSlots: WallSlotSpec[] } {
   const rowElevations = WALL_ROW_ELEVATIONS[wallGridMode]
@@ -258,7 +249,6 @@ export function computeWallSlots(
     const { azimuthDeg, elevationDeg } = computePanelSphericalAngles(
       item,
       arcDegrees,
-      sphereRadius,
       rowSeparation
     )
     return { idx, azimuthDeg, elevationDeg }
@@ -271,8 +261,7 @@ export function computeWallSlots(
   const basePerRow = Math.floor(cappedPrimaryCount / rowCount)
   const extraItems = cappedPrimaryCount % rowCount
 
-  // Track occupied (row, col) -> assigned itemIndex
-  const gridGrid: (number | null)[][] = Array.from({ length: rowCount }, () =>
+  const occupiedGrid: (number | null)[][] = Array.from({ length: rowCount }, () =>
     Array<number | null>(WALL_COLS).fill(null)
   )
 
@@ -301,17 +290,8 @@ export function computeWallSlots(
     for (let i = 0; i < rowSlice.length; i++) {
       const col = activeCols[i]
       const itemIdx = rowSlice[i].idx
-      gridGrid[row][col] = itemIdx
-      primarySlots[itemIdx] = {
-        itemIndex: itemIdx,
-        isOverflow: false,
-        row,
-        col,
-        azimuthDeg: -165 + col * 30,
-        elevationDeg: rowElevations[row],
-        cellHalfAzimDeg: WALL_HALF_AZIM_DEG,
-        cellHalfElevDeg: WALL_HALF_ELEV_DEG,
-      }
+      occupiedGrid[row][col] = itemIdx
+      primarySlots[itemIdx] = createWallSlotSpec(itemIdx, false, row, col, rowElevations)
     }
   }
 
@@ -321,16 +301,7 @@ export function computeWallSlots(
     const cellIdx = i % totalCells
     const row = Math.floor(cellIdx / WALL_COLS)
     const col = cellIdx % WALL_COLS
-    primarySlots[itemIdx] = {
-      itemIndex: itemIdx,
-      isOverflow: false,
-      row,
-      col,
-      azimuthDeg: -165 + col * 30,
-      elevationDeg: rowElevations[row],
-      cellHalfAzimDeg: WALL_HALF_AZIM_DEG,
-      cellHalfElevDeg: WALL_HALF_ELEV_DEG,
-    }
+    primarySlots[itemIdx] = createWallSlotSpec(itemIdx, false, row, col, rowElevations)
   }
 
   // Fill unoccupied cells in 6x12 mode with antipodal duplicate items
@@ -338,23 +309,14 @@ export function computeWallSlots(
     let overflowCounter = 0
     for (let row = 0; row < rowCount; row++) {
       for (let col = 0; col < WALL_COLS; col++) {
-        if (gridGrid[row][col] !== null) continue
+        if (occupiedGrid[row][col] !== null) continue
         const sourceRow = (row + Math.floor(rowCount / 2)) % rowCount
         const sourceCol = (col + WALL_COLS / 2) % WALL_COLS
         const donor =
-          gridGrid[sourceRow][sourceCol] ??
+          occupiedGrid[sourceRow][sourceCol] ??
           withAngles[(overflowCounter * 7) % withAngles.length].idx
         overflowCounter++
-        overflowSlots.push({
-          itemIndex: donor,
-          isOverflow: true,
-          row,
-          col,
-          azimuthDeg: -165 + col * 30,
-          elevationDeg: rowElevations[row],
-          cellHalfAzimDeg: WALL_HALF_AZIM_DEG,
-          cellHalfElevDeg: WALL_HALF_ELEV_DEG,
-        })
+        overflowSlots.push(createWallSlotSpec(donor, true, row, col, rowElevations))
       }
     }
   }

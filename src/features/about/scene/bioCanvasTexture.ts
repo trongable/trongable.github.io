@@ -1,265 +1,24 @@
 import * as THREE from 'three'
+import { ABOUT_SOCIAL_LINKS, BioParagraphSegment } from '@/features/about/data/aboutData'
 import {
-  ABOUT_SOCIAL_LINKS,
-  BioParagraphSegment,
-  SocialLinkSpec,
-} from '@/features/about/data/aboutData'
+  BioLayoutMode,
+  BioTextureLayout,
+  LAYOUT_METRICS,
+  SocialUvRegion,
+} from '@/features/about/data/bioLayoutMetrics'
+import { drawSocialGlyphAt } from '@/features/about/scene/bioSocialGlyphs'
+import { pixelRectToUvRect, wrapBioParagraphs } from '@/features/about/scene/bioTextLayout'
 
-export interface SocialUvRegion {
-  id: SocialLinkSpec['id']
-  url: string
-  uvRect: [number, number, number, number]
-}
-
-export interface BioTextureLayout {
-  texture: THREE.CanvasTexture | null
-  linkUvRect: [number, number, number, number]
-  contentUvRect: [number, number, number, number]
-  socialRegions: SocialUvRegion[]
-  aspect: number
-}
-
-interface PositionedWord {
-  text: string
-  x: number
-  y: number
-  width: number
-  isLink: boolean
-}
-
-interface LineEntry {
-  words: PositionedWord[]
-  y: number
-}
-
-export type BioLayoutMode = 'desktop' | 'mobile-portrait' | 'mobile-landscape'
-
-export interface LayoutMetrics {
-  baseWidth: number
-  baseHeight: number
-  targetWidth: number
-  fontSize: number
-  horizontalPad: number
-  iconSize: number
-  iconRowGap: number
-  iconSpacing: number
-}
-
-export const LAYOUT_METRICS: Record<BioLayoutMode, LayoutMetrics> = {
-  desktop: {
-    baseWidth: 1600,
-    baseHeight: 1080,
-    targetWidth: 2880,
-    fontSize: 36,
-    horizontalPad: 72,
-    iconSize: 82,
-    iconRowGap: 84,
-    iconSpacing: 195,
-  },
-  'mobile-portrait': {
-    baseWidth: 1080,
-    baseHeight: 1420,
-    targetWidth: 2160,
-    fontSize: 47,
-    horizontalPad: 32,
-    iconSize: 106,
-    iconRowGap: 92,
-    iconSpacing: 235,
-  },
-  'mobile-landscape': {
-    baseWidth: 1860,
-    baseHeight: 820,
-    targetWidth: 2880,
-    fontSize: 44,
-    horizontalPad: 36,
-    iconSize: 84,
-    iconRowGap: 68,
-    iconSpacing: 210,
-  },
-}
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-): void {
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.lineTo(x + w - r, y)
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r)
-  ctx.lineTo(x + w, y + h - r)
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
-  ctx.lineTo(x + r, y + h)
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r)
-  ctx.lineTo(x, y + r)
-  ctx.quadraticCurveTo(x, y, x + r, y)
-  ctx.closePath()
-}
-
-function drawSocialGlyphAt(
-  ctx: CanvasRenderingContext2D,
-  id: SocialLinkSpec['id'],
-  centerX: number,
-  centerY: number,
-  iconSize: number
-): void {
-  ctx.save()
-  ctx.translate(centerX - iconSize * 0.5, centerY - iconSize * 0.5)
-  ctx.scale(iconSize / 24, iconSize / 24)
-  ctx.strokeStyle = '#ffffff'
-  ctx.fillStyle = '#ffffff'
-  ctx.lineWidth = 1.65
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-
-  if (id === 'linkedin') {
-    drawRoundedRectPath(ctx, 3.5, 3.5, 17, 17, 3.5)
-    ctx.stroke()
-
-    ctx.beginPath()
-    ctx.arc(8.2, 8.3, 0.9, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.beginPath()
-    ctx.moveTo(8.2, 11.2)
-    ctx.lineTo(8.2, 16.5)
-    ctx.stroke()
-
-    ctx.beginPath()
-    ctx.moveTo(11.6, 16.5)
-    ctx.lineTo(11.6, 12.6)
-    ctx.quadraticCurveTo(13.7, 10.2, 15.8, 12.8)
-    ctx.lineTo(15.8, 16.5)
-    ctx.stroke()
-  } else if (id === 'instagram') {
-    drawRoundedRectPath(ctx, 3.5, 3.5, 17, 17, 4.8)
-    ctx.stroke()
-
-    ctx.beginPath()
-    ctx.arc(12, 12, 3.85, 0, Math.PI * 2)
-    ctx.stroke()
-
-    ctx.beginPath()
-    ctx.arc(17.1, 6.9, 0.9, 0, Math.PI * 2)
-    ctx.fill()
-  } else {
-    ctx.beginPath()
-    ctx.moveTo(9, 19)
-    ctx.quadraticCurveTo(4.2, 20.1, 2.2, 16.2)
-    ctx.moveTo(15, 21.5)
-    ctx.lineTo(15, 17.6)
-    ctx.quadraticCurveTo(15.0, 16.6, 14.6, 16.1)
-    ctx.quadraticCurveTo(19.8, 15.4, 20.8, 10.6)
-    ctx.quadraticCurveTo(21.1, 8.0, 19.6, 6.0)
-    ctx.quadraticCurveTo(20.1, 4.4, 19.5, 2.7)
-    ctx.quadraticCurveTo(18.0, 2.5, 16.0, 4.0)
-    ctx.quadraticCurveTo(12.5, 3.2, 9.0, 4.0)
-    ctx.quadraticCurveTo(7.0, 2.5, 5.5, 2.7)
-    ctx.quadraticCurveTo(4.9, 4.4, 5.4, 6.0)
-    ctx.quadraticCurveTo(3.9, 8.0, 4.2, 10.6)
-    ctx.quadraticCurveTo(5.2, 15.4, 10.2, 16.1)
-    ctx.quadraticCurveTo(9.8, 16.6, 9.8, 17.6)
-    ctx.lineTo(9.8, 21.5)
-    ctx.stroke()
+function createEmptyBioLayout(
+  fallbackRect: [number, number, number, number],
+  fallbackSocials: SocialUvRegion[]
+): BioTextureLayout {
+  return {
+    texture: null,
+    linkUvRect: fallbackRect,
+    contentUvRect: fallbackRect,
+    socialRegions: fallbackSocials,
   }
-
-  ctx.restore()
-}
-
-function wrapBioParagraphs(
-  ctx: CanvasRenderingContext2D,
-  paragraphs: BioParagraphSegment[][],
-  canvasWidth: number,
-  maxLineWidth: number,
-  lineHeight: number,
-  paragraphGap: number
-): { lines: LineEntry[]; cursorY: number } {
-  const lines: LineEntry[] = []
-  let cursorY = 0
-
-  paragraphs.forEach((segments, pIdx) => {
-    const tokens: { text: string; isLink: boolean }[] = []
-    segments.forEach((seg) => {
-      const isLink = Boolean(seg.href)
-      if (isLink) {
-        tokens.push({ text: seg.text, isLink: true })
-      } else {
-        const parts = seg.text.split(/(\s+)/)
-        for (const part of parts) {
-          if (part.length > 0) {
-            tokens.push({ text: part, isLink: false })
-          }
-        }
-      }
-    })
-
-    let currentLine: { text: string; width: number; isLink: boolean }[] = []
-    let currentWidth = 0
-
-    const flushLine = () => {
-      while (currentLine.length > 0 && /^\s+$/.test(currentLine[currentLine.length - 1].text)) {
-        const popped = currentLine.pop()!
-        currentWidth -= popped.width
-      }
-      if (currentLine.length > 0) {
-        let x = (canvasWidth - currentWidth) * 0.5
-        const positioned: PositionedWord[] = currentLine.map((w) => {
-          const entry: PositionedWord = {
-            text: w.text,
-            x,
-            y: cursorY,
-            width: w.width,
-            isLink: w.isLink,
-          }
-          x += w.width
-          return entry
-        })
-        lines.push({ words: positioned, y: cursorY })
-        cursorY += lineHeight
-      }
-      currentLine = []
-      currentWidth = 0
-    }
-
-    for (const tok of tokens) {
-      const isSpace = /^\s+$/.test(tok.text)
-      if (isSpace && currentLine.length === 0) continue
-
-      const w = ctx.measureText(tok.text).width
-      if (!isSpace && currentLine.length > 0 && currentWidth + w > maxLineWidth) {
-        flushLine()
-      }
-      if (isSpace && currentLine.length === 0) continue
-      currentLine.push({ text: tok.text, width: w, isLink: tok.isLink })
-      currentWidth += w
-    }
-    flushLine()
-
-    if (pIdx < paragraphs.length - 1) {
-      cursorY += paragraphGap
-    }
-  })
-
-  return { lines, cursorY }
-}
-
-function pixelRectToUvRect(
-  minX: number,
-  minY: number,
-  maxX: number,
-  maxY: number,
-  width: number,
-  height: number
-): [number, number, number, number] {
-  return [
-    THREE.MathUtils.clamp(minX / width, 0, 1),
-    THREE.MathUtils.clamp(1 - maxY / height, 0, 1),
-    THREE.MathUtils.clamp(maxX / width, 0, 1),
-    THREE.MathUtils.clamp(1 - minY / height, 0, 1),
-  ]
 }
 
 /**
@@ -276,7 +35,6 @@ export function buildBioCanvasTexture(
   const width = Math.min(m.targetWidth, Math.max(m.baseWidth, maxTextureSize))
   const scale = width / m.baseWidth
   const height = Math.round(m.baseHeight * scale)
-  const aspect = width / height
   const fallbackRect: [number, number, number, number] = [0, 0, 0, 0]
   const fallbackSocials: SocialUvRegion[] = ABOUT_SOCIAL_LINKS.map((link) => ({
     id: link.id,
@@ -285,13 +43,7 @@ export function buildBioCanvasTexture(
   }))
 
   if (typeof document === 'undefined') {
-    return {
-      texture: null,
-      linkUvRect: fallbackRect,
-      contentUvRect: fallbackRect,
-      socialRegions: fallbackSocials,
-      aspect,
-    }
+    return createEmptyBioLayout(fallbackRect, fallbackSocials)
   }
 
   const canvas = document.createElement('canvas')
@@ -299,13 +51,7 @@ export function buildBioCanvasTexture(
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) {
-    return {
-      texture: null,
-      linkUvRect: fallbackRect,
-      contentUvRect: fallbackRect,
-      socialRegions: fallbackSocials,
-      aspect,
-    }
+    return createEmptyBioLayout(fallbackRect, fallbackSocials)
   }
 
   ctx.clearRect(0, 0, width, height)
@@ -321,7 +67,7 @@ export function buildBioCanvasTexture(
   ctx.textAlign = 'left'
 
   const { lines, cursorY } = wrapBioParagraphs(
-    ctx,
+    (text) => ctx.measureText(text).width,
     paragraphs,
     width,
     maxLineWidth,
@@ -420,5 +166,5 @@ export function buildBioCanvasTexture(
   texture.magFilter = THREE.LinearFilter
   texture.needsUpdate = true
 
-  return { texture, linkUvRect, contentUvRect, socialRegions, aspect }
+  return { texture, linkUvRect, contentUvRect, socialRegions }
 }

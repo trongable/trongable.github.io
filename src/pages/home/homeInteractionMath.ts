@@ -20,3 +20,8 @@ export function computeSpinAngleDelta(deltaPx: number, minDim: number): number {
 export function computeWheelZoomScale(currentScale: number, dy: number): number {
   return clampHomeZoom(currentScale * Math.exp(-dy * 0.004))
 }
+
+export function clampInertialWheelVelocity(deltaAngle: number, dt: number): number {
+  const clampedDt = Math.min(Math.max(dt, 0.016), 0.1)
+  return Math.max(-6, Math.min(6, (deltaAngle / clampedDt) * 0.35))
+}

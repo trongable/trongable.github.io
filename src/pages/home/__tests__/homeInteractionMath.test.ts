@@ -6,6 +6,7 @@ import {
   computeSpinAngleDelta,
   computeTrackballMinDim,
   computeWheelZoomScale,
+  clampInertialWheelVelocity,
 } from '@/pages/home/homeInteractionMath'
 
 describe('homeInteractionMath', () => {
@@ -21,5 +22,11 @@ describe('homeInteractionMath', () => {
     expect(computeSpinAngleDelta(160, 320)).toBeCloseTo(Math.PI * 0.7, 5)
     expect(computeWheelZoomScale(1.0, -250)).toBeLessThanOrEqual(HOME_ZOOM_MAX)
     expect(computeWheelZoomScale(1.0, 250)).toBeGreaterThanOrEqual(HOME_ZOOM_MIN)
+  })
+
+  it('clamps inertial wheel velocity across dt floor and [-6, 6] bounds', () => {
+    expect(clampInertialWheelVelocity(0.032, 0.001)).toBeCloseTo(0.7, 5)
+    expect(clampInertialWheelVelocity(5, 0.05)).toBe(6)
+    expect(clampInertialWheelVelocity(-5, 0.2)).toBe(-6)
   })
 })

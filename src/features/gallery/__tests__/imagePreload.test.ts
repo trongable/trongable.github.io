@@ -1,19 +1,18 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   preloadAndDecodeImage,
   isImageDecoded,
   clearImagePreloadCache,
-} from '../imagePreload'
+} from '@/features/gallery/imagePreload'
 
 describe('imagePreload utility', () => {
-  const originalImage = globalThis.Image
-
   beforeEach(() => {
     clearImagePreloadCache()
   })
 
   afterEach(() => {
-    globalThis.Image = originalImage
+    vi.unstubAllGlobals()
     clearImagePreloadCache()
   })
 
@@ -33,7 +32,7 @@ describe('imagePreload utility', () => {
       decode = mockDecode
     }
 
-    globalThis.Image = MockImageWithDecode as any
+    vi.stubGlobal('Image', MockImageWithDecode)
 
     const testUrl = '/images/gallery/bison-hillside.jpg'
     expect(isImageDecoded(testUrl)).toBe(false)
@@ -56,7 +55,7 @@ describe('imagePreload utility', () => {
       decode = mockDecode
     }
 
-    globalThis.Image = MockFailingImage as any
+    vi.stubGlobal('Image', MockFailingImage)
 
     const testUrl = '/images/gallery/failing-image.jpg'
     await expect(preloadAndDecodeImage(testUrl)).resolves.not.toThrow()
@@ -81,7 +80,7 @@ describe('imagePreload utility', () => {
       }
     }
 
-    globalThis.Image = MockLegacyImage as any
+    vi.stubGlobal('Image', MockLegacyImage)
 
     const testUrl = '/images/gallery/legacy-image.jpg'
     await preloadAndDecodeImage(testUrl)
@@ -95,7 +94,7 @@ describe('imagePreload utility', () => {
       src = ''
       decode = mockDecode
     }
-    globalThis.Image = MockImage as any
+    vi.stubGlobal('Image', MockImage)
 
     const testUrl = '/images/gallery/test-clear.jpg'
     await preloadAndDecodeImage(testUrl)

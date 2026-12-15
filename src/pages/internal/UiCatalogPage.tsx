@@ -1,7 +1,8 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useRouter } from '@/routes/Router'
 import { useTheme, THEME_IDS, THEME_PALETTES } from '@/context/ThemeContext'
-import { useAngelContainer, ANGEL_CONTAINER_STYLES } from '@/features/angel/AngelContainerContext'
+import { useAngelContainer } from '@/features/angel/AngelContainerContext'
+import { ANGEL_CONTAINER_STYLES } from '@/features/angel/angelContainerMeta'
 import { usePowerManager } from '@/hooks/usePowerManager'
 import { SceneContainer } from '@/features/scene/SceneContainer'
 import { GeometryDispatcher } from '@/features/topologies/GeometryDispatcher'
@@ -17,6 +18,54 @@ import { TunerSlider, TunerCheckbox, TunerStyleGrid } from '@/features/tuner/Tun
 import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
 import { getContrastRatio, isValidHex, normalizeHex } from '@/utils/colorUtils'
+
+interface CatalogPillOption<T extends string> {
+  id: T
+  label: string
+  swatchColor?: string
+}
+
+function CatalogPillSelector<T extends string>({
+  options,
+  activeId,
+  onSelect,
+  className = 'flex flex-wrap gap-2',
+  buttonPadding = 'px-3 py-1.5 text-xs',
+}: {
+  options: readonly CatalogPillOption<T>[]
+  activeId: string
+  onSelect: (id: T) => void
+  className?: string
+  buttonPadding?: string
+}) {
+  return (
+    <div className={className}>
+      {options.map((opt) => {
+        const isActive = activeId === opt.id
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onSelect(opt.id)}
+            className={`${opt.swatchColor ? 'flex items-center gap-2 ' : ''}rounded border ${buttonPadding} font-mono cursor-pointer transition-colors ${
+              isActive
+                ? 'border-neutral-300 bg-neutral-800 text-neutral-100'
+                : 'border-neutral-800 text-neutral-400 hover:border-neutral-600'
+            }`}
+          >
+            {opt.swatchColor && (
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: opt.swatchColor }}
+              />
+            )}
+            {opt.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 /**
  * Internal UI Catalog page (`/ui-catalog`), accessible exclusively via the
@@ -36,8 +85,17 @@ export const UiCatalogPage: React.FC = () => {
   const [previewMode, setPreviewMode] = useState<GeometryMode>('halo')
   const [isPreviewPaused, setIsPreviewPaused] = useState(false)
   const [isGlitchPreviewActive, setIsGlitchPreviewActive] = useState(false)
+  const glitchTimerRef = useRef<number | null>(null)
 
   const contrast = getContrastRatio(currentTheme.highlight, '#1c1b22')
+
+  useEffect(() => {
+    return () => {
+      if (glitchTimerRef.current !== null) {
+        window.clearTimeout(glitchTimerRef.current)
+      }
+    }
+  }, [])
 
   const handleHexChange = (val: string) => {
     setHexInput(val)
@@ -49,8 +107,19 @@ export const UiCatalogPage: React.FC = () => {
 
   const triggerGlitchPreview = () => {
     setIsGlitchPreviewActive(true)
-    window.setTimeout(() => setIsGlitchPreviewActive(false), 600)
+    if (glitchTimerRef.current !== null) {
+      window.clearTimeout(glitchTimerRef.current)
+    }
+    glitchTimerRef.current = window.setTimeout(() => {
+      glitchTimerRef.current = null
+      setIsGlitchPreviewActive(false)
+    }, 600)
   }
+
+  const themePillOptions = THEME_IDS.flatMap((id) => {
+    const palette = THEME_PALETTES[id]
+    return palette ? [{ id, label: id, swatchColor: palette.primary }] : []
+  })
 
   return (
     <main
@@ -84,34 +153,15 @@ export const UiCatalogPage: React.FC = () => {
             1. Theme Tokens & Palettes
           </h2>
           <div className="rounded-lg border border-neutral-800 bg-[#19191d] p-5 space-y-4">
-            <div className="flex flex-wrap gap-2">
-              {THEME_IDS.map((id) => {
+            <CatalogPillSelector
+              options={themePillOptions}
+              activeId={currentTheme.id}
+              onSelect={(id) => {
+                setTheme(id)
                 const palette = THEME_PALETTES[id]
-                if (!palette) return null
-                const isActive = currentTheme.id === id
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setTheme(id)
-                      setHexInput(palette.primary)
-                    }}
-                    className={`flex items-center gap-2 rounded border px-3 py-1.5 font-mono text-xs cursor-pointer transition-colors ${
-                      isActive
-                        ? 'border-neutral-300 bg-neutral-800 text-neutral-100'
-                        : 'border-neutral-800 text-neutral-400 hover:border-neutral-600'
-                    }`}
-                  >
-                    <span
-                      className="inline-block h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: palette.primary }}
-                    />
-                    {id}
-                  </button>
-                )
-              })}
-            </div>
+                if (palette) setHexInput(palette.primary)
+              }}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-neutral-800 text-xs font-mono">
               <div>
@@ -218,22 +268,13 @@ export const UiCatalogPage: React.FC = () => {
           </h2>
           <div className="rounded-lg border border-neutral-800 bg-[#19191d] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
-              <div className="flex flex-wrap gap-1.5">
-                {GEOMETRY_MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setPreviewMode(m.id)}
-                    className={`rounded border px-2.5 py-1 cursor-pointer ${
-                      previewMode === m.id
-                        ? 'border-neutral-300 bg-neutral-800 text-neutral-100'
-                        : 'border-neutral-800 text-neutral-400 hover:border-neutral-600'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+              <CatalogPillSelector
+                options={GEOMETRY_MODES}
+                activeId={previewMode}
+                onSelect={setPreviewMode}
+                className="flex flex-wrap gap-1.5"
+                buttonPadding="px-2.5 py-1"
+              />
               <button
                 type="button"
                 onClick={() => setIsPreviewPaused((p) => !p)}
@@ -243,22 +284,13 @@ export const UiCatalogPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
-              {ANGEL_CONTAINER_STYLES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setContainerStyle(s.id)}
-                  className={`rounded border px-2 py-1 cursor-pointer ${
-                    containerStyle === s.id
-                      ? 'border-neutral-300 bg-neutral-800 text-neutral-100'
-                      : 'border-neutral-800 text-neutral-400 hover:border-neutral-600'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+            <CatalogPillSelector
+              options={ANGEL_CONTAINER_STYLES}
+              activeId={containerStyle}
+              onSelect={setContainerStyle}
+              className="flex flex-wrap gap-1.5 text-[11px]"
+              buttonPadding="px-2 py-1"
+            />
 
             <div className="relative h-72 w-full overflow-hidden rounded border border-neutral-800 bg-[#111114]">
               <SceneContainer

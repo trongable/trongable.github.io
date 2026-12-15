@@ -176,3 +176,13 @@ export function stepPovAutoCenterYaw(
   const followAlpha = 1 - Math.exp(-followRate * dt)
   orbit.targetYaw += yawDiff * followAlpha
 }
+
+/**
+ * Maps a projected NDC Y coordinate (`[-1, 1]`) for the distant floor cutoff into
+ * a clamped screen-height percentage from the top edge (`[12, 75]`) rounded to 0.1%.
+ */
+export function clampSkyHorizonPercent(ndcY: number): number {
+  const raw = Math.round((0.5 - ndcY * 0.5) * 1000) / 10
+  return Math.max(12, Math.min(75, raw))
+}
+

@@ -3,13 +3,17 @@
  * Delegates skatepark/force resolution and collision/roll solving to pure zero-alloc solvers.
  */
 import type { MarbleSpec } from '@/features/marbles/data/marblesData'
-import type { FloorLensMode } from '@/features/marbles/data/marblesTunerConfig'
 import {
-  AcceleratorPadSpec,
-  RampSpec,
+  MarbleBodyState,
+  MarblePhysicsOptions,
+  RampContactBuffer,
+  ResolvedStepConfig,
+  wakeMarbleBody,
+} from '@/features/marbles/math/marblePhysicsTypes'
+import {
   SKATEPARK_ARENA_MAX_Z,
   SKATEPARK_ARENA_MIN_Z,
-} from '@/features/marbles/math/marbleSkatepark'
+} from '@/features/marbles/math/marbleSkateparkTypes'
 import {
   DEFAULT_FLOOR_GRAVITY_WELL_STRENGTH,
   SphereFloorContact,
@@ -18,19 +22,19 @@ import {
   resolveFloorLensSign,
 } from '@/features/marbles/math/marbleFloorSurface'
 import {
-  RAMP_CONTACT_SCRATCH,
   applyAcceleratorPads,
   applyCursorGravityWell,
   resolveFloorContactAndDrive,
-  resolveRampSurfaceAndWalls,
-  wakeMarbleBody,
-} from '@/features/marbles/math/marbleSkateparkSolver'
+} from '@/features/marbles/math/marbleFloorForces'
+import { resolveRampSurfaceAndWalls } from '@/features/marbles/math/marbleRampSolver'
 import {
   clampBodyToBounds,
-  coupleMarbleRolls,
   resolveSpherePair,
-  updateSleepLatch,
 } from '@/features/marbles/math/marbleCollisionSolver'
+import {
+  coupleMarbleRolls,
+  updateSleepLatch,
+} from '@/features/marbles/math/marbleRollAndSleep'
 
 export const MARBLE_FLOOR_Y = -1.75
 export const MARBLE_GRAVITY = -9.8
@@ -39,85 +43,6 @@ export const MARBLE_BACK_STOP_Z = -9.5
 export const MARBLE_PILE_START_Z = 0.15
 export const MARBLE_LANE_HALF_WIDTH = 4.2
 export const MARBLE_PILE_HALF_WIDTH = 2.9
-
-export interface MarbleBodyState {
-  id: string
-  x: number
-  y: number
-  z: number
-  prevX: number
-  prevY: number
-  prevZ: number
-  vx: number
-  vy: number
-  vz: number
-  radius: number
-  restitution: number
-  forwardSpeed: number
-  lateralDrift: number
-  rotX: number
-  rotY: number
-  rotZ: number
-  qx: number
-  qy: number
-  qz: number
-  qw: number
-  spinX: number
-  spinZ: number
-  hasJoinedPile: boolean
-  isSleeping: boolean
-  sleepTimer: number
-}
-
-export interface MarblePhysicsOptions {
-  floorY?: number
-  laneHalfWidth?: number
-  gravity?: number
-  restitutionScale?: number
-  pileStopZ?: number
-  tiltAccelX?: number
-  tiltAccelZ?: number
-  shakeImpulseY?: number
-  cursorWorldX?: number
-  cursorWorldZ?: number
-  cursorActive?: boolean
-  gravityWellStrength?: number
-  gravityWellRadius?: number
-  gravityWellSign?: number // +1 attract (concave), -1 repel (convex)
-  floorLensMode?: FloorLensMode
-  floorLensStrength?: number
-  floorLensIntensity?: number
-  floorLensSign?: number // -1 concave dip, +1 convex hill, 0 off
-  mayhemMode?: boolean
-  ramps?: RampSpec[]
-  acceleratorPads?: AcceleratorPadSpec[]
-}
-
-export interface ResolvedStepConfig {
-  floorY: number
-  laneHalfWidth: number
-  pileHalfWidth: number
-  gravity: number
-  restitutionRatio: number
-  pileStartZ: number
-  tiltAccelX: number
-  tiltAccelZ: number
-  shakeImpulseY: number
-  hasActiveTilt: boolean
-  cursorWorldX: number
-  cursorWorldZ: number
-  gravityWellStrength: number
-  gravityWellRadius: number
-  gravityWellSign: number
-  hasActiveWell: boolean
-  floorLensAmp: number
-  hasActiveFloorLens: boolean
-  mayhemMode: boolean
-  effectiveFrontStopZ: number
-  effectiveBackStopZ: number
-  ramps: RampSpec[] | undefined
-  acceleratorPads: AcceleratorPadSpec[] | undefined
-}
 
 const STEP_CFG: ResolvedStepConfig = {
   floorY: MARBLE_FLOOR_Y,
@@ -151,6 +76,13 @@ const SURFACE_CONTACT_SCRATCH: SphereFloorContact = {
   ny: 1,
   nz: 0,
   gaussian: 0,
+}
+
+const RAMP_CONTACT_SCRATCH: RampContactBuffer = {
+  nx: [],
+  ny: [],
+  nz: [],
+  hasContact: [],
 }
 
 /**
@@ -402,7 +334,7 @@ export function stepMarblePhysics(
       }
 
       if (cfg.mayhemMode && cfg.ramps && cfg.ramps.length > 0) {
-        resolveRampSurfaceAndWalls(b, i, subDt, cfg, cfg.ramps, true)
+        resolveRampSurfaceAndWalls(b, i, subDt, cfg, cfg.ramps, RAMP_CONTACT_SCRATCH, true)
       } else {
         RAMP_CONTACT_SCRATCH.hasContact[i] = false
       }
@@ -429,13 +361,13 @@ export function stepMarblePhysics(
     // Re-enforce solid ramp surfaces/walls & arena bounds after pairwise impulses
     if (cfg.mayhemMode && cfg.ramps && cfg.ramps.length > 0) {
       for (let i = 0; i < len; i++) {
-        resolveRampSurfaceAndWalls(bodies[i], i, subDt, cfg, cfg.ramps, false)
+        resolveRampSurfaceAndWalls(bodies[i], i, subDt, cfg, cfg.ramps, RAMP_CONTACT_SCRATCH, false)
         clampBodyToBounds(bodies[i], cfg)
       }
     }
 
     // Exact world-axis quaternion rolling from net displacement (zero slow-speed deadzone)
-    coupleMarbleRolls(bodies, subDt, cfg)
+    coupleMarbleRolls(bodies, subDt, cfg, RAMP_CONTACT_SCRATCH)
   }
 
   // Sleep latch: once a marble in the pile stays calm for SLEEP_SETTLE_SECONDS, lock it still

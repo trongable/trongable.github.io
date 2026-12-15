@@ -71,7 +71,14 @@ export const TunerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [toggleTuner, setIsTunerVisible])
 
   const value = useMemo(
-    () => ({ isTunerVisible, setIsTunerVisible, toggleTuner, isTerminalOpen, setIsTerminalOpen }),
+    () => ({
+      isTunerVisible,
+      setIsTunerVisible,
+      toggleTuner,
+      isTerminalOpen,
+      setIsTerminalOpen,
+      isStandAlone: false,
+    }),
     [isTunerVisible, setIsTunerVisible, toggleTuner, isTerminalOpen]
   )
 

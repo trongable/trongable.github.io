@@ -4,6 +4,7 @@ import {
   getTwoPointerDistance,
   normalizeWheelDelta,
 } from '@/utils/gestureUtils'
+import { isInsideTunerOverlay } from '@/utils/domInteraction'
 
 export interface UseMarblesPinchGestureOptions {
   containerRef: React.RefObject<HTMLDivElement | null>
@@ -80,8 +81,7 @@ export function useMarblesPinchGesture({
 
     const handleWheel = (e: WheelEvent) => {
       if (isPausedRef.current || isDisabledRef.current) return
-      const target = e.target as HTMLElement | null
-      if (target?.closest('[data-testid="geometry-tuner"]')) return
+      if (isInsideTunerOverlay(e.target)) return
 
       e.preventDefault()
       const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, window.innerHeight)

@@ -7,14 +7,16 @@ import {
   CurvedPanelGeometries,
 } from '@/features/gallery/chamber/panelGeometry'
 import {
+  FLIGHT_DISTANCE,
   computeFullScreenPanelScale,
   computePanelSurfaceBlur,
   TitleFlightTarget,
 } from '@/features/gallery/chamber/panelLayoutMath'
-import type { TroikaTextHandle } from '@/utils/webglUtils'
+import { CHAMBER_FOV_DEG } from '@/features/gallery/data/galleryLayout'
+import type { TroikaTextHandle } from '@/utils/troikaText'
+import type { PanelScreenUniforms } from '@/features/gallery/chamber/panelShader'
 import {
   PanelMaterialRefs,
-  PanelScreenUniforms,
   SyncPanelMaterialsOptions,
   SyncPanelMaterialsResult,
   SyncPanelTitleFlightOptions,
@@ -22,11 +24,33 @@ import {
   syncPanelMaterialsAndUniforms,
   syncPanelTitleFlight,
 } from '@/features/gallery/chamber/panelMotionStages'
-import type { MediaKind } from '@/features/gallery/data/galleryData'
+import type { MediaKind } from '@/features/gallery/data/galleryCatalog'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 
 const INTRO_DURATION_SEC = 0.40
 const TV_BLINK_DURATION_SEC = 0.44
+
+export interface PanelSceneRefs {
+  groupRef: React.RefObject<THREE.Group | null>
+  titleGroupRef: React.RefObject<THREE.Group | null>
+  backingMatRef: React.RefObject<THREE.MeshBasicMaterial | null>
+  borderMatRef: React.RefObject<THREE.LineBasicMaterial | null>
+  reticleMatRef: React.RefObject<THREE.LineBasicMaterial | null>
+  screenMatRef: React.RefObject<THREE.ShaderMaterial | null>
+  playRingMatRef: React.RefObject<THREE.LineBasicMaterial | null>
+  playTriMatRef: React.RefObject<THREE.LineBasicMaterial | null>
+  textRef: React.RefObject<TroikaTextHandle | null>
+  screenUniforms: PanelScreenUniforms
+}
+
+export interface PanelWallMotionSpec {
+  isWallMode: boolean
+  row: number
+  col: number
+  position: THREE.Vector3
+  quaternion: THREE.Quaternion
+  coverUvScale: { x: number; y: number }
+}
 
 interface UsePanelMotionOptions {
   itemIndex: number
@@ -37,12 +61,7 @@ interface UsePanelMotionOptions {
   sphereRadius: number
   initialPosition: THREE.Vector3
   initialQuaternion: THREE.Quaternion
-  isWallMode: boolean
-  wallRow: number
-  wallCol: number
-  wallPosition: THREE.Vector3
-  wallQuaternion: THREE.Quaternion
-  coverUvScale: { x: number; y: number }
+  wall: PanelWallMotionSpec
   panelGeos: CurvedPanelGeometries
   isDimmed: boolean
   isSelected: boolean
@@ -58,16 +77,7 @@ interface UsePanelMotionOptions {
   transitSpeed: number
   themeColorHex: string
   highlightColorHex: string
-  groupRef: React.RefObject<THREE.Group | null>
-  titleGroupRef: React.RefObject<THREE.Group | null>
-  backingMatRef: React.RefObject<THREE.MeshBasicMaterial | null>
-  borderMatRef: React.RefObject<THREE.LineBasicMaterial | null>
-  reticleMatRef: React.RefObject<THREE.LineBasicMaterial | null>
-  screenMatRef: React.RefObject<THREE.ShaderMaterial | null>
-  playRingMatRef: React.RefObject<THREE.LineBasicMaterial | null>
-  playTriMatRef: React.RefObject<THREE.LineBasicMaterial | null>
-  textRef: React.RefObject<TroikaTextHandle | null>
-  screenUniforms: PanelScreenUniforms
+  refs: PanelSceneRefs
 }
 
 /**
@@ -85,12 +95,7 @@ export function usePanelMotion({
   sphereRadius,
   initialPosition,
   initialQuaternion,
-  isWallMode,
-  wallRow,
-  wallCol,
-  wallPosition,
-  wallQuaternion,
-  coverUvScale,
+  wall,
   panelGeos,
   isDimmed,
   isSelected,
@@ -106,17 +111,21 @@ export function usePanelMotion({
   transitSpeed,
   themeColorHex,
   highlightColorHex,
-  groupRef,
-  titleGroupRef,
-  backingMatRef,
-  borderMatRef,
-  reticleMatRef,
-  screenMatRef,
-  playRingMatRef,
-  playTriMatRef,
-  textRef,
-  screenUniforms,
+  refs,
 }: UsePanelMotionOptions): { mountPosition: THREE.Vector3 } {
+  const { isWallMode, row: wallRow, col: wallCol, position: wallPosition, quaternion: wallQuaternion, coverUvScale } = wall
+  const {
+    groupRef,
+    titleGroupRef,
+    backingMatRef,
+    borderMatRef,
+    reticleMatRef,
+    screenMatRef,
+    playRingMatRef,
+    playTriMatRef,
+    textRef,
+    screenUniforms,
+  } = refs
   const flightProgress = useRef(0)
   const wallProgress = useRef(0)
   const hoverScaleRef = useRef(1.0)
@@ -190,7 +199,7 @@ export function usePanelMotion({
   }).current
   const scratchTitleFlightOpts = useRef<SyncPanelTitleFlightOptions>({
     fp: 0,
-    fovDeg: 46,
+    fovDeg: CHAMBER_FOV_DEG,
     camAspect: 1,
     panelWidth,
     panelHeight,
@@ -296,13 +305,13 @@ export function usePanelMotion({
     }
 
     const persCam = camera as THREE.PerspectiveCamera
-    const fovDeg = persCam.fov || 46
+    const fovDeg = persCam.fov || CHAMBER_FOV_DEG
     const camAspect = persCam.aspect || (viewport ? viewport.aspect : 16 / 9)
 
     if (group.position && group.quaternion && group.scale) {
       scratchRestOrWallQuat.slerpQuaternions(initialQuaternion, wallQuaternion, wallFactor)
       if (fp > 0.001) {
-        scratchCenterPos.set(0, 0, -2.15).applyMatrix4(camera.matrixWorld)
+        scratchCenterPos.set(0, 0, -FLIGHT_DISTANCE).applyMatrix4(camera.matrixWorld)
         group.position.lerpVectors(scratchScatterPos, scratchCenterPos, fp)
         group.quaternion.slerpQuaternions(scratchRestOrWallQuat, camera.quaternion, fp)
       } else {

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react'
 
 export type RoutePath = '/' | '/about' | '/marbles' | '/more' | '/angel' | '/gallery' | '/ui-catalog'
 
@@ -82,7 +82,7 @@ export const RouterProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     }
   }, [])
 
-  const navigate = (path: string) => {
+  const navigate = useCallback((path: string) => {
     if (path.startsWith('http://') || path.startsWith('https://')) {
       window.open(path, '_blank', 'noopener,noreferrer')
       return
@@ -92,17 +92,20 @@ export const RouterProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     window.location.hash = `#${path.startsWith('/') ? path : `/${path}`}`
     setLocationState(parseLocation())
     window.scrollTo(0, 0)
-  }
+  }, [])
+
+  const value = useMemo(
+    () => ({
+      currentPath: locationState.currentPath,
+      search: locationState.search,
+      queryParams: locationState.queryParams,
+      navigate,
+    }),
+    [locationState.currentPath, locationState.search, locationState.queryParams, navigate]
+  )
 
   return (
-    <RouterContext.Provider
-      value={{
-        currentPath: locationState.currentPath,
-        search: locationState.search,
-        queryParams: locationState.queryParams,
-        navigate,
-      }}
-    >
+    <RouterContext.Provider value={value}>
       {children}
     </RouterContext.Provider>
   )

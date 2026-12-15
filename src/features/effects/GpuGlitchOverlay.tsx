@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   GLITCH_MEMORY_IMAGES,
   GlitchFrame,
@@ -29,6 +29,81 @@ export interface GpuGlitchOverlayProps {
   /** Cuts out an orthogonal viewport-percent rectangle (e.g. text & icons region). */
   excludeRectPercent?: SkyExcludeRect | null
 }
+
+interface GlitchFrameLayersProps {
+  frame: GlitchFrame
+  activeImage: string | null
+  primaryColor: string
+}
+
+const GlitchFrameLayers: React.FC<GlitchFrameLayersProps> = ({
+  frame,
+  activeImage,
+  primaryColor,
+}) => (
+  <>
+    {activeImage && (
+      <div
+        data-testid="glitch-memory-image"
+        className="absolute inset-0 pointer-events-none overflow-hidden select-none"
+        style={{
+          opacity: 0.16 + (Math.abs(frame.screenShiftX) % 5) * 0.025,
+          mixBlendMode: 'difference',
+          filter: 'grayscale(100%) contrast(150%) brightness(75%)',
+          transform: `translateX(${frame.screenShiftX * 1.5}px) scale(1.03)`,
+        }}
+        aria-hidden="true"
+      >
+        <img
+          src={activeImage}
+          alt=""
+          className="w-full h-full object-cover"
+          loading="eager"
+        />
+      </div>
+    )}
+
+    {frame.showInversionFlash && (
+      <div
+        className="absolute inset-0"
+        style={{ backgroundColor: primaryColor, mixBlendMode: 'difference', opacity: 0.65 }}
+      />
+    )}
+
+    {frame.slices.map((slice) => (
+      <div
+        key={slice.id}
+        className="absolute left-0 right-0 border-y border-cyan-400/40"
+        style={{
+          top: slice.top,
+          height: slice.height,
+          background: slice.background,
+          transform: slice.transform,
+          mixBlendMode: slice.mixBlendMode,
+        }}
+      />
+    ))}
+
+    {frame.blocks.map((block) => (
+      <div
+        key={block.id}
+        className="absolute shadow-lg"
+        style={{
+          top: block.top,
+          left: block.left,
+          width: block.width,
+          height: block.height,
+          background: block.background,
+          mixBlendMode: block.mixBlendMode,
+          opacity: block.opacity,
+          transform: block.transform,
+        }}
+      />
+    ))}
+
+    <div className="absolute inset-0 pointer-events-none bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(0,0,0,0.4)_2px,rgba(0,0,0,0.4)_4px)] opacity-35" />
+  </>
+)
 
 export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
   isActive,
@@ -61,6 +136,17 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
   const excludeRight = excludeRectPercent?.right
   const excludeBottom = excludeRectPercent?.bottom
 
+  const resolvedExcludeRect = useMemo(
+    () =>
+      excludeTop !== undefined &&
+      excludeLeft !== undefined &&
+      excludeRight !== undefined &&
+      excludeBottom !== undefined
+        ? { top: excludeTop, left: excludeLeft, right: excludeRight, bottom: excludeBottom }
+        : null,
+    [excludeTop, excludeLeft, excludeRight, excludeBottom]
+  )
+
   useEffect(() => {
     if (!isActive || isReducedMotionEnabled()) {
       setFrame(null)
@@ -75,13 +161,6 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
     }
 
     const startTime = Date.now()
-    const resolvedExcludeRect =
-      excludeTop !== undefined &&
-      excludeLeft !== undefined &&
-      excludeRight !== undefined &&
-      excludeBottom !== undefined
-        ? { top: excludeTop, left: excludeLeft, right: excludeRight, bottom: excludeBottom }
-        : null
     setShape(generateBlockyShape({ excludeRectPercent: resolvedExcludeRect }))
 
     const loadCurve = pickLoadCurve()
@@ -103,10 +182,7 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
     imageProbability,
     glitchImages,
     forceImage,
-    excludeTop,
-    excludeLeft,
-    excludeRight,
-    excludeBottom,
+    resolvedExcludeRect,
   ])
 
   if (!isActive || !frame) return null
@@ -120,70 +196,14 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
   const hasSkyBounds = typeof resolvedSkyMaxY === 'number' || Boolean(excludeRectPercent)
   const skyClipPath = buildSkyExcludeClipPath(excludeRectPercent)
 
-  const innerContent = (
-    <>
-      {activeImage && (
-        <div
-          data-testid="glitch-memory-image"
-          className="absolute inset-0 pointer-events-none overflow-hidden select-none"
-          style={{
-            opacity: 0.16 + (Math.abs(frame.screenShiftX) % 5) * 0.025,
-            mixBlendMode: 'difference',
-            filter: 'grayscale(100%) contrast(150%) brightness(75%)',
-            transform: `translateX(${frame.screenShiftX * 1.5}px) scale(1.03)`,
-          }}
-          aria-hidden="true"
-        >
-          <img
-            src={activeImage}
-            alt=""
-            className="w-full h-full object-cover"
-            loading="eager"
-          />
-        </div>
-      )}
-
-      {frame.showInversionFlash && (
-        <div
-          className="absolute inset-0"
-          style={{ backgroundColor: primaryColor, mixBlendMode: 'difference', opacity: 0.65 }}
-        />
-      )}
-
-      {frame.slices.map((slice) => (
-        <div
-          key={slice.id}
-          className="absolute left-0 right-0 border-y border-cyan-400/40"
-          style={{
-            top: slice.top,
-            height: slice.height,
-            background: slice.background,
-            transform: slice.transform,
-            mixBlendMode: slice.mixBlendMode,
-          }}
-        />
-      ))}
-
-      {frame.blocks.map((block) => (
-        <div
-          key={block.id}
-          className="absolute shadow-lg"
-          style={{
-            top: block.top,
-            left: block.left,
-            width: block.width,
-            height: block.height,
-            background: block.background,
-            mixBlendMode: block.mixBlendMode,
-            opacity: block.opacity,
-            transform: block.transform,
-          }}
-        />
-      ))}
-
-      <div className="absolute inset-0 pointer-events-none bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(0,0,0,0.4)_2px,rgba(0,0,0,0.4)_4px)] opacity-35" />
-    </>
-  )
+  const shapeStyle: React.CSSProperties = {
+    top: shape.top,
+    left: shape.left,
+    width: shape.width,
+    height: shape.height,
+    clipPath: shape.clipPath,
+    transform: `translateX(${frame.screenShiftX}px)`,
+  }
 
   if (!hasSkyBounds) {
     return (
@@ -191,17 +211,14 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
         ref={overlayRef}
         data-testid="gpu-glitch-overlay"
         className="fixed z-50 pointer-events-none overflow-hidden select-none"
-        style={{
-          top: shape.top,
-          left: shape.left,
-          width: shape.width,
-          height: shape.height,
-          clipPath: shape.clipPath,
-          transform: `translateX(${frame.screenShiftX}px)`,
-        }}
+        style={shapeStyle}
         aria-hidden="true"
       >
-        {innerContent}
+        <GlitchFrameLayers
+          frame={frame}
+          activeImage={activeImage}
+          primaryColor={primaryColor}
+        />
       </div>
     )
   }
@@ -223,16 +240,13 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
       <div
         data-testid="gpu-glitch-shape"
         className="absolute overflow-hidden pointer-events-none select-none"
-        style={{
-          top: shape.top,
-          left: shape.left,
-          width: shape.width,
-          height: shape.height,
-          clipPath: shape.clipPath,
-          transform: `translateX(${frame.screenShiftX}px)`,
-        }}
+        style={shapeStyle}
       >
-        {innerContent}
+        <GlitchFrameLayers
+          frame={frame}
+          activeImage={activeImage}
+          primaryColor={primaryColor}
+        />
       </div>
     </div>
   )

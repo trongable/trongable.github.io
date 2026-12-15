@@ -33,3 +33,25 @@ export function preloadUiSounds(): void {
     // Ignore audio initialization failures in restricted environments
   }
 }
+
+export function resetPreloadedUiSounds(): void {
+  preloaded = false
+}
+
+/**
+ * Schedules `preloadUiSounds()` during browser idle time with a fallback timeout
+ * and returns a cancellation callback suitable for `useEffect` cleanup.
+ */
+export function requestIdlePreloadUiSounds(): () => void {
+  if (typeof window === 'undefined') return () => {}
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+    cancelIdleCallback?: (id: number) => void
+  }
+  if (typeof win.requestIdleCallback === 'function') {
+    const idleId = win.requestIdleCallback(() => preloadUiSounds(), { timeout: 1000 })
+    return () => win.cancelIdleCallback?.(idleId)
+  }
+  const timerId = window.setTimeout(() => preloadUiSounds(), 600)
+  return () => window.clearTimeout(timerId)
+}

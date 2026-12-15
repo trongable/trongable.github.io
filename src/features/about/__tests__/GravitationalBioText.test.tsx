@@ -26,9 +26,7 @@ describe('GravitationalBioText', () => {
       />
     )
 
-    const hitMesh = screen.getByTestId('gravitational-bio-hit') as unknown as {
-      raycast?: THREE.Object3D['raycast']
-    }
+    const hitMesh = screen.getByTestId('gravitational-bio-hit')
     expect(hitMesh).toBeInTheDocument()
 
     // Dismiss (pinch out / 3-click mayhem)

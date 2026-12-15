@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { GalleryTheaterOverlay as VideoTheaterOverlay } from '@/features/gallery/theater/GalleryTheaterOverlay'
 import { GALLERY_DATA, VIDEOS_DATA } from '@/features/gallery/data/galleryData'
@@ -6,7 +6,7 @@ import { TunerProvider } from '@/features/tuner/TunerContext'
 import { SoundProvider, SOUND_MUTED_STORAGE_KEY } from '@/context/SoundContext'
 import { SoundToggle } from '@/components/SoundToggle'
 import { RouterProvider } from '@/routes/Router'
-import { isImageDecoded, clearImagePreloadCache } from '@/utils/imagePreload'
+import { isImageDecoded, clearImagePreloadCache } from '@/features/gallery/imagePreload'
 
 describe('VideoTheaterOverlay Component', () => {
   const mockVideo = VIDEOS_DATA[0] // qopBymi9FYY
@@ -14,6 +14,11 @@ describe('VideoTheaterOverlay Component', () => {
   beforeEach(() => {
     clearImagePreloadCache()
     window.localStorage.removeItem(SOUND_MUTED_STORAGE_KEY)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('renders null when activeVideo is null', () => {

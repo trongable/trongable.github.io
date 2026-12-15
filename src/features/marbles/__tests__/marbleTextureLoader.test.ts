@@ -2,11 +2,13 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as THREE from 'three'
 import {
   MAX_CONCURRENT_MARBLE_DECODES,
-  MarbleTextureUploadQueue,
   computeBitmapResizeOptions,
-  disposeMarbleTexture,
   loadMarbleTexture,
 } from '@/features/marbles/loaders/marbleTextureLoader'
+import {
+  MarbleTextureUploadQueue,
+  disposeMarbleTexture,
+} from '@/features/marbles/loaders/marbleUploadQueue'
 
 describe('marbleTextureLoader', () => {
   const originalFetch = globalThis.fetch

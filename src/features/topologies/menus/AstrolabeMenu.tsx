@@ -1,38 +1,19 @@
-import React, { useRef, useState } from 'react'
+import React, { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { ThemeColor } from '@/context/ThemeContext'
-import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { MenuItemConfig, withMenuItemSlots } from '@/features/topologies/config/menuItems'
+import { ASTROLABE_ITEMS } from '@/features/topologies/config/topologySlots'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { AstrolabeParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
+import {
+  TopologyBadgeSlot,
+  TopologyMenuProps,
+  useTopologyMenuState,
+} from '@/features/topologies/menus/topologyMenuPrimitives'
 
-export interface AstrolabeMenuProps {
-  isExpanded: boolean
-  onSelect: (path: string) => void
-  isGlitching?: boolean
-  isPaused?: boolean
-  theme?: ThemeColor
-  params: AstrolabeParams
-}
+export type AstrolabeMenuProps = TopologyMenuProps<AstrolabeParams>
 
-export interface AstrolabeSlot {
-  baseRadius: number
-  speedMult: number
-  tilt: [number, number, number]
-}
-
-export type AstrolabeItem = MenuItemConfig & AstrolabeSlot
-
-export const ASTROLABE_ITEMS: AstrolabeItem[] = withMenuItemSlots<AstrolabeSlot>([
-  { baseRadius: 2.1, speedMult: 0.85, tilt: [35, 10, 20] },
-  { baseRadius: 1.48, speedMult: 1.25, tilt: [-25, -40, 30] },
-  { baseRadius: 1.85, speedMult: 1.05, tilt: [20, -25, 15] },
-  { baseRadius: 1.65, speedMult: -1.15, tilt: [-40, 45, -15] },
-  { baseRadius: 1.30, speedMult: -1.35, tilt: [15, -60, -25] },
-  { baseRadius: 0.95, speedMult: 1.65, tilt: [65, -30, 40] },
-])
+const COPLANAR_LOCK_TILT_X = THREE.MathUtils.degToRad(20)
 
 export const AstrolabeMenu: React.FC<AstrolabeMenuProps> = ({
   isExpanded,
@@ -42,14 +23,17 @@ export const AstrolabeMenu: React.FC<AstrolabeMenuProps> = ({
   theme,
   params,
 }) => {
-  const rootGroupRef = useRef<THREE.Group>(null)
+  const {
+    rootGroupRef,
+    itemGroupRefs,
+    hoveredIdx,
+    setHoveredIdx,
+    currentScale,
+    currentOpacity,
+  } = useTopologyMenuState()
   const gimbalRefs = useRef<(THREE.Group | null)[]>([])
-  const itemGroupRefs = useRef<(THREE.Group | null)[]>([])
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const { viewport } = useThree()
 
-  const currentScale = useRef(0)
-  const currentOpacity = useRef(0)
   const orbitAngles = useRef<number[]>(ASTROLABE_ITEMS.map(() => 0))
   const currentTilts = useRef<THREE.Euler[]>(
     ASTROLABE_ITEMS.map((item) => new THREE.Euler(
@@ -86,7 +70,7 @@ export const AstrolabeMenu: React.FC<AstrolabeMenuProps> = ({
 
       if (isLocked) {
         // Coplanar magnetic lock: align all rings toward a shared plane
-        targetX = THREE.MathUtils.degToRad(20)
+        targetX = COPLANAR_LOCK_TILT_X
         targetY = 0
         targetZ = 0
       }
@@ -130,28 +114,19 @@ export const AstrolabeMenu: React.FC<AstrolabeMenuProps> = ({
               />
             )}
 
-            <group
-              ref={(el) => {
-                itemGroupRefs.current[index] = el
-              }}
-            >
-              <MenuItemBadge
-                label={item.label}
-                path={item.path}
-                kind={item.kind}
-                imageUrl={item.imageUrl}
-                imageFrames={item.imageFrames}
-                containerStyle={item.containerStyle}
-                opacity={currentOpacity}
-                isHovered={hoveredIdx === index}
-                isExpanded={isExpanded}
-                isGlitching={isGlitching}
-                isPaused={isPaused}
-                theme={theme}
-                onSelect={onSelect}
-                onHover={(hover) => setHoveredIdx(hover ? index : null)}
-              />
-            </group>
+            <TopologyBadgeSlot
+              item={item}
+              index={index}
+              itemGroupRefs={itemGroupRefs}
+              currentOpacity={currentOpacity}
+              hoveredIdx={hoveredIdx}
+              setHoveredIdx={setHoveredIdx}
+              isExpanded={isExpanded}
+              isGlitching={isGlitching}
+              isPaused={isPaused}
+              theme={theme}
+              onSelect={onSelect}
+            />
           </group>
         )
       })}

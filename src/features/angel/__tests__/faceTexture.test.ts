@@ -32,21 +32,16 @@ describe('createAngelFaceTexture', () => {
   })
 
   it('returns null gracefully when 2d canvas context is unavailable', () => {
-    const origGetContext = HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 
-    try {
-      const tex = createAngelFaceTexture({
-        eyeStyle: 'forward',
-        eyeColor: '#222222',
-        blushIntensity: 0.5,
-        blushColor: '#ff8a9b',
-        freckles: true,
-        mouthStyle: 'smile',
-      })
-      expect(tex).toBeNull()
-    } finally {
-      HTMLCanvasElement.prototype.getContext = origGetContext
-    }
+    const tex = createAngelFaceTexture({
+      eyeStyle: 'forward',
+      eyeColor: '#222222',
+      blushIntensity: 0.5,
+      blushColor: '#ff8a9b',
+      freckles: true,
+      mouthStyle: 'smile',
+    })
+    expect(tex).toBeNull()
   })
 })

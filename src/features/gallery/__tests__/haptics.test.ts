@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { triggerSelectionHaptic, resetHapticCooldown } from '@/utils/haptics'
+import { triggerSelectionHaptic, resetHapticCooldown } from '@/features/gallery/chamber/haptics'
 
 describe('haptics utility', () => {
   beforeEach(() => {

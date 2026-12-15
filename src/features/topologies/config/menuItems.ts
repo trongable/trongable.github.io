@@ -1,5 +1,5 @@
-import { DCHC_FRAMES } from '@/features/topologies/badge/badgeConstants'
-import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import { DCHC_FRAMES } from '@/features/topologies/config/badgeAssets'
+import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
 
 /**
  * Canonical navigation items rendered by every 3D topology menu.

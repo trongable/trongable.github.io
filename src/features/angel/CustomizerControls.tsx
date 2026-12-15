@@ -147,28 +147,16 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
         inputClassName="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
       />
       <div className="flex items-center justify-between pt-1">
-        <button
-          type="button"
+        <AngelTogglePill
+          label={`freckles: ${config.freckles ? 'on' : 'off'}`}
+          active={config.freckles}
           onClick={() => onUpdate('freckles', !config.freckles)}
-          className={`px-2.5 py-1 rounded text-[10px] lowercase cursor-pointer ${
-            config.freckles
-              ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-              : 'border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100'
-          }`}
-        >
-          freckles: {config.freckles ? 'on' : 'off'}
-        </button>
-        <button
-          type="button"
+        />
+        <AngelTogglePill
+          label={`wings: ${config.wingsEnabled ? 'on' : 'off'}`}
+          active={config.wingsEnabled}
           onClick={() => onUpdate('wingsEnabled', !config.wingsEnabled)}
-          className={`px-2.5 py-1 rounded text-[10px] lowercase cursor-pointer ${
-            config.wingsEnabled
-              ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-              : 'border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100'
-          }`}
-        >
-          wings: {config.wingsEnabled ? 'on' : 'off'}
-        </button>
+        />
       </div>
     </div>
 
@@ -180,4 +168,22 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
       />
     )}
   </>
+)
+
+const AngelTogglePill: React.FC<{
+  label: string
+  active: boolean
+  onClick: () => void
+}> = ({ label, active, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`px-2.5 py-1 rounded text-[10px] lowercase cursor-pointer ${
+      active
+        ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
+        : 'border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100'
+    }`}
+  >
+    {label}
+  </button>
 )

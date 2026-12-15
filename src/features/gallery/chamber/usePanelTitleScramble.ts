@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import type { MediaKind } from '@/features/gallery/data/galleryData'
 import { scrambleGlyphs } from '@/utils/glyphUtils'
-import { preloadAndDecodeImage } from '@/utils/imagePreload'
+import { preloadAndDecodeImage } from '@/features/gallery/imagePreload'
 
 interface UsePanelTitleScrambleOptions {
   title: string

@@ -1,10 +1,8 @@
-// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import {
   getTwoPointerDistance,
   normalizeWheelDelta,
   evaluatePinchRatio,
-  isEditableEventTarget,
 } from '@/utils/gestureUtils'
 
 describe('gestureUtils', () => {
@@ -28,13 +26,5 @@ describe('gestureUtils', () => {
     expect(evaluatePinchRatio(80, 100)).toBe('in')
     expect(evaluatePinchRatio(100, 100)).toBeNull()
     expect(evaluatePinchRatio(100, null)).toBeNull()
-  })
-
-  it('detects editable form elements and contentEditable targets', () => {
-    expect(isEditableEventTarget(document.createElement('input'))).toBe(true)
-    expect(isEditableEventTarget(document.createElement('textarea'))).toBe(true)
-    expect(isEditableEventTarget(document.createElement('select'))).toBe(true)
-    expect(isEditableEventTarget(document.createElement('div'))).toBe(false)
-    expect(isEditableEventTarget(null)).toBe(false)
   })
 })

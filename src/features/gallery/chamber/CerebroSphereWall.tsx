@@ -30,7 +30,6 @@ export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   const themeColor = currentTheme.primary
   const highlightColor = currentTheme.highlight
 
-  const wallGroupRef = useRef<THREE.Group>(null)
   const particlesRef = useRef<THREE.Points>(null)
   const dimProgress = useRef(isDimmed ? 1.0 : 0.0)
 
@@ -151,7 +150,7 @@ export const CerebroSphereWall: React.FC<CerebroSphereWallProps> = ({
   })
 
   return (
-    <group ref={wallGroupRef} data-testid="cerebro-sphere-wall" renderOrder={0}>
+    <group data-testid="cerebro-sphere-wall" renderOrder={0}>
       <mesh>
         <sphereGeometry args={[radius * 1.05, 32, 24]} />
         <meshBasicMaterial

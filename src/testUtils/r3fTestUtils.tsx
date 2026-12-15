@@ -1,5 +1,6 @@
 import React from 'react'
 import * as THREE from 'three'
+import type { TroikaTextHandle } from '@/utils/troikaText'
 
 export interface MockThreeState {
   camera: THREE.PerspectiveCamera
@@ -61,8 +62,38 @@ export function clearFrameRegistry() {
   frameRegistry.clear()
 }
 
-export function getFrameCallbackCount(): number {
-  return frameRegistry.size
+interface MockR3FElementPrototype extends HTMLElement {
+  __r3fMockInstalled?: boolean
+  _mockPosition?: THREE.Vector3
+  _mockRotation?: THREE.Euler
+  _mockQuaternion?: THREE.Quaternion
+  _mockScale?: THREE.Vector3
+  _mockColor?: THREE.Color
+  _mockOpacity?: number
+  _mockFillOpacity?: number
+  _mockMaterial?: {
+    color: THREE.Color
+    opacity: number
+    toneMapped: boolean
+    dispose: () => void
+  }
+  _mockGeometry?: {
+    attributes: {
+      position: { array: Float32Array; needsUpdate: boolean }
+      color: { array: Float32Array; needsUpdate: boolean }
+    }
+    dispose: () => void
+  }
+  _mockAttributes?: {
+    position: { array: Float32Array; needsUpdate: boolean }
+    color: { array: Float32Array; needsUpdate: boolean }
+  }
+  _mockText?: string
+  position?: THREE.Vector3
+  getWorldPosition?: (target?: THREE.Vector3) => THREE.Vector3
+  computeLineDistances?: () => void
+  sync?: () => void
+  dispose?: () => void
 }
 
 /**
@@ -71,7 +102,7 @@ export function getFrameCallbackCount(): number {
  */
 export function installThreeElementMock() {
   if (typeof window === 'undefined') return
-  const proto = HTMLElement.prototype as any
+  const proto = HTMLElement.prototype as MockR3FElementPrototype
   if (proto.__r3fMockInstalled) return
   proto.__r3fMockInstalled = true
 
@@ -122,11 +153,11 @@ export function installThreeElementMock() {
       }
       return this._mockColor
     },
-    set(val: any) {
+    set(this: MockR3FElementPrototype, val: string | number | THREE.Color) {
       if (typeof val === 'string' || typeof val === 'number') {
-        this.color.set(val)
+        this._mockColor?.set(val)
       } else if (val && typeof val.copy === 'function') {
-        this.color.copy(val)
+        this._mockColor?.copy(val)
       }
     },
     configurable: true,
@@ -196,9 +227,10 @@ export function installThreeElementMock() {
     configurable: true,
   })
 
-  proto.getWorldPosition = function (target: THREE.Vector3) {
-    if (!target) return this.position
-    return target.copy(this.position)
+  proto.getWorldPosition = function (target?: THREE.Vector3) {
+    const pos = this.position ?? new THREE.Vector3()
+    if (!target) return pos
+    return target.copy(pos)
   }
 
   Object.defineProperty(proto, 'text', {
@@ -226,7 +258,12 @@ installThreeElementMock()
 /**
  * Standard Drei component mocks for jsdom unit tests
  */
-export const MockDreiBillboard: React.FC<{ children: React.ReactNode; [key: string]: any }> = ({
+export const MockDreiBillboard: React.FC<{
+  children?: React.ReactNode
+  onClick?: React.MouseEventHandler<HTMLDivElement>
+  onPointerOver?: React.MouseEventHandler<HTMLDivElement>
+  onPointerOut?: React.MouseEventHandler<HTMLDivElement>
+}> = ({
   children,
   onClick,
   onPointerOver,
@@ -244,34 +281,34 @@ export const MockDreiBillboard: React.FC<{ children: React.ReactNode; [key: stri
   </div>
 )
 
-export const MockDreiText = React.forwardRef<
-  HTMLSpanElement,
-  {
-    children: React.ReactNode
-    onClick?: (e: any) => void
-    onPointerOver?: (e: any) => void
-    onPointerOut?: (e: any) => void
-    onSync?: (troika: any) => void
-    [key: string]: any
-  }
->(({ children, onClick, onPointerOver, onPointerOut, onSync, ...props }, ref) => {
-  React.useEffect(() => {
-    if (onSync) {
-      onSync({ geometry: { boundingBox: { min: { x: 0 }, max: { x: 0.5 } } } })
-    }
-  }, [onSync])
+interface MockDreiTextProps {
+  children?: React.ReactNode
+  onClick?: React.MouseEventHandler<HTMLSpanElement>
+  onPointerOver?: React.MouseEventHandler<HTMLSpanElement>
+  onPointerOut?: React.MouseEventHandler<HTMLSpanElement>
+  onSync?: (troika: TroikaTextHandle) => void
+}
 
-  return (
-    <span
-      ref={ref}
-      data-testid="badge-text"
-      onClick={onClick}
-      onMouseEnter={onPointerOver}
-      onMouseLeave={onPointerOut}
-      {...props}
-    >
-      {children}
-    </span>
-  )
-})
+export const MockDreiText = React.forwardRef<HTMLSpanElement, MockDreiTextProps>(
+  ({ children, onClick, onPointerOver, onPointerOut, onSync, ...props }, ref) => {
+    React.useEffect(() => {
+      if (onSync) {
+        onSync({ geometry: { boundingBox: { min: { x: 0 }, max: { x: 0.5 } } } })
+      }
+    }, [onSync])
+
+    return (
+      <span
+        ref={ref}
+        data-testid="badge-text"
+        onClick={onClick}
+        onMouseEnter={onPointerOver}
+        onMouseLeave={onPointerOut}
+        {...props}
+      >
+        {children}
+      </span>
+    )
+  }
+)
 MockDreiText.displayName = 'MockDreiText'

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { CameraElevation } from '@/context/DebugDistanceContext'
@@ -9,7 +9,7 @@ import {
   DEFAULT_EYE_LEVEL_DIST,
   ELEVATED_CAMERA_POS,
   EYE_LEVEL_CAMERA_POS,
-  computeSphericalCameraPosition,
+  writeSphericalCameraPosition,
 } from '@/features/scene/cameraMath'
 
 const EPSILON = 0.0002
@@ -34,6 +34,7 @@ export const CameraController: React.FC<CameraControllerProps> = ({
   cameraAngles,
 }) => {
   const { camera, pointer, invalidate } = useThree()
+  const targetPosRef = useRef(new THREE.Vector3())
 
   // Invalidate on-demand frame whenever inspection angles change while paused
   useEffect(() => {
@@ -49,9 +50,9 @@ export const CameraController: React.FC<CameraControllerProps> = ({
       const pitch = cameraAngles?.pitch ?? (isEyeLevel ? 0 : DEFAULT_ELEVATED_PITCH)
       const dist = cameraAngles?.distance ?? (isEyeLevel ? DEFAULT_EYE_LEVEL_DIST : DEFAULT_ELEVATED_DIST)
 
-      const [targetX, targetY, targetZ] = computeSphericalCameraPosition(yaw, pitch, dist)
+      writeSphericalCameraPosition(yaw, pitch, dist, targetPosRef.current)
 
-      camera.position.set(targetX, targetY, targetZ)
+      camera.position.copy(targetPosRef.current)
       camera.lookAt(0, 0, 0)
       if (typeof camera.updateMatrixWorld === 'function') {
         camera.updateMatrixWorld()

@@ -23,9 +23,6 @@ export interface GalleryChamberParams {
   particleCount: number
 }
 
-// Retain alias for backward compatibility
-export type VideoChamberParams = GalleryChamberParams
-
 export const DEFAULT_GALLERY_CHAMBER_PARAMS: GalleryChamberParams = {
   freeSpin: true,
   sphereRadius: 5.5,
@@ -49,9 +46,6 @@ export const DEFAULT_GALLERY_CHAMBER_PARAMS: GalleryChamberParams = {
   particleCount: 120,
 }
 
-// Backward-compatible alias
-export const DEFAULT_VIDEO_CHAMBER_PARAMS = DEFAULT_GALLERY_CHAMBER_PARAMS
-
 export const GALLERY_CHAMBER_PARAM_BOUNDS = {
   sphereRadius: { min: 3.5, max: 7.0, step: 0.1 },
   thumbnailScale: { min: 0.7, max: 1.4, step: 0.05 },
@@ -65,5 +59,3 @@ export const GALLERY_CHAMBER_PARAM_BOUNDS = {
   transitSpeed: { min: 4, max: 24, step: 1 },
   particleCount: { min: 0, max: 300, step: 10 },
 }
-
-export const VIDEO_CHAMBER_PARAM_BOUNDS = GALLERY_CHAMBER_PARAM_BOUNDS

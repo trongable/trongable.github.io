@@ -87,3 +87,91 @@ export function syncFloorLensFrameUniforms(
     ;(uniforms.uCursorXZ.value as THREE.Vector2).set(cursorX, cursorZ)
   }
 }
+
+const FLOOR_VERTEX_SHADER = `
+varying vec3 vWorldPos;
+${FLOOR_LENS_UNIFORMS_GLSL}
+
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  wp.y += computeFloorLensDisplacement(wp.xz);
+  vWorldPos = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`
+
+const FLOOR_FRAGMENT_SHADER = `
+uniform vec3 uColor;
+uniform float uFadeExpansion;
+varying vec3 vWorldPos;
+void main() {
+  vec2 center = mix(vec2(0.0, 1.0), vec2(0.0, -2.3), uFadeExpansion);
+  float inner = mix(6.0, 18.5, uFadeExpansion);
+  float outer = mix(15.5, 28.0, uFadeExpansion);
+  float dist = length(vWorldPos.xz - center);
+  float fade = 1.0 - smoothstep(inner, outer, dist);
+  if (fade < 0.01) discard;
+  gl_FragColor = vec4(uColor, fade * 0.34);
+  #include <colorspace_fragment>
+}
+`
+
+const FLOOR_BACKING_FRAGMENT_SHADER = `
+uniform vec3 uBackingColor;
+uniform float uOpacity;
+void main() {
+  gl_FragColor = vec4(uBackingColor, uOpacity);
+  #include <colorspace_fragment>
+}
+`
+
+export interface FloorMaterials {
+  gridMat: THREE.ShaderMaterial
+  backingMat: THREE.ShaderMaterial
+}
+
+/**
+ * Creates the grid wireframe and semi-opaque backing `ShaderMaterial` pair for `MeshFloor`.
+ */
+export function createFloorMaterials(
+  primaryColorHex: string,
+  params: MarblesSceneParams = DEFAULT_MARBLES_PARAMS,
+  skateparkActive = false
+): FloorMaterials {
+  const gridMat = new THREE.ShaderMaterial({
+    vertexShader: FLOOR_VERTEX_SHADER,
+    fragmentShader: FLOOR_FRAGMENT_SHADER,
+    uniforms: {
+      uColor: { value: new THREE.Color(primaryColorHex) },
+      uFadeExpansion: { value: skateparkActive ? 1.0 : 0.0 },
+      ...createFloorLensUniforms(params),
+    },
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  })
+
+  const backingMat = new THREE.ShaderMaterial({
+    vertexShader: FLOOR_VERTEX_SHADER,
+    fragmentShader: FLOOR_BACKING_FRAGMENT_SHADER,
+    uniforms: {
+      uBackingColor: { value: new THREE.Color('#15141a') },
+      uOpacity: { value: 0.85 },
+      ...createFloorLensUniforms(params),
+    },
+    transparent: true,
+    depthWrite: false,
+  })
+
+  return { gridMat, backingMat }
+}
+
+/**
+ * Updates the floor grid line tint when the active theme changes.
+ */
+export function syncFloorThemeUniform(
+  gridMat: THREE.ShaderMaterial,
+  primaryColorHex: string
+): void {
+  ;(gridMat.uniforms.uColor.value as THREE.Color).set(primaryColorHex)
+}

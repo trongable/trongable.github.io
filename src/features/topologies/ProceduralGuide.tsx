@@ -3,9 +3,10 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { GuideStyle } from '@/features/topologies/config/geometryConfig'
 import {
-  createRibbedTorusGeometry,
-  createRibbedTubeGeometry,
+  createGuideCoreGeometry,
+  createGuidePrimaryGeometry,
 } from '@/features/topologies/math/guideGeometry'
+import { resolveNumericOrRef } from '@/features/topologies/math/topologyHelpers'
 
 export interface ProceduralGuideProps {
   style?: GuideStyle
@@ -19,14 +20,10 @@ export interface ProceduralGuideProps {
   rotation?: [number, number, number]
 }
 
-const STYLE_OPACITY_MULT: Record<string, number> = {
+const STYLE_OPACITY_MULT: Partial<Record<GuideStyle, number>> = {
   glow: 0.42,
   wireframe: 0.48,
   points: 0.85,
-}
-
-function resolveAlpha(opacity: number | React.MutableRefObject<number>): number {
-  return typeof opacity === 'number' ? opacity : opacity.current
 }
 
 export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
@@ -49,72 +46,15 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
   const meshMatRef = useRef<THREE.MeshBasicMaterial>(null)
   const coreMatRef = useRef<THREE.MeshBasicMaterial>(null)
 
-  const primaryGeometry = useMemo(() => {
-    if (curve) {
-      switch (style) {
-        case 'wireframe':
-          return new THREE.TubeGeometry(curve, 180, width, 8, true)
-        case 'hex':
-          return new THREE.TubeGeometry(curve, 180, width, 6, true)
-        case 'ribbed':
-          return createRibbedTubeGeometry(curve, width, 54, 180, 16)
-        case 'dashed':
-        case 'points': {
-          const points = curve.getPoints(240)
-          const geom = new THREE.BufferGeometry().setFromPoints(points)
-          if (style === 'dashed') {
-            const line = new THREE.LineLoop(geom)
-            line.computeLineDistances()
-            geom.dispose()
-            return line.geometry
-          }
-          return geom
-        }
-        case 'glow':
-        case 'solid':
-        default:
-          return new THREE.TubeGeometry(curve, 180, width, 16, true)
-      }
-    }
+  const primaryGeometry = useMemo(
+    () => createGuidePrimaryGeometry(style, radius, width, curve),
+    [curve, radius, width, style]
+  )
 
-    switch (style) {
-      case 'wireframe':
-        return new THREE.TorusGeometry(radius, width, 8, 80)
-      case 'hex':
-        return new THREE.TorusGeometry(radius, width, 6, 96)
-      case 'ribbed':
-        return createRibbedTorusGeometry(radius, width, 48, 180, 16)
-      case 'dashed':
-      case 'points': {
-        const points: THREE.Vector3[] = []
-        const segments = 180
-        for (let i = 0; i <= segments; i++) {
-          const theta = (i / segments) * Math.PI * 2
-          points.push(new THREE.Vector3(Math.cos(theta) * radius, Math.sin(theta) * radius, 0))
-        }
-        const geom = new THREE.BufferGeometry().setFromPoints(points)
-        if (style === 'dashed') {
-          const line = new THREE.LineLoop(geom)
-          line.computeLineDistances()
-          geom.dispose()
-          return line.geometry
-        }
-        return geom
-      }
-      case 'glow':
-      case 'solid':
-      default:
-        return new THREE.TorusGeometry(radius, width, 16, 120)
-    }
-  }, [curve, radius, width, style])
-
-  const coreGeometry = useMemo(() => {
-    if (style !== 'glow') return null
-    const coreWidth = width * 0.45
-    return curve
-      ? new THREE.TubeGeometry(curve, 180, coreWidth, 12, true)
-      : new THREE.TorusGeometry(radius, coreWidth, 12, 100)
-  }, [style, curve, radius, width])
+  const coreGeometry = useMemo(
+    () => createGuideCoreGeometry(style, radius, width, curve),
+    [style, curve, radius, width]
+  )
 
   useEffect(() => {
     return () => {
@@ -138,7 +78,7 @@ export const ProceduralGuide: React.FC<ProceduralGuideProps> = ({
 
   // Dynamic in-place useFrame updates (Zero allocations)
   useFrame(() => {
-    const alpha = resolveAlpha(opacity)
+    const alpha = resolveNumericOrRef(opacity)
     if (groupRef.current) {
       groupRef.current.visible = visible && alpha > 0.01
     }

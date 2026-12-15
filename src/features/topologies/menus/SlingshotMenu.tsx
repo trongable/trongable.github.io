@@ -1,9 +1,7 @@
-import React, { useRef, useState, useMemo } from 'react'
+import React, { useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { ThemeColor } from '@/context/ThemeContext'
-import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { withMenuItemSlots } from '@/features/topologies/config/menuItems'
+import { SLINGSHOT_ITEMS, SLINGSHOT_TILT_EULERS } from '@/features/topologies/config/topologySlots'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { SlingshotParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
@@ -12,36 +10,13 @@ import {
   KeplerCurve,
   computeKeplerPosition,
 } from '@/features/topologies/math/keplerMath'
+import {
+  TopologyBadgeSlot,
+  TopologyMenuProps,
+  useTopologyMenuState,
+} from '@/features/topologies/menus/topologyMenuPrimitives'
 
-export interface SlingshotMenuProps {
-  isExpanded: boolean
-  onSelect: (path: string) => void
-  isGlitching?: boolean
-  isPaused?: boolean
-  theme?: ThemeColor
-  params: SlingshotParams
-}
-
-const ITEMS = withMenuItemSlots<{
-  orbitTilt: [number, number, number]
-  phaseOffset: number
-}>([
-  { orbitTilt: [25, 0, 15], phaseOffset: 0 },
-  { orbitTilt: [-45, 15, -35], phaseOffset: (Math.PI * 2) / 6 },
-  { orbitTilt: [10, 25, -20], phaseOffset: (Math.PI * 4) / 6 },
-  { orbitTilt: [-30, 40, -10], phaseOffset: (Math.PI * 6) / 6 },
-  { orbitTilt: [-15, -50, 35], phaseOffset: (Math.PI * 8) / 6 },
-  { orbitTilt: [50, -45, 30], phaseOffset: (Math.PI * 10) / 6 },
-])
-
-const STATIC_TILT_EULERS = ITEMS.map(
-  (item) =>
-    new THREE.Euler(
-      (item.orbitTilt[0] * Math.PI) / 180,
-      (item.orbitTilt[1] * Math.PI) / 180,
-      (item.orbitTilt[2] * Math.PI) / 180
-    )
-)
+export type SlingshotMenuProps = TopologyMenuProps<SlingshotParams>
 
 export const SlingshotMenu: React.FC<SlingshotMenuProps> = ({
   isExpanded,
@@ -51,14 +26,16 @@ export const SlingshotMenu: React.FC<SlingshotMenuProps> = ({
   theme,
   params,
 }) => {
-  const rootGroupRef = useRef<THREE.Group>(null)
-  const itemGroupRefs = useRef<(THREE.Group | null)[]>([])
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const {
+    rootGroupRef,
+    itemGroupRefs,
+    hoveredIdx,
+    setHoveredIdx,
+    currentScale,
+    currentOpacity,
+  } = useTopologyMenuState()
   const { viewport } = useThree()
-
-  const currentScale = useRef(0)
-  const currentOpacity = useRef(0)
-  const meanAnomalies = useRef<number[]>(ITEMS.map((item) => item.phaseOffset))
+  const meanAnomalies = useRef<number[]>(SLINGSHOT_ITEMS.map((item) => item.phaseOffset))
 
   const responsiveBase = Math.min(viewport.width * 0.44, viewport.height * 0.40, 2.0)
   const semiMajorAxis = params.axis * 0.75 * responsiveBase
@@ -67,7 +44,7 @@ export const SlingshotMenu: React.FC<SlingshotMenuProps> = ({
   const primaryColorHex = theme?.primary ?? '#e2f872'
   const highlightColorHex = theme?.highlight ?? '#ffffff'
 
-  const coordCache = useRef<KeplerCoord[]>(ITEMS.map(() => ({ x: 0, y: 0, r: 0 })))
+  const coordCache = useRef<KeplerCoord[]>(SLINGSHOT_ITEMS.map(() => ({ x: 0, y: 0, r: 0 })))
   const keplerCurve = useMemo(() => new KeplerCurve(semiMajorAxis, e), [semiMajorAxis, e])
 
   useFrame((_, delta) => {
@@ -77,7 +54,7 @@ export const SlingshotMenu: React.FC<SlingshotMenuProps> = ({
     }
 
     // Advance orbital angle using Kepler velocity: dTheta/dt ~ 1 / r^2
-    ITEMS.forEach((_, idx) => {
+    SLINGSHOT_ITEMS.forEach((_, idx) => {
       const isThisHovered = hoveredIdx === idx
       const speedMult = isThisHovered ? 0.2 : 1.0
 
@@ -103,8 +80,8 @@ export const SlingshotMenu: React.FC<SlingshotMenuProps> = ({
 
   return (
     <group ref={rootGroupRef} position={[0, 0, 0]}>
-      {ITEMS.map((item, index) => (
-        <group key={item.label} rotation={STATIC_TILT_EULERS[index]}>
+      {SLINGSHOT_ITEMS.map((item, index) => (
+        <group key={item.label} rotation={SLINGSHOT_TILT_EULERS[index]}>
           {params.showOrbits && (
             <ProceduralGuide
               curve={keplerCurve}
@@ -113,32 +90,23 @@ export const SlingshotMenu: React.FC<SlingshotMenuProps> = ({
               color={primaryColorHex}
               highlightColor={highlightColorHex}
               opacity={currentOpacity}
-              visible={isExpanded && params.showOrbits}
+              visible={isExpanded}
             />
           )}
 
-          <group
-            ref={(el) => {
-              itemGroupRefs.current[index] = el
-            }}
-          >
-            <MenuItemBadge
-              label={item.label}
-              path={item.path}
-              kind={item.kind}
-              imageUrl={item.imageUrl}
-              imageFrames={item.imageFrames}
-              containerStyle={item.containerStyle}
-              opacity={currentOpacity}
-              isHovered={hoveredIdx === index}
-              isExpanded={isExpanded}
-              isGlitching={isGlitching}
-              isPaused={isPaused}
-              theme={theme}
-              onSelect={onSelect}
-              onHover={(hover) => setHoveredIdx(hover ? index : null)}
-            />
-          </group>
+          <TopologyBadgeSlot
+            item={item}
+            index={index}
+            itemGroupRefs={itemGroupRefs}
+            currentOpacity={currentOpacity}
+            hoveredIdx={hoveredIdx}
+            setHoveredIdx={setHoveredIdx}
+            isExpanded={isExpanded}
+            isGlitching={isGlitching}
+            isPaused={isPaused}
+            theme={theme}
+            onSelect={onSelect}
+          />
         </group>
       ))}
     </group>

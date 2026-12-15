@@ -4,7 +4,7 @@ import {
   GEOMETRY_MODES,
   AllGeometryParams,
 } from '@/features/topologies/config/geometryConfig'
-import { AngelContainerStyle, ANGEL_CONTAINER_STYLES } from '@/features/angel/AngelContainerContext'
+import { AngelContainerStyle, ANGEL_CONTAINER_STYLES } from '@/features/angel/angelContainerMeta'
 import type { DistanceMetric, CoordFrame, CameraElevation } from '@/context/DebugDistanceContext'
 import type { CameraAngles } from '@/features/scene/cameraMath'
 import { TopologyParamControls } from '@/features/tuner/TopologyParamControls'

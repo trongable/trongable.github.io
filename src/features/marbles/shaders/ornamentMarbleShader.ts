@@ -59,6 +59,10 @@ export function configureMarbleTexture(tex: THREE.Texture, maxAnisotropy: number
   tex.anisotropy = maxAnisotropy
 }
 
+export const MARBLE_GLITCH_STEP_SECONDS = 0.045
+export const MARBLE_GLITCH_SCALE_POP = 1.12
+export const MARBLE_DEFAULT_CHROMATIC_STRENGTH = 0.025
+
 /**
  * Updates `uThemeColor` in sRGB space on both the React uniform bag and live material uniforms.
  */
@@ -71,6 +75,97 @@ export function syncMarbleThemeUniform(
   if (mat?.uniforms?.uThemeColor) {
     ;(mat.uniforms.uThemeColor.value as THREE.Color).set(primaryColorHex).convertLinearToSRGB()
   }
+}
+
+/**
+ * Updates the active marble texture uniform (`uMap` / `uHasMap`) on both the uniform bag and live material.
+ */
+export function setMarbleMapUniform(
+  uniforms: OrnamentMarbleUniforms | null,
+  mat: THREE.ShaderMaterial | null,
+  tex: THREE.Texture | null
+): void {
+  const hasMap = Boolean(tex)
+  if (uniforms) {
+    uniforms.uMap.value = tex
+    uniforms.uHasMap.value = hasMap
+  }
+  if (mat?.uniforms) {
+    mat.uniforms.uMap.value = tex
+    mat.uniforms.uHasMap.value = hasMap
+  }
+}
+
+/**
+ * Syncs texture and spec metadata (`uImageAspect`, `uSwirlPhase`, and optionally `uMap`) onto uniforms and live material.
+ */
+export function syncMarbleTextureUniforms(
+  uniforms: OrnamentMarbleUniforms | null,
+  mat: THREE.ShaderMaterial | null,
+  spec: Pick<MarbleSpec, 'imageAspect' | 'swirlPhase'>,
+  tex: THREE.Texture | null,
+  clearWhenNull = false
+): void {
+  const apply = (bag: Record<string, THREE.IUniform<unknown>>) => {
+    bag.uImageAspect.value = spec.imageAspect
+    bag.uSwirlPhase.value = spec.swirlPhase
+    if (tex) {
+      bag.uMap.value = tex
+      bag.uHasMap.value = true
+    } else if (clearWhenNull) {
+      bag.uMap.value = null
+      bag.uHasMap.value = false
+    }
+  }
+  if (uniforms) apply(uniforms)
+  if (mat?.uniforms) apply(mat.uniforms)
+}
+
+/**
+ * Syncs tuner parameters and spec properties onto both the uniform bag and live material.
+ */
+export function syncMarbleParamsUniforms(
+  uniforms: OrnamentMarbleUniforms,
+  mat: THREE.ShaderMaterial | null,
+  spec: Pick<MarbleSpec, 'imageAspect' | 'swirlPhase'>,
+  params: MarblesSceneParams
+): void {
+  const wrapIdx = MARBLE_WRAP_MODE_INDEX[params.marbleWrapMode]
+  const apply = (bag: Record<string, THREE.IUniform<unknown>>) => {
+    bag.uImageAspect.value = spec.imageAspect
+    bag.uSwirlPhase.value = spec.swirlPhase
+    bag.uWrapMode.value = wrapIdx
+    bag.uWrapZoom.value = params.marbleWrapZoom
+    bag.uFisheye.value = params.marbleFisheye
+    bag.uSwirlIntensity.value = params.marbleSwirlIntensity
+    bag.uGloss.value = params.marbleGloss
+  }
+  apply(uniforms)
+  if (mat?.uniforms) apply(mat.uniforms)
+}
+
+/**
+ * Activates glitch intensity and randomizes RGB chromatic offset on a marble material.
+ */
+export function stepMarbleGlitchOffset(
+  mat: THREE.ShaderMaterial,
+  chromaticStrength: number = MARBLE_DEFAULT_CHROMATIC_STRENGTH
+): void {
+  if (!mat.uniforms) return
+  mat.uniforms.uGlitchIntensity.value = 1.0
+  ;(mat.uniforms.uGlitchOffset.value as THREE.Vector2).set(
+    THREE.MathUtils.randFloatSpread(chromaticStrength * 2.2),
+    THREE.MathUtils.randFloatSpread(chromaticStrength * 0.9)
+  )
+}
+
+/**
+ * Resets glitch intensity and chromatic offset uniforms on a marble material.
+ */
+export function resetMarbleGlitchUniforms(mat: THREE.ShaderMaterial | null): void {
+  if (!mat?.uniforms) return
+  mat.uniforms.uGlitchIntensity.value = 0
+  ;(mat.uniforms.uGlitchOffset.value as THREE.Vector2).set(0, 0)
 }
 
 export const ORNAMENT_MARBLE_VERTEX_SHADER = `

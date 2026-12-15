@@ -43,7 +43,7 @@ export const TunerSlider: React.FC<TunerSliderProps> = ({
     </div>
     <input
       type="range"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? label}
       min={min}
       max={max}
       step={step}
@@ -79,7 +79,7 @@ export const TunerCheckbox: React.FC<TunerCheckboxProps> = ({
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
       className="accent-[var(--theme-primary)]"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? label}
     />
     <span>{label}</span>
   </label>

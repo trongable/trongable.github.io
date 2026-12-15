@@ -1,5 +1,5 @@
 /**
- * Shared pure pointer, pinch-zoom, wheel normalization, and editable-target helpers.
+ * Shared pure pointer, pinch-zoom, and wheel normalization math helpers.
  */
 
 export interface PointerPoint {
@@ -35,11 +35,4 @@ export function evaluatePinchRatio(
   if (scale >= outThreshold) return 'out'
   if (scale <= inThreshold) return 'in'
   return null
-}
-
-export function isEditableEventTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null
-  if (!el) return false
-  const tag = el.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable)
 }

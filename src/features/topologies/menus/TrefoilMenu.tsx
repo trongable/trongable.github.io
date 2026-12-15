@@ -1,22 +1,21 @@
-import React, { useRef, useState, useMemo } from 'react'
+import React, { useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { ThemeColor } from '@/context/ThemeContext'
-import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { TrefoilParams } from '@/features/topologies/config/geometryConfig'
 import { MENU_ITEMS } from '@/features/topologies/config/menuItems'
-import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
+import {
+  createClosedParametricCurve,
+  updateExpandCollapse,
+} from '@/features/topologies/math/topologyHelpers'
 import { getTrefoilPoint } from '@/features/topologies/math/trefoilMath'
+import {
+  TopologyBadgeSlot,
+  TopologyMenuProps,
+  useTopologyMenuState,
+} from '@/features/topologies/menus/topologyMenuPrimitives'
 
-export interface GeometryProps {
-  isExpanded: boolean
-  onSelect: (path: string) => void
-  isGlitching?: boolean
-  isPaused?: boolean
-  theme?: ThemeColor
-  params: TrefoilParams
-}
+export type GeometryProps = TopologyMenuProps<TrefoilParams>
 
 const ITEMS = MENU_ITEMS
 
@@ -28,14 +27,16 @@ export const TrefoilMenu: React.FC<GeometryProps> = ({
   theme,
   params,
 }) => {
-  const groupRef = useRef<THREE.Group>(null)
-  const itemGroupRefs = useRef<(THREE.Group | null)[]>([])
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const {
+    rootGroupRef: groupRef,
+    itemGroupRefs,
+    hoveredIdx,
+    setHoveredIdx,
+    currentScale,
+    currentOpacity,
+  } = useTopologyMenuState()
   const { viewport } = useThree()
-
   const currentT = useRef(0)
-  const currentScale = useRef(0)
-  const currentOpacity = useRef(0)
 
   // Pre-allocated vector cache for zero-allocation useFrame updates
   const itemPositions = useRef<THREE.Vector3[]>(ITEMS.map(() => new THREE.Vector3()))
@@ -44,15 +45,10 @@ export const TrefoilMenu: React.FC<GeometryProps> = ({
   const responsiveScale = Math.min(viewport.width * 0.45, viewport.height * 0.42, 2.0) * params.scale
 
   // Procedural 3D Knot Curve for the track
-  const curvePoints = useMemo(() => {
-    const points: THREE.Vector3[] = []
-    const segments = 160
-    for (let i = 0; i <= segments; i++) {
-      const t = (i / segments) * Math.PI * 2
-      points.push(getTrefoilPoint(t, responsiveScale))
-    }
-    return new THREE.CatmullRomCurve3(points, true)
-  }, [responsiveScale])
+  const curvePoints = useMemo(
+    () => createClosedParametricCurve(160, (t) => getTrefoilPoint(t, responsiveScale)),
+    [responsiveScale]
+  )
 
   const primaryColorHex = theme?.primary ?? '#e2f872'
 
@@ -97,29 +93,20 @@ export const TrefoilMenu: React.FC<GeometryProps> = ({
 
       {/* Orbiting Badges */}
       {ITEMS.map((item, index) => (
-        <group
+        <TopologyBadgeSlot
           key={item.label}
-          ref={(el) => {
-            itemGroupRefs.current[index] = el
-          }}
-        >
-          <MenuItemBadge
-            label={item.label}
-            path={item.path}
-            kind={item.kind}
-            imageUrl={item.imageUrl}
-            imageFrames={item.imageFrames}
-            containerStyle={item.containerStyle}
-            opacity={currentOpacity}
-            isHovered={hoveredIdx === index}
-            isExpanded={isExpanded}
-            isGlitching={isGlitching}
-            isPaused={isPaused}
-            theme={theme}
-            onSelect={onSelect}
-            onHover={(hover) => setHoveredIdx(hover ? index : null)}
-          />
-        </group>
+          item={item}
+          index={index}
+          itemGroupRefs={itemGroupRefs}
+          currentOpacity={currentOpacity}
+          hoveredIdx={hoveredIdx}
+          setHoveredIdx={setHoveredIdx}
+          isExpanded={isExpanded}
+          isGlitching={isGlitching}
+          isPaused={isPaused}
+          theme={theme}
+          onSelect={onSelect}
+        />
       ))}
     </group>
   )

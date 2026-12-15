@@ -8,14 +8,6 @@ import {
 import type { AngelContainerMeta, AngelContainerStyle } from '@/features/angel/angelContainerMeta'
 import { readStoredEnum, safeSetStorageItem } from '@/utils/storageUtils'
 
-export {
-  ANGEL_CONTAINER_STORAGE_KEY,
-  ANGEL_CONTAINER_STYLES,
-  DEFAULT_ANGEL_CONTAINER,
-  isValidAngelContainer,
-}
-export type { AngelContainerMeta, AngelContainerStyle }
-
 export interface AngelContainerContextValue {
   containerStyle: AngelContainerStyle
   setContainerStyle: (style: AngelContainerStyle) => void

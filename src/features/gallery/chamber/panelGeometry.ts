@@ -1,9 +1,9 @@
 import * as THREE from 'three'
+import type { MediaKind } from '@/features/gallery/data/galleryCatalog'
 import {
+  type WallSlotSpec,
   computeSphericalPosition,
-  type MediaKind,
-} from '@/features/gallery/data/galleryData'
-import type { WallSlotSpec } from '@/features/gallery/data/galleryLayout'
+} from '@/features/gallery/data/galleryLayout'
 import { computeInwardSphereQuaternion } from '@/features/gallery/chamber/panelLayoutMath'
 
 export interface CurvedPanelGeometries {
@@ -34,6 +34,36 @@ export interface CurvedPanelGeometries {
   wallBoundRadius: number
 }
 
+function morphPositionAttribute(
+  posAttr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+  flatX: Float32Array,
+  flatY: Float32Array,
+  curvedX: Float32Array,
+  curvedY: Float32Array,
+  curvedZ: Float32Array,
+  wallX: Float32Array,
+  wallY: Float32Array,
+  wallZ: Float32Array,
+  curveFactor: number,
+  wallFactor: number
+): void {
+  const len = Math.min(posAttr.count, flatX.length)
+  for (let i = 0; i < len; i++) {
+    const fx = flatX[i]
+    const fy = flatY[i]
+    const baseX = fx + curveFactor * (curvedX[i] - fx)
+    const baseY = fy + curveFactor * (curvedY[i] - fy)
+    const baseZ = curveFactor * curvedZ[i]
+    posAttr.setXYZ(
+      i,
+      baseX + wallFactor * (wallX[i] - baseX),
+      baseY + wallFactor * (wallY[i] - baseY),
+      baseZ + wallFactor * (wallZ[i] - baseZ)
+    )
+  }
+  posAttr.needsUpdate = true
+}
+
 /**
  * Interpolates a panel's screen and perimeter border geometries across planar
  * (`curveFactor = 0, wallFactor = 0`), cylindrical (`curveFactor = 1, wallFactor = 0`),
@@ -47,45 +77,33 @@ export function applyPanelShape(
   const c = Math.max(0, Math.min(1, curveFactor))
   const w = Math.max(0, Math.min(1, wallFactor))
 
-  const screenPos = geos.screenGeo.attributes.position
-  const screenLen = Math.min(screenPos.count, geos.screenFlatX.length)
-  for (let i = 0; i < screenLen; i++) {
-    const fx = geos.screenFlatX[i]
-    const fy = geos.screenFlatY[i]
-    const cx = geos.screenCurvedX[i]
-    const cy = geos.screenCurvedY[i]
-    const cz = geos.screenCurvedZ[i]
-    const baseX = fx + c * (cx - fx)
-    const baseY = fy + c * (cy - fy)
-    const baseZ = c * cz
-    screenPos.setXYZ(
-      i,
-      baseX + w * (geos.screenWallX[i] - baseX),
-      baseY + w * (geos.screenWallY[i] - baseY),
-      baseZ + w * (geos.screenWallZ[i] - baseZ)
-    )
-  }
-  screenPos.needsUpdate = true
+  morphPositionAttribute(
+    geos.screenGeo.attributes.position,
+    geos.screenFlatX,
+    geos.screenFlatY,
+    geos.screenCurvedX,
+    geos.screenCurvedY,
+    geos.screenCurvedZ,
+    geos.screenWallX,
+    geos.screenWallY,
+    geos.screenWallZ,
+    c,
+    w
+  )
 
-  const borderPos = geos.borderGeo.attributes.position
-  const borderLen = Math.min(borderPos.count, geos.borderFlatX.length)
-  for (let i = 0; i < borderLen; i++) {
-    const fx = geos.borderFlatX[i]
-    const fy = geos.borderFlatY[i]
-    const cx = geos.borderCurvedX[i]
-    const cy = geos.borderCurvedY[i]
-    const cz = geos.borderCurvedZ[i]
-    const baseX = fx + c * (cx - fx)
-    const baseY = fy + c * (cy - fy)
-    const baseZ = c * cz
-    borderPos.setXYZ(
-      i,
-      baseX + w * (geos.borderWallX[i] - baseX),
-      baseY + w * (geos.borderWallY[i] - baseY),
-      baseZ + w * (geos.borderWallZ[i] - baseZ)
-    )
-  }
-  borderPos.needsUpdate = true
+  morphPositionAttribute(
+    geos.borderGeo.attributes.position,
+    geos.borderFlatX,
+    geos.borderFlatY,
+    geos.borderCurvedX,
+    geos.borderCurvedY,
+    geos.borderCurvedZ,
+    geos.borderWallX,
+    geos.borderWallY,
+    geos.borderWallZ,
+    c,
+    w
+  )
 
   const boundRadius = geos.restBoundRadius + w * (geos.wallBoundRadius - geos.restBoundRadius)
   if (geos.screenGeo.boundingSphere) {
@@ -107,44 +125,37 @@ export function applyPanelCurvature(geos: CurvedPanelGeometries, curveFactor: nu
   applyPanelShape(geos, curveFactor, 0)
 }
 
-/**
- * Builds the curved screen, perimeter border, and optional video play-icon
- * geometries aligned to the sphere latitude radius `Rh`, caching planar, cylindrical,
- * and double-curved spherical wall coordinates for allocation-free runtime morphing.
- */
-export function buildCurvedPanelGeometries(
-  panelWidth: number,
-  panelHeight: number,
+interface ProjectedVertexSample {
+  fx: number
+  fy: number
+  cx: number
+  cy: number
+  cz: number
+  wx: number
+  wy: number
+  wz: number
+}
+
+function createPanelPointProjector(
+  hw: number,
+  hh: number,
   Rh: number,
-  mediaType: MediaKind,
   wallSlot?: WallSlotSpec,
   wallRadius?: number
-): CurvedPanelGeometries {
-  const segX = 16
-  const segY = 6
-  const screenGeo = new THREE.PlaneGeometry(panelWidth, panelHeight, segX, segY)
-  const posAttr = screenGeo.attributes.position
-
-  const hw = panelWidth / 2
-  const hh = panelHeight / 2
+) {
   const clampedHw = Math.min(hw, Rh * 0.99)
   const alphaMax = Math.asin(clampedHw / Rh)
-
-  // Precompute local transform for double-curved wall patch if wallSlot is supplied
   const hasWallTarget = Boolean(wallSlot && wallRadius && wallRadius > 0)
   const wallCenter = new THREE.Vector3()
   const invWallQuat = new THREE.Quaternion()
   const scratchWallWorld = new THREE.Vector3()
+
   if (hasWallTarget && wallSlot && wallRadius) {
     computeSphericalPosition(wallRadius, wallSlot.azimuthDeg, wallSlot.elevationDeg, wallCenter)
     computeInwardSphereQuaternion(wallCenter, invWallQuat).invert()
   }
 
-  const computeLocalPoint = (
-    uNorm: number,
-    vNorm: number,
-    out: { fx: number; fy: number; cx: number; cy: number; cz: number; wx: number; wy: number; wz: number }
-  ) => {
+  return (uNorm: number, vNorm: number, out: ProjectedVertexSample): void => {
     const alpha = uNorm * alphaMax
     const fx = (alpha / alphaMax) * clampedHw
     const fy = vNorm * hh
@@ -172,38 +183,14 @@ export function buildCurvedPanelGeometries(
       out.wz = cz
     }
   }
+}
 
-  const screenFlatX = new Float32Array(posAttr.count)
-  const screenFlatY = new Float32Array(posAttr.count)
-  const screenCurvedX = new Float32Array(posAttr.count)
-  const screenCurvedY = new Float32Array(posAttr.count)
-  const screenCurvedZ = new Float32Array(posAttr.count)
-  const screenWallX = new Float32Array(posAttr.count)
-  const screenWallY = new Float32Array(posAttr.count)
-  const screenWallZ = new Float32Array(posAttr.count)
-
-  const pt = { fx: 0, fy: 0, cx: 0, cy: 0, cz: 0, wx: 0, wy: 0, wz: 0 }
-  for (let i = 0; i < posAttr.count; i++) {
-    const rawX = posAttr.getX(i)
-    const rawY = posAttr.getY(i)
-    const uNorm = hw > 0 ? rawX / hw : 0
-    const vNorm = hh > 0 ? rawY / hh : 0
-    computeLocalPoint(uNorm, vNorm, pt)
-
-    screenFlatX[i] = pt.fx
-    screenFlatY[i] = pt.fy
-    screenCurvedX[i] = pt.cx
-    screenCurvedY[i] = pt.cy
-    screenCurvedZ[i] = pt.cz
-    screenWallX[i] = pt.wx
-    screenWallY[i] = pt.wy
-    screenWallZ[i] = pt.wz
-
-    posAttr.setXYZ(i, pt.cx, pt.cy, pt.cz)
-  }
-  posAttr.needsUpdate = true
-  screenGeo.computeVertexNormals()
-
+function buildBorderGeometryData(
+  segX: number,
+  segY: number,
+  projectPoint: (uNorm: number, vNorm: number, out: ProjectedVertexSample) => void,
+  pt: ProjectedVertexSample
+) {
   const borderPoints: THREE.Vector3[] = []
   const borderFlatXArr: number[] = []
   const borderFlatYArr: number[] = []
@@ -215,7 +202,7 @@ export function buildCurvedPanelGeometries(
   const borderWallZArr: number[] = []
 
   const pushBorderGridPt = (uNorm: number, vNorm: number) => {
-    computeLocalPoint(uNorm, vNorm, pt)
+    projectPoint(uNorm, vNorm, pt)
     borderPoints.push(new THREE.Vector3(pt.cx, pt.cy, pt.cz))
     borderFlatXArr.push(pt.fx)
     borderFlatYArr.push(pt.fy)
@@ -232,15 +219,124 @@ export function buildCurvedPanelGeometries(
   for (let i = segX - 1; i >= 0; i--) pushBorderGridPt(-1 + (2 * i) / segX, 1)
   for (let i = segY - 1; i >= 0; i--) pushBorderGridPt(-1, -1 + (2 * i) / segY)
 
-  const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPoints)
-  const borderFlatX = new Float32Array(borderFlatXArr)
-  const borderFlatY = new Float32Array(borderFlatYArr)
-  const borderCurvedX = new Float32Array(borderCurvedXArr)
-  const borderCurvedY = new Float32Array(borderCurvedYArr)
-  const borderCurvedZ = new Float32Array(borderCurvedZArr)
-  const borderWallX = new Float32Array(borderWallXArr)
-  const borderWallY = new Float32Array(borderWallYArr)
-  const borderWallZ = new Float32Array(borderWallZArr)
+  return {
+    borderGeo: new THREE.BufferGeometry().setFromPoints(borderPoints),
+    borderFlatX: new Float32Array(borderFlatXArr),
+    borderFlatY: new Float32Array(borderFlatYArr),
+    borderCurvedX: new Float32Array(borderCurvedXArr),
+    borderCurvedY: new Float32Array(borderCurvedYArr),
+    borderCurvedZ: new Float32Array(borderCurvedZArr),
+    borderWallX: new Float32Array(borderWallXArr),
+    borderWallY: new Float32Array(borderWallYArr),
+    borderWallZ: new Float32Array(borderWallZArr),
+  }
+}
+
+function buildReticleGeometry(hw: number, hh: number, Rh: number): THREE.BufferGeometry {
+  const pad = 0.045
+  const leg = 0.14
+  const zOffset = 0.012
+  const outerHw = Math.min(hw + pad, Rh * 0.99)
+  const innerHw = Math.max(0, outerHw - leg)
+  const alphaPad = Math.asin(outerHw / Rh)
+  const alphaInner = Math.asin(innerHw / Rh)
+  const yOuter = hh + pad
+  const yInner = Math.max(0, yOuter - leg)
+
+  const reticlePoints: THREE.Vector3[] = []
+  const signs = [-1, 1] as const
+  for (const sx of signs) {
+    for (const sy of signs) {
+      const aOut = sx * alphaPad
+      const aIn = sx * alphaInner
+      const xOut = Rh * Math.sin(aOut)
+      const zOut = Rh * (1 - Math.cos(aOut)) + zOffset
+      const xIn = Rh * Math.sin(aIn)
+      const zIn = Rh * (1 - Math.cos(aIn)) + zOffset
+
+      reticlePoints.push(
+        new THREE.Vector3(xOut, sy * yOuter, zOut),
+        new THREE.Vector3(xOut, sy * yInner, zOut)
+      )
+      reticlePoints.push(
+        new THREE.Vector3(xOut, sy * yOuter, zOut),
+        new THREE.Vector3(xIn, sy * yOuter, zIn)
+      )
+    }
+  }
+  return new THREE.BufferGeometry().setFromPoints(reticlePoints)
+}
+
+function buildVideoPlayGeometries(): {
+  playRingGeo: THREE.BufferGeometry
+  playTriangleGeo: THREE.BufferGeometry
+} {
+  const ringPts: THREE.Vector3[] = []
+  const rSegs = 32
+  for (let i = 0; i <= rSegs; i++) {
+    const a = (i / rSegs) * Math.PI * 2
+    ringPts.push(new THREE.Vector3(0.20 * Math.cos(a), 0.20 * Math.sin(a), 0.02))
+  }
+  return {
+    playRingGeo: new THREE.BufferGeometry().setFromPoints(ringPts),
+    playTriangleGeo: new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-0.06, 0.085, 0.02),
+      new THREE.Vector3(0.095, 0, 0.02),
+      new THREE.Vector3(-0.06, -0.085, 0.02),
+    ]),
+  }
+}
+
+/**
+ * Builds the curved screen, perimeter border, and optional video play-icon
+ * geometries aligned to the sphere latitude radius `Rh`, caching planar, cylindrical,
+ * and double-curved spherical wall coordinates for allocation-free runtime morphing.
+ */
+export function buildCurvedPanelGeometries(
+  panelWidth: number,
+  panelHeight: number,
+  Rh: number,
+  mediaType: MediaKind,
+  wallSlot?: WallSlotSpec,
+  wallRadius?: number
+): CurvedPanelGeometries {
+  const segX = 16
+  const segY = 6
+  const screenGeo = new THREE.PlaneGeometry(panelWidth, panelHeight, segX, segY)
+  const posAttr = screenGeo.attributes.position
+  const hw = panelWidth / 2
+  const hh = panelHeight / 2
+
+  const projectPoint = createPanelPointProjector(hw, hh, Rh, wallSlot, wallRadius)
+  const screenFlatX = new Float32Array(posAttr.count)
+  const screenFlatY = new Float32Array(posAttr.count)
+  const screenCurvedX = new Float32Array(posAttr.count)
+  const screenCurvedY = new Float32Array(posAttr.count)
+  const screenCurvedZ = new Float32Array(posAttr.count)
+  const screenWallX = new Float32Array(posAttr.count)
+  const screenWallY = new Float32Array(posAttr.count)
+  const screenWallZ = new Float32Array(posAttr.count)
+
+  const pt: ProjectedVertexSample = { fx: 0, fy: 0, cx: 0, cy: 0, cz: 0, wx: 0, wy: 0, wz: 0 }
+  for (let i = 0; i < posAttr.count; i++) {
+    const uNorm = hw > 0 ? posAttr.getX(i) / hw : 0
+    const vNorm = hh > 0 ? posAttr.getY(i) / hh : 0
+    projectPoint(uNorm, vNorm, pt)
+
+    screenFlatX[i] = pt.fx
+    screenFlatY[i] = pt.fy
+    screenCurvedX[i] = pt.cx
+    screenCurvedY[i] = pt.cy
+    screenCurvedZ[i] = pt.cz
+    screenWallX[i] = pt.wx
+    screenWallY[i] = pt.wy
+    screenWallZ[i] = pt.wz
+    posAttr.setXYZ(i, pt.cx, pt.cy, pt.cz)
+  }
+  posAttr.needsUpdate = true
+  screenGeo.computeVertexNormals()
+
+  const borderData = buildBorderGeometryData(segX, segY, projectPoint, pt)
 
   // Precompute conservative local bounding spheres for resting and wall states so Three.js
   // frustum culling only culls panels when 100% off-screen (never prematurely at viewport edges).
@@ -273,75 +369,25 @@ export function buildCurvedPanelGeometries(
   const wallBoundRadius = Math.sqrt(wallMaxR2) + 0.005
 
   screenGeo.computeBoundingSphere()
-  borderGeo.computeBoundingSphere()
+  borderData.borderGeo.computeBoundingSphere()
   if (screenGeo.boundingSphere) {
     screenGeo.boundingSphere.center.copy(restBoundCenter)
     screenGeo.boundingSphere.radius = restBoundRadius
   }
-  if (borderGeo.boundingSphere) {
-    borderGeo.boundingSphere.center.copy(restBoundCenter)
-    borderGeo.boundingSphere.radius = restBoundRadius
+  if (borderData.borderGeo.boundingSphere) {
+    borderData.borderGeo.boundingSphere.center.copy(restBoundCenter)
+    borderData.borderGeo.boundingSphere.radius = restBoundRadius
   }
 
-  // 4 orthogonal 90° L-bracket corner reticles curved along Rh
-  const pad = 0.045
-  const leg = 0.14
-  const zOffset = 0.012
-  const outerHw = Math.min(hw + pad, Rh * 0.99)
-  const innerHw = Math.max(0, outerHw - leg)
-  const alphaPad = Math.asin(outerHw / Rh)
-  const alphaInner = Math.asin(innerHw / Rh)
-  const yOuter = hh + pad
-  const yInner = Math.max(0, yOuter - leg)
-
-  const reticlePoints: THREE.Vector3[] = []
-  const signs = [-1, 1] as const
-  for (const sx of signs) {
-    for (const sy of signs) {
-      const aOut = sx * alphaPad
-      const aIn = sx * alphaInner
-      const xOut = Rh * Math.sin(aOut)
-      const zOut = Rh * (1 - Math.cos(aOut)) + zOffset
-      const xIn = Rh * Math.sin(aIn)
-      const zIn = Rh * (1 - Math.cos(aIn)) + zOffset
-
-      reticlePoints.push(
-        new THREE.Vector3(xOut, sy * yOuter, zOut),
-        new THREE.Vector3(xOut, sy * yInner, zOut)
-      )
-      reticlePoints.push(
-        new THREE.Vector3(xOut, sy * yOuter, zOut),
-        new THREE.Vector3(xIn, sy * yOuter, zIn)
-      )
-    }
-  }
-  const reticleGeo = new THREE.BufferGeometry().setFromPoints(reticlePoints)
-
-  let playRingGeo: THREE.BufferGeometry | null = null
-  let playTriangleGeo: THREE.BufferGeometry | null = null
-
-  if (mediaType === 'video') {
-    const ringPts: THREE.Vector3[] = []
-    const rSegs = 32
-    for (let i = 0; i <= rSegs; i++) {
-      const a = (i / rSegs) * Math.PI * 2
-      ringPts.push(new THREE.Vector3(0.20 * Math.cos(a), 0.20 * Math.sin(a), 0.02))
-    }
-    playRingGeo = new THREE.BufferGeometry().setFromPoints(ringPts)
-
-    playTriangleGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(-0.06, 0.085, 0.02),
-      new THREE.Vector3(0.095, 0, 0.02),
-      new THREE.Vector3(-0.06, -0.085, 0.02),
-    ])
-  }
+  const reticleGeo = buildReticleGeometry(hw, hh, Rh)
+  const playGeos = mediaType === 'video' ? buildVideoPlayGeometries() : null
 
   return {
     screenGeo,
-    borderGeo,
+    ...borderData,
     reticleGeo,
-    playRingGeo,
-    playTriangleGeo,
+    playRingGeo: playGeos?.playRingGeo ?? null,
+    playTriangleGeo: playGeos?.playTriangleGeo ?? null,
     screenFlatX,
     screenFlatY,
     screenCurvedX,
@@ -350,14 +396,6 @@ export function buildCurvedPanelGeometries(
     screenWallX,
     screenWallY,
     screenWallZ,
-    borderFlatX,
-    borderFlatY,
-    borderCurvedX,
-    borderCurvedY,
-    borderCurvedZ,
-    borderWallX,
-    borderWallY,
-    borderWallZ,
     restBoundCenter,
     restBoundRadius,
     wallBoundCenter,

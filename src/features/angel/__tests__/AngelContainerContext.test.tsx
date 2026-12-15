@@ -4,12 +4,14 @@ import { render, screen, act } from '@testing-library/react'
 import {
   AngelContainerProvider,
   useAngelContainer,
+} from '@/features/angel/AngelContainerContext'
+import {
   ANGEL_CONTAINER_STYLES,
   DEFAULT_ANGEL_CONTAINER,
   ANGEL_CONTAINER_STORAGE_KEY,
   isValidAngelContainer,
   AngelContainerStyle,
-} from '@/features/angel/AngelContainerContext'
+} from '@/features/angel/angelContainerMeta'
 
 const TestConsumer: React.FC = () => {
   const { containerStyle, setContainerStyle, containerMeta } = useAngelContainer()

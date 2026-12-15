@@ -1,13 +1,11 @@
 import React from 'react'
 import {
   HUD_PILL_SCENE_BADGES,
-  resolveTunerDomainKey,
+  TunerDomainKey,
 } from '@/features/tuner/tunerDomainMeta'
 
 interface TunerHudPillProps {
-  isEffectiveGallery: boolean
-  isEffectiveAbout?: boolean
-  isEffectiveMarbles?: boolean
+  domainKey: TunerDomainKey
   currentMetaName: string
   currentMetaLabel: string
   isOpen: boolean
@@ -23,9 +21,7 @@ interface TunerHudPillProps {
  * geometry/chamber label, drawer gear button, and optional close button.
  */
 export const TunerHudPill: React.FC<TunerHudPillProps> = ({
-  isEffectiveGallery,
-  isEffectiveAbout = false,
-  isEffectiveMarbles = false,
+  domainKey,
   currentMetaName,
   currentMetaLabel,
   isOpen,
@@ -35,11 +31,6 @@ export const TunerHudPill: React.FC<TunerHudPillProps> = ({
   onToggleOpen,
   onClose,
 }) => {
-  const domainKey = resolveTunerDomainKey(
-    isEffectiveGallery,
-    isEffectiveAbout,
-    isEffectiveMarbles
-  )
   const sceneBadge = domainKey === 'home' ? null : HUD_PILL_SCENE_BADGES[domainKey]
 
   return (

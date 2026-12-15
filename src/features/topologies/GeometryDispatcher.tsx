@@ -26,17 +26,10 @@ export interface GeometryDispatcherProps {
   zoomScaleRef?: React.MutableRefObject<number>
 }
 
-interface TopologyMenuSharedProps<M extends GeometryMode> {
-  isExpanded: boolean
-  onSelect: (path: string) => void
-  isGlitching: boolean
-  isPaused: boolean
-  theme?: ThemeColor
-  params: AllGeometryParams[M]
-}
+import type { TopologyMenuProps } from '@/features/topologies/menus/topologyMenuPrimitives'
 
 const PARAM_MENU_COMPONENTS: {
-  [K in GeometryMode]: React.ComponentType<TopologyMenuSharedProps<K>>
+  [K in GeometryMode]: React.ComponentType<TopologyMenuProps<AllGeometryParams[K]>>
 } = {
   halo: HaloMenuRing,
   trefoil: TrefoilMenu,
@@ -155,7 +148,7 @@ export const GeometryDispatcher: React.FC<GeometryDispatcherProps> = ({
 
   const resolvedMode: GeometryMode = mode in PARAM_MENU_COMPONENTS ? mode : 'halo'
   const ActiveMenu = PARAM_MENU_COMPONENTS[resolvedMode] as React.ComponentType<
-    TopologyMenuSharedProps<typeof resolvedMode>
+    TopologyMenuProps<AllGeometryParams[typeof resolvedMode]>
   >
 
   return (

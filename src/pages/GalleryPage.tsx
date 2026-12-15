@@ -1,40 +1,16 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React from 'react'
 import { useRouter } from '@/routes/Router'
 import { CerebroChamber } from '@/features/gallery/chamber/CerebroChamber'
 import { GalleryTheaterOverlay } from '@/features/gallery/theater/GalleryTheaterOverlay'
-import {
-  GalleryItem,
-  GALLERY_DATA,
-  layoutGalleryTiers,
-  randomizeGallery,
-} from '@/features/gallery/data/galleryData'
-import {
-  GalleryChamberParams,
-  DEFAULT_GALLERY_CHAMBER_PARAMS,
-} from '@/features/gallery/data/galleryTunerConfig'
 import { Tuner } from '@/features/tuner/Tuner'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
-import { preloadUiSounds } from '@/utils/buttonSounds'
-import { preloadAndDecodeImage } from '@/utils/imagePreload'
+import { useGalleryPageState } from '@/pages/gallery/useGalleryPageState'
 
 export const GalleryPage: React.FC = () => {
   const { navigate, queryParams } = useRouter()
+  const state = useGalleryPageState(queryParams)
 
-  // Randomize gallery items once on page load, or preserve canonical order if random=false is present
-  const [baseGalleryItems] = useState<GalleryItem[]>(() => {
-    if (
-      queryParams?.random === 'false' ||
-      (typeof window !== 'undefined' && window.location.hash.includes('random=false'))
-    ) {
-      return GALLERY_DATA
-    }
-    return randomizeGallery(GALLERY_DATA)
-  })
-
-  const [selectedItem, setSelectedItem] = useState<GalleryItem | null>(null)
-  const [activeItem, setActiveItem] = useState<GalleryItem | null>(null)
-  const [galleryParams, setGalleryParams] = useState<GalleryChamberParams>(DEFAULT_GALLERY_CHAMBER_PARAMS)
   const {
     targetDpr,
     isTunerVisible,
@@ -45,79 +21,8 @@ export const GalleryPage: React.FC = () => {
     tunerShellProps,
   } = useScenePageShell({
     queryParams,
-    pauseGlitchWhen: Boolean(selectedItem),
+    pauseGlitchWhen: Boolean(state.selectedItem),
   })
-
-  const galleryItems = useMemo(
-    () =>
-      layoutGalleryTiers(
-        baseGalleryItems,
-        galleryParams.arcDegrees,
-        galleryParams.sphereRadius,
-        galleryParams.rowSeparation
-      ),
-    [
-      baseGalleryItems,
-      galleryParams.arcDegrees,
-      galleryParams.sphereRadius,
-      galleryParams.rowSeparation,
-    ]
-  )
-  const transitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    preloadUiSounds()
-  }, [])
-
-  // Sync with URL query parameter ?item=<id> or ?v=<id> if present on initial load
-  useEffect(() => {
-    const targetId = queryParams?.item || queryParams?.v
-    if (targetId) {
-      const match = galleryItems.find((item) => item.id === targetId || item.youtubeId === targetId)
-      if (match) {
-        setSelectedItem(match)
-        setActiveItem(match)
-      }
-    }
-  }, [queryParams, galleryItems])
-
-  // Clean up any pending transition timer on unmount
-  useEffect(() => {
-    return () => {
-      if (transitTimerRef.current) clearTimeout(transitTimerRef.current)
-    }
-  }, [])
-
-  // Two-stage fly-in: card visibly glides to center (340ms) while background fades, then focused theater expands
-  const handleSelectItem = (item: GalleryItem) => {
-    setSelectedItem(item)
-    // Pre-decode high-res image off-thread immediately so it is in memory before the 340ms flight concludes
-    if (item.type === 'photo') {
-      preloadAndDecodeImage(item.hqImageUrl || item.imageUrl)
-    }
-    if (transitTimerRef.current) clearTimeout(transitTimerRef.current)
-    transitTimerRef.current = setTimeout(() => {
-      setActiveItem(item)
-    }, 340)
-  }
-
-  // Hitch-free exit: overlay dissolves first, then card smoothly flies from center back to wall slot fading in from darkness
-  const handleCloseTheater = () => {
-    setActiveItem(null)
-    if (transitTimerRef.current) clearTimeout(transitTimerRef.current)
-    setSelectedItem(null)
-  }
-
-  const handleGalleryParamChange = <K extends keyof GalleryChamberParams>(
-    key: K,
-    val: GalleryChamberParams[K]
-  ) => {
-    setGalleryParams((prev) => ({ ...prev, [key]: val }))
-  }
-
-  const handleResetGalleryParams = () => {
-    setGalleryParams(DEFAULT_GALLERY_CHAMBER_PARAMS)
-  }
 
   return (
     <main
@@ -131,26 +36,26 @@ export const GalleryPage: React.FC = () => {
       {/* 3D Spherical Chamber */}
       <div className="flex-1 w-full h-full">
         <CerebroChamber
-          items={galleryItems}
-          activeItem={activeItem}
-          selectedItem={selectedItem}
-          params={galleryParams}
+          items={state.galleryItems}
+          activeItem={state.activeItem}
+          selectedItem={state.selectedItem}
+          params={state.galleryParams}
           dpr={targetDpr}
           isPaused={isAnimationPaused}
           isGlitching={isGlitching}
           glitchDuration={glitchDuration}
           glitchImageRate={glitchImageRate}
-          onSelectItem={handleSelectItem}
+          onSelectItem={state.handleSelectItem}
         />
       </div>
 
       {/* Screen Reader Accessibility Navigation */}
       <nav className="sr-only absolute bottom-0 left-0" aria-label="Available Gallery Items">
-        {galleryItems.map((item) => (
+        {state.galleryItems.map((item) => (
           <button
             key={item.id}
             data-testid={`gallery-nav-btn-${item.id}`}
-            onClick={() => handleSelectItem(item)}
+            onClick={() => state.handleSelectItem(item)}
           >
             {item.type === 'video' ? `Play ${item.title}` : `View ${item.title}`}
           </button>
@@ -159,22 +64,19 @@ export const GalleryPage: React.FC = () => {
 
       {/* Full Cinematic Theater Mode Takeover */}
       <GalleryTheaterOverlay
-        items={galleryItems}
-        activeItem={activeItem}
-        onClose={handleCloseTheater}
-        onSelectItem={(item) => {
-          setSelectedItem(item)
-          setActiveItem(item)
-        }}
+        items={state.galleryItems}
+        activeItem={state.activeItem}
+        onClose={state.handleCloseTheater}
+        onSelectItem={state.handleSelectTheaterItem}
       />
 
       {/* Developer System Tuner HUD */}
       {isTunerVisible && (
         <Tuner
           isGalleryPage={true}
-          videoParams={galleryParams}
-          onVideoParamChange={handleGalleryParamChange}
-          onResetVideoParams={handleResetGalleryParams}
+          videoParams={state.galleryParams}
+          onVideoParamChange={state.handleGalleryParamChange}
+          onResetVideoParams={state.handleResetGalleryParams}
           {...tunerShellProps}
         />
       )}

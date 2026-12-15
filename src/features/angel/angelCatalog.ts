@@ -1,4 +1,4 @@
-import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
 
 export type AngelCategory =
   | 'body'

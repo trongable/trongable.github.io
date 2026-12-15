@@ -20,9 +20,6 @@ export interface GalleryItem {
   totalInTier: number
 }
 
-// Retain VideoItem alias for backward compatibility
-export type VideoItem = GalleryItem
-
 export const CEREBRO_RADIUS = 5.5
 
 export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumbnailUrl'>> = [

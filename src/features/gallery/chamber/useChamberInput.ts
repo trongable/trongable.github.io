@@ -1,11 +1,15 @@
 import type React from 'react'
 import { useRef, useEffect } from 'react'
-import { computeFovMetrics } from '@/features/gallery/data/galleryData'
+import {
+  accumulatePointerDragRadians,
+  accumulateWheelPanRadians,
+  resolveChamberDirectionKey,
+} from '@/features/gallery/chamber/chamberInputMath'
 import type { GalleryChamberParams } from '@/features/gallery/data/galleryTunerConfig'
+import { isEditableEventTarget } from '@/utils/domInteraction'
 import {
   evaluatePinchRatio,
   getTwoPointerDistance,
-  isEditableEventTarget,
   normalizeWheelDelta,
 } from '@/utils/gestureUtils'
 
@@ -41,6 +45,7 @@ export function useChamberInput({
   const releaseVelocityRef = useRef({ vx: 0, vy: 0 })
   const lastMoveTimeRef = useRef(0)
   const pointerVelocityRef = useRef({ vx: 0, vy: 0 })
+  const radScratchRef = useRef({ deltaYaw: 0, deltaPitch: 0 })
   const activeKeysRef = useRef({ left: false, right: false, up: false, down: false })
   const viewportSizeRef = useRef({
     width: typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280,
@@ -134,18 +139,16 @@ export function useChamberInput({
 
       const w = viewportSizeRef.current.width
       const h = viewportSizeRef.current.height
-      const { fovY, horizontalFov } = computeFovMetrics(w, h)
-
       const activeParams = paramsRef.current
       const sensitivity = activeParams.panSensitivity * activeParams.dragMultiplier
-      const deltaYaw = -(dx / w) * horizontalFov * sensitivity
-      const deltaPitch = (dy / h) * fovY * sensitivity
+      const rad = radScratchRef.current
+      accumulatePointerDragRadians(dx, dy, w, h, sensitivity, rad)
 
-      dragDeltaRef.current.x += deltaYaw
-      dragDeltaRef.current.y += deltaPitch
+      dragDeltaRef.current.x += rad.deltaYaw
+      dragDeltaRef.current.y += rad.deltaPitch
 
-      const instVx = deltaYaw / dt
-      const instVy = deltaPitch / dt
+      const instVx = rad.deltaYaw / dt
+      const instVy = rad.deltaPitch / dt
       pointerVelocityRef.current.vx = pointerVelocityRef.current.vx * 0.35 + instVx * 0.65
       pointerVelocityRef.current.vy = pointerVelocityRef.current.vy * 0.35 + instVy * 0.65
 
@@ -200,19 +203,10 @@ export function useChamberInput({
     }
 
     const setDirectionKey = (key: string, pressed: boolean, e?: KeyboardEvent) => {
-      if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
-        if (pressed) e?.preventDefault()
-        activeKeysRef.current.left = pressed
-      } else if (key === 'ArrowRight' || key === 'd' || key === 'D') {
-        if (pressed) e?.preventDefault()
-        activeKeysRef.current.right = pressed
-      } else if (key === 'ArrowUp' || key === 'w' || key === 'W') {
-        if (pressed) e?.preventDefault()
-        activeKeysRef.current.up = pressed
-      } else if (key === 'ArrowDown' || key === 's' || key === 'S') {
-        if (pressed) e?.preventDefault()
-        activeKeysRef.current.down = pressed
-      }
+      const dirKey = resolveChamberDirectionKey(key)
+      if (!dirKey) return
+      if (pressed) e?.preventDefault()
+      activeKeysRef.current[dirKey] = pressed
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -283,13 +277,13 @@ export function useChamberInput({
         return
       }
 
-      const { fovY, horizontalFov } = computeFovMetrics(w, h)
       const dx = normalizeWheelDelta(e.deltaX, e.deltaMode, h)
       const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, h)
-
       const activeParams = paramsRef.current
-      wheelDeltaRef.current.x += (dx / w) * horizontalFov * activeParams.panSensitivity
-      wheelDeltaRef.current.y += -(dy / h) * fovY * activeParams.panSensitivity
+      const rad = radScratchRef.current
+      accumulateWheelPanRadians(dx, dy, w, h, activeParams.panSensitivity, rad)
+      wheelDeltaRef.current.x += rad.deltaYaw
+      wheelDeltaRef.current.y += rad.deltaPitch
     }
 
     container.addEventListener('wheel', handleNativeWheel, { passive: false })

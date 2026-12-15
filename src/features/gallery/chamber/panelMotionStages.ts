@@ -3,22 +3,13 @@
  * for `usePanelMotion`. Mutates passed Three.js objects/scratch structs with zero allocations.
  */
 import * as THREE from 'three'
-import type { TroikaTextHandle } from '@/utils/webglUtils'
-import type { MediaKind } from '@/features/gallery/data/galleryData'
+import type { TroikaTextHandle } from '@/utils/troikaText'
+import type { MediaKind } from '@/features/gallery/data/galleryCatalog'
+import type { PanelScreenUniforms } from '@/features/gallery/chamber/panelShader'
 import {
   computeTitleFlightLayout,
   TitleFlightTarget,
 } from '@/features/gallery/chamber/panelLayoutMath'
-
-export interface PanelScreenUniforms {
-  uMap: { value: THREE.Texture | null }
-  uHasMap: { value: boolean }
-  uOpacity: { value: number }
-  uBrightness: { value: number }
-  uBlurVec: { value: THREE.Vector2 }
-  uUvScale: { value: THREE.Vector2 }
-  uTvBlink: { value: number }
-}
 
 export interface PanelMaterialRefs {
   screenUniforms: PanelScreenUniforms
@@ -98,11 +89,15 @@ export function syncPanelMaterialsAndUniforms(
 
   const screenMat = mats.screenMat
   if (screenMat) {
-    if (screenMat.uniforms) {
+    if (screenMat.uniforms && (screenMat.uniforms as unknown) !== mats.screenUniforms) {
       if (screenMat.uniforms.uOpacity) screenMat.uniforms.uOpacity.value = panelOpacity
       if (screenMat.uniforms.uBrightness) screenMat.uniforms.uBrightness.value = panelBrightness
-      if (screenMat.uniforms.uBlurVec) screenMat.uniforms.uBlurVec.value.set(blurX, blurY)
-      if (screenMat.uniforms.uUvScale) screenMat.uniforms.uUvScale.value.set(uvScaleX, uvScaleY)
+      if (screenMat.uniforms.uBlurVec) {
+        ;(screenMat.uniforms.uBlurVec.value as THREE.Vector2).set(blurX, blurY)
+      }
+      if (screenMat.uniforms.uUvScale) {
+        ;(screenMat.uniforms.uUvScale.value as THREE.Vector2).set(uvScaleX, uvScaleY)
+      }
       if (screenMat.uniforms.uTvBlink) screenMat.uniforms.uTvBlink.value = tvBlink
     }
     if (lastDepthWrite !== nextDepthWrite) {

@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GalleryItem } from '@/features/gallery/data/galleryData'
-import { preloadAndDecodeImage } from '@/utils/imagePreload'
+import { preloadAndDecodeImage } from '@/features/gallery/imagePreload'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { normalizeWheelDelta } from '@/utils/gestureUtils'
 import {

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('button-sounds', () => ({
@@ -9,6 +10,7 @@ import { load, setPath } from 'button-sounds'
 import {
   BUTTON_SOUNDS_BASE_PATH,
   preloadUiSounds,
+  resetPreloadedUiSounds,
 } from '@/utils/buttonSounds'
 
 describe('buttonSounds preloadUiSounds', () => {
@@ -16,6 +18,7 @@ describe('buttonSounds preloadUiSounds', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    resetPreloadedUiSounds()
     Object.defineProperty(window, 'navigator', {
       configurable: true,
       value: { ...originalNavigator, userAgent: 'Mozilla/5.0 Chrome/125.0.0.0' },
@@ -23,6 +26,7 @@ describe('buttonSounds preloadUiSounds', () => {
   })
 
   afterEach(() => {
+    resetPreloadedUiSounds()
     Object.defineProperty(window, 'navigator', {
       configurable: true,
       value: originalNavigator,

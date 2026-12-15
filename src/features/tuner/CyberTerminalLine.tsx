@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useTuner } from '@/features/tuner/TunerContext'
 import { useRouter } from '@/routes/Router'
-import { isEditableEventTarget } from '@/utils/gestureUtils'
+import { isEditableEventTarget } from '@/utils/domInteraction'
 import { resolveTerminalCommand } from '@/features/tuner/terminalCommands'
 
 export const CyberTerminalLine: React.FC = () => {

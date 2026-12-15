@@ -14,8 +14,10 @@ import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import {
   STORM_CANVAS_H,
   STORM_CANVAS_W,
+  StormCellResources,
   createCheckerPattern,
-  createScanlinePattern,
+  createStormCells,
+  disposeStormCells,
   drawGlitchStormFrame,
   preprocessMemoryImage,
   projectSphericalPatch,
@@ -30,18 +32,6 @@ export interface CerebroGlitchStormProps {
   imageProbability?: number
   sphereRadius: number
   glitchImages?: string[]
-}
-
-const STORM_CELL_COUNT = 3
-
-interface StormCellResources {
-  geo: THREE.PlaneGeometry
-  gridU: Float32Array
-  gridV: Float32Array
-  canvas: HTMLCanvasElement | null
-  texture: THREE.CanvasTexture | null
-  scanlinePattern: CanvasPattern | null
-  mat: THREE.MeshBasicMaterial
 }
 
 /**
@@ -66,47 +56,10 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
   const preloadedImagesRef = useRef<Record<string, HTMLCanvasElement | HTMLImageElement>>({})
   const stormRadius = sphereRadius + (isWallMode ? 0.4 : 0.15)
 
-  const cells = useMemo<StormCellResources[]>(() => {
-    return Array.from({ length: STORM_CELL_COUNT }, () => {
-      const geo = new THREE.PlaneGeometry(1, 1, 20, 14)
-      const pos = geo.attributes.position
-      const gridU = new Float32Array(pos.count)
-      const gridV = new Float32Array(pos.count)
-      for (let i = 0; i < pos.count; i++) {
-        gridU[i] = pos.getX(i)
-        gridV[i] = pos.getY(i)
-      }
-
-      let canvas: HTMLCanvasElement | null = null
-      let texture: THREE.CanvasTexture | null = null
-      let scanlinePattern: CanvasPattern | null = null
-      if (typeof document !== 'undefined') {
-        canvas = document.createElement('canvas')
-        canvas.width = STORM_CANVAS_W
-        canvas.height = STORM_CANVAS_H
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          scanlinePattern = createScanlinePattern(ctx)
-        }
-        texture = new THREE.CanvasTexture(canvas)
-        texture.colorSpace = THREE.NoColorSpace
-        texture.minFilter = THREE.LinearFilter
-        texture.magFilter = THREE.LinearFilter
-        texture.anisotropy = maxAnisotropy
-      }
-
-      const mat = new THREE.MeshBasicMaterial({
-        map: texture ?? undefined,
-        transparent: true,
-        depthTest: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      })
-
-      return { geo, gridU, gridV, canvas, texture, scanlinePattern, mat }
-    })
-  }, [maxAnisotropy])
+  const cells = useMemo<StormCellResources[]>(
+    () => createStormCells(maxAnisotropy),
+    [maxAnisotropy]
+  )
 
   useEffect(() => {
     cells.forEach((cell) => {
@@ -133,21 +86,14 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
   }, [glitchImages])
 
   useEffect(() => {
-    return () => {
-      cells.forEach((cell) => {
-        cell.geo.dispose()
-        cell.mat.dispose()
-        cell.texture?.dispose()
-      })
-    }
+    return () => disposeStormCells(cells)
   }, [cells])
 
   useEffect(() => {
     const clearAllCells = () => {
       cells.forEach((cell) => {
-        const ctx = cell.canvas?.getContext('2d')
-        if (ctx && cell.texture) {
-          ctx.clearRect(0, 0, STORM_CANVAS_W, STORM_CANVAS_H)
+        if (cell.ctx && cell.texture) {
+          cell.ctx.clearRect(0, 0, STORM_CANVAS_W, STORM_CANVAS_H)
           cell.texture.needsUpdate = true
         }
       })
@@ -185,7 +131,7 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
 
       projectSphericalPatch(cell.geo, cell.gridU, cell.gridV, stormRadius, theta, phi)
 
-      const ctx = cell.canvas?.getContext('2d')
+      const ctx = cell.ctx
       const texture = cell.texture
       if (!ctx || !texture) return
 

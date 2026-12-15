@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import {
   DebugDistanceProvider,
@@ -76,6 +76,10 @@ const TestConsumer: React.FC = () => {
 describe('DebugDistanceContext', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    window.history.replaceState({}, '', '/')
+  })
+
+  afterEach(() => {
     window.history.replaceState({}, '', '/')
   })
 

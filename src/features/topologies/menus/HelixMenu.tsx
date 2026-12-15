@@ -1,22 +1,21 @@
-import React, { useRef, useState, useMemo } from 'react'
+import React, { useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { ThemeColor } from '@/context/ThemeContext'
-import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { HelixParams } from '@/features/topologies/config/geometryConfig'
 import { MENU_ITEMS } from '@/features/topologies/config/menuItems'
-import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
+import {
+  createClosedParametricCurve,
+  updateExpandCollapse,
+} from '@/features/topologies/math/topologyHelpers'
 import { computeToroidalHelixPoint } from '@/features/topologies/math/helixMath'
+import {
+  TopologyBadgeSlot,
+  TopologyMenuProps,
+  useTopologyMenuState,
+} from '@/features/topologies/menus/topologyMenuPrimitives'
 
-export interface HelixMenuProps {
-  isExpanded: boolean
-  onSelect: (path: string) => void
-  isGlitching?: boolean
-  isPaused?: boolean
-  theme?: ThemeColor
-  params: HelixParams
-}
+export type HelixMenuProps = TopologyMenuProps<HelixParams>
 
 const ITEMS = MENU_ITEMS
 
@@ -28,13 +27,15 @@ export const HelixMenu: React.FC<HelixMenuProps> = ({
   theme,
   params,
 }) => {
-  const groupRef = useRef<THREE.Group>(null)
-  const itemGroupRefs = useRef<(THREE.Group | null)[]>([])
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const {
+    rootGroupRef: groupRef,
+    itemGroupRefs,
+    hoveredIdx,
+    setHoveredIdx,
+    currentScale,
+    currentOpacity,
+  } = useTopologyMenuState()
   const { viewport } = useThree()
-
-  const currentScale = useRef(0)
-  const currentOpacity = useRef(0)
   const currentTheta = useRef(0)
 
   const responsiveBase = Math.min(viewport.width * 0.42, viewport.height * 0.40, 2.0)
@@ -46,15 +47,10 @@ export const HelixMenu: React.FC<HelixMenuProps> = ({
 
   const itemPositions = useRef<THREE.Vector3[]>(ITEMS.map(() => new THREE.Vector3()))
 
-  const helixCurve = useMemo(() => {
-    const points: THREE.Vector3[] = []
-    const segments = 240
-    for (let i = 0; i <= segments; i++) {
-      const th = (i / segments) * Math.PI * 2
-      points.push(computeToroidalHelixPoint(th, R, r, n))
-    }
-    return new THREE.CatmullRomCurve3(points, true)
-  }, [R, r, n])
+  const helixCurve = useMemo(
+    () => createClosedParametricCurve(240, (th) => computeToroidalHelixPoint(th, R, r, n)),
+    [R, r, n]
+  )
 
   useFrame((_, delta) => {
     if (!groupRef.current) return
@@ -96,29 +92,20 @@ export const HelixMenu: React.FC<HelixMenuProps> = ({
       )}
 
       {ITEMS.map((item, index) => (
-        <group
+        <TopologyBadgeSlot
           key={item.label}
-          ref={(el) => {
-            itemGroupRefs.current[index] = el
-          }}
-        >
-          <MenuItemBadge
-            label={item.label}
-            path={item.path}
-            kind={item.kind}
-            imageUrl={item.imageUrl}
-            imageFrames={item.imageFrames}
-            containerStyle={item.containerStyle}
-            opacity={currentOpacity}
-            isHovered={hoveredIdx === index}
-            isExpanded={isExpanded}
-            isGlitching={isGlitching}
-            isPaused={isPaused}
-            theme={theme}
-            onSelect={onSelect}
-            onHover={(hover) => setHoveredIdx(hover ? index : null)}
-          />
-        </group>
+          item={item}
+          index={index}
+          itemGroupRefs={itemGroupRefs}
+          currentOpacity={currentOpacity}
+          hoveredIdx={hoveredIdx}
+          setHoveredIdx={setHoveredIdx}
+          isExpanded={isExpanded}
+          isGlitching={isGlitching}
+          isPaused={isPaused}
+          theme={theme}
+          onSelect={onSelect}
+        />
       ))}
     </group>
   )

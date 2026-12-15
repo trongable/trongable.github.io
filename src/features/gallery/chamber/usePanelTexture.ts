@@ -1,6 +1,7 @@
 import type React from 'react'
-import { useState, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import type { PanelScreenUniforms } from '@/features/gallery/chamber/panelShader'
 import { createCanvas2DTexture } from '@/utils/webglUtils'
 
 function createFallbackPanelTexture(): THREE.CanvasTexture | null {
@@ -33,21 +34,33 @@ function createFallbackPanelTexture(): THREE.CanvasTexture | null {
   }
 }
 
+function syncPanelTextureUniforms(
+  screenUniforms: Pick<PanelScreenUniforms, 'uMap' | 'uHasMap'>,
+  screenMat: THREE.ShaderMaterial | null,
+  tex: THREE.Texture | null
+): void {
+  const hasMap = Boolean(tex)
+  screenUniforms.uMap.value = tex
+  screenUniforms.uHasMap.value = hasMap
+  if (screenMat?.uniforms) {
+    screenMat.uniforms.uMap.value = tex
+    screenMat.uniforms.uHasMap.value = hasMap
+  }
+}
+
 interface UsePanelTextureOptions {
   thumbnailUrl?: string
   imageUrl: string
   maxAnisotropy: number
-  screenUniforms: {
-    uMap: { value: THREE.Texture | null }
-    uHasMap: { value: boolean }
-  }
+  screenUniforms: Pick<PanelScreenUniforms, 'uMap' | 'uHasMap'>
   screenMatRef: React.RefObject<THREE.ShaderMaterial | null>
 }
 
 /**
  * Loads a gallery panel texture with raw sRGB passthrough (`NoColorSpace`),
  * mipmapping, and anisotropy, immediately installing a fallback canvas texture,
- * syncing `uMap`/`uHasMap` uniforms, and owning explicit GPU disposal.
+ * syncing `uMap`/`uHasMap` uniforms directly without extra React re-renders,
+ * and owning explicit GPU disposal.
  */
 export function usePanelTexture({
   thumbnailUrl,
@@ -55,8 +68,7 @@ export function usePanelTexture({
   maxAnisotropy,
   screenUniforms,
   screenMatRef,
-}: UsePanelTextureOptions): THREE.Texture | null {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null)
+}: UsePanelTextureOptions): void {
   const activeTextureRef = useRef<THREE.Texture | null>(null)
 
   useEffect(() => {
@@ -65,7 +77,7 @@ export function usePanelTexture({
     const installTexture = (nextTex: THREE.Texture) => {
       const prevTex = activeTextureRef.current
       activeTextureRef.current = nextTex
-      setTexture(nextTex)
+      syncPanelTextureUniforms(screenUniforms, screenMatRef.current, nextTex)
       if (prevTex && prevTex !== nextTex) {
         prevTex.dispose()
       }
@@ -102,21 +114,11 @@ export function usePanelTexture({
 
     return () => {
       active = false
+      syncPanelTextureUniforms(screenUniforms, screenMatRef.current, null)
       if (activeTextureRef.current) {
         activeTextureRef.current.dispose()
         activeTextureRef.current = null
       }
     }
-  }, [thumbnailUrl, imageUrl, maxAnisotropy])
-
-  useEffect(() => {
-    screenUniforms.uMap.value = texture
-    screenUniforms.uHasMap.value = Boolean(texture)
-    if (screenMatRef.current?.uniforms) {
-      screenMatRef.current.uniforms.uMap.value = texture
-      screenMatRef.current.uniforms.uHasMap.value = Boolean(texture)
-    }
-  }, [texture, screenUniforms, screenMatRef])
-
-  return texture
+  }, [thumbnailUrl, imageUrl, maxAnisotropy, screenUniforms, screenMatRef])
 }

@@ -1,7 +1,9 @@
 import React from 'react'
-import { Text, Billboard } from '@react-three/drei'
+import { Text } from '@react-three/drei'
 import type * as THREE from 'three'
-import type { TroikaTextHandle } from '@/utils/webglUtils'
+import type { TroikaTextHandle } from '@/utils/troikaText'
+import { BadgeBillboardRoot } from '@/features/topologies/badge/BadgeBillboardRoot'
+import type { SwapUniforms } from '@/features/topologies/badge/swapImageHelpers'
 import {
   SWAP_IMAGE_FRAGMENT_SHADER,
   SWAP_IMAGE_VERTEX_SHADER,
@@ -18,7 +20,7 @@ interface TextBadgeProps {
   displayLabel: string
   imgMeshRef?: React.RefObject<THREE.Mesh | null>
   imgShaderMaterialRef?: React.RefObject<THREE.ShaderMaterial | null>
-  swapUniforms?: Record<string, { value: unknown }>
+  swapUniforms?: SwapUniforms
   hasSwapImage?: boolean
   swapTestId?: string
   onSync: (troika: TroikaTextHandle) => void
@@ -49,61 +51,58 @@ export const TextBadge: React.FC<TextBadgeProps> = ({
   onPointerOver,
   onPointerOut,
 }) => (
-  <group key="text-badge-mode" ref={itemGroupRef}>
-    <Billboard follow={true}>
-      <group
-        ref={textGroupRef}
-        rotation={[0, 0, 0]}
-        onClick={onClick}
-        onPointerDown={onPointerOver}
-        onPointerOver={onPointerOver}
-        onPointerOut={onPointerOut}
-      >
-        <mesh ref={bgMeshRef} position={[0, 0, -0.005]}>
-          <planeGeometry args={[boxWidth, 0.22]} />
-          <meshBasicMaterial
-            ref={bgMaterialRef}
-            color={primaryColorHex}
-            transparent={false}
-            opacity={1}
-            depthWrite={true}
-            depthTest={true}
-          />
-        </mesh>
+  <BadgeBillboardRoot
+    key="text-badge-mode"
+    itemGroupRef={itemGroupRef}
+    textGroupRef={textGroupRef}
+    rotation={[0, 0, 0]}
+    onClick={onClick}
+    onPointerOver={onPointerOver}
+    onPointerOut={onPointerOut}
+  >
+    <mesh ref={bgMeshRef} position={[0, 0, -0.005]}>
+      <planeGeometry args={[boxWidth, 0.22]} />
+      <meshBasicMaterial
+        ref={bgMaterialRef}
+        color={primaryColorHex}
+        transparent={false}
+        opacity={1}
+        depthWrite={true}
+        depthTest={true}
+      />
+    </mesh>
 
-        <Text
-          ref={textRef}
-          fontSize={0.15}
-          letterSpacing={0.04}
-          color="#1c1b22"
-          strokeWidth={0}
-          strokeOpacity={0}
-          depthOffset={-1}
-          anchorX="center"
-          anchorY="middle"
-          font="/fonts/Newsreader-Italic.ttf"
-          fontStyle="italic"
-          onSync={onSync}
-        >
-          {displayLabel}
-        </Text>
+    <Text
+      ref={textRef}
+      fontSize={0.15}
+      letterSpacing={0.04}
+      color="#1c1b22"
+      strokeWidth={0}
+      strokeOpacity={0}
+      depthOffset={-1}
+      anchorX="center"
+      anchorY="middle"
+      font="/fonts/Newsreader-Italic.ttf"
+      fontStyle="italic"
+      onSync={onSync}
+    >
+      {displayLabel}
+    </Text>
 
-        {hasSwapImage && swapUniforms && (
-          <mesh ref={imgMeshRef} visible={false} position={[0, 0, 0.005]} data-testid={swapTestId}>
-            <planeGeometry args={[0.39, 0.69]} />
-            <shaderMaterial
-              ref={imgShaderMaterialRef}
-              vertexShader={SWAP_IMAGE_VERTEX_SHADER}
-              fragmentShader={SWAP_IMAGE_FRAGMENT_SHADER}
-              uniforms={swapUniforms}
-              transparent={true}
-              depthWrite={false}
-              depthTest={true}
-              toneMapped={false}
-            />
-          </mesh>
-        )}
-      </group>
-    </Billboard>
-  </group>
+    {hasSwapImage && swapUniforms && (
+      <mesh ref={imgMeshRef} visible={false} position={[0, 0, 0.005]} data-testid={swapTestId}>
+        <planeGeometry args={[0.39, 0.69]} />
+        <shaderMaterial
+          ref={imgShaderMaterialRef}
+          vertexShader={SWAP_IMAGE_VERTEX_SHADER}
+          fragmentShader={SWAP_IMAGE_FRAGMENT_SHADER}
+          uniforms={swapUniforms}
+          transparent={true}
+          depthWrite={false}
+          depthTest={true}
+          toneMapped={false}
+        />
+      </mesh>
+    )}
+  </BadgeBillboardRoot>
 )

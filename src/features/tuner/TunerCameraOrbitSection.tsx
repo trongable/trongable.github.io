@@ -2,10 +2,36 @@ import React from 'react'
 import type { CameraAngles } from '@/features/scene/cameraMath'
 import {
   CAMERA_ORBIT_PRESETS,
-  DEFAULT_CAMERA_ANGLES,
   applyCameraOrbitPreset,
   formatSignedDegrees,
+  updateCameraOrbitAngle,
 } from '@/features/tuner/cameraOrbitPresets'
+
+export const CameraOrbitPresetButtons: React.FC<{
+  cameraAngles?: CameraAngles
+  onCameraAnglesChange?: (angles: CameraAngles) => void
+  compact?: boolean
+}> = ({ cameraAngles, onCameraAnglesChange, compact = false }) => (
+  <>
+    {CAMERA_ORBIT_PRESETS.map((preset) => {
+      const testId = compact ? preset.compactTestId : preset.testId
+      return (
+        <button
+          key={testId}
+          type="button"
+          data-testid={testId}
+          onClick={() =>
+            onCameraAnglesChange?.(applyCameraOrbitPreset(cameraAngles, preset))
+          }
+          className="flex-1 py-0.5 rounded border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)] cursor-pointer text-center"
+          title={compact ? undefined : preset.title}
+        >
+          {preset.label}
+        </button>
+      )
+    })}
+  </>
+)
 
 interface OrbitSliderRowProps {
   label: string
@@ -65,10 +91,7 @@ export const TunerCameraOrbitSection: React.FC<TunerCameraOrbitSectionProps> = (
   onResetCameraAngles,
 }) => {
   const updateAngle = (patch: Partial<CameraAngles>) => {
-    onCameraAnglesChange?.({
-      ...(cameraAngles ?? DEFAULT_CAMERA_ANGLES),
-      ...patch,
-    })
+    onCameraAnglesChange?.(updateCameraOrbitAngle(cameraAngles, patch))
   }
 
   return (
@@ -136,20 +159,10 @@ export const TunerCameraOrbitSection: React.FC<TunerCameraOrbitSectionProps> = (
       />
 
       <div className="flex gap-1 pt-1 border-t border-[var(--theme-primary)]/10 text-[9px] font-mono">
-        {CAMERA_ORBIT_PRESETS.map((preset) => (
-          <button
-            key={preset.testId}
-            type="button"
-            data-testid={preset.testId}
-            onClick={() =>
-              onCameraAnglesChange?.(applyCameraOrbitPreset(cameraAngles, preset))
-            }
-            className="flex-1 py-0.5 rounded border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)] cursor-pointer text-center"
-            title={preset.title}
-          >
-            {preset.label}
-          </button>
-        ))}
+        <CameraOrbitPresetButtons
+          cameraAngles={cameraAngles}
+          onCameraAnglesChange={onCameraAnglesChange}
+        />
       </div>
     </div>
   )

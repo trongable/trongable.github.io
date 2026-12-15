@@ -4,24 +4,23 @@ import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { buildBioParagraphs, DCHC_LINK } from '@/features/about/data/aboutData'
 import { AboutBioParams, DEFAULT_ABOUT_BIO_PARAMS } from '@/features/about/data/aboutTunerConfig'
+import type { BioLayoutMode } from '@/features/about/data/bioLayoutMetrics'
 import {
   BIO_TEXT_FRAGMENT_SHADER,
   BIO_TEXT_VERTEX_SHADER,
 } from '@/features/about/shaders/bioTextShader'
 import {
-  BioLayoutMode,
-  SocialUvRegion,
-  buildBioCanvasTexture,
-} from '@/features/about/scene/bioCanvasTexture'
+  createBioUniforms,
+  syncBioParamUniforms,
+} from '@/features/about/shaders/bioTextUniforms'
+import { useBioTextTexture } from '@/features/about/scene/useBioTextTexture'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
+import { setDocumentCursor } from '@/utils/domInteraction'
 import {
-  BioUniformBag,
   computeBioExcludeRect,
   findBioHoverTarget,
   hasBioExcludeRectChanged,
-  syncBioParamUniforms,
-  syncBioTextureUniforms,
 } from '@/features/about/scene/bioBoundsMath'
 
 export interface GravitationalBioTextProps {
@@ -59,7 +58,6 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
 
   const groupRef = useRef<THREE.Group>(null)
   const matRef = useRef<THREE.ShaderMaterial>(null)
-  const hitMeshRef = useRef<THREE.Mesh>(null)
   const flyProgressRef = useRef(0)
   const backdropStrengthRef = useRef(backdropActive ? 1 : 0)
 
@@ -69,11 +67,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   const swellStrengthRef = useRef(0)
   const linkHoveredRef = useRef(false)
   const hoveredSocialIdxRef = useRef(-1)
-  const linkUvRectRef = useRef<[number, number, number, number]>([0, 0, 0, 0])
-  const contentUvRectRef = useRef<[number, number, number, number]>([0.1, 0.1, 0.9, 0.9])
-  const socialRegionsRef = useRef<SocialUvRegion[]>([])
   const lastReportedBoundsRef = useRef<SkyExcludeRect | null>(null)
-  const textureRef = useRef<THREE.CanvasTexture | null>(null)
 
   const reportContentBounds = useCallback(
     (uvRect: [number, number, number, number]) => {
@@ -101,34 +95,17 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   )
 
   const paragraphs = useMemo(() => buildBioParagraphs(), [])
+  const uniforms = useMemo(createBioUniforms, [])
 
-  const uniforms = useMemo<BioUniformBag>(
-    () => ({
-      uMap: { value: null as THREE.Texture | null },
-      uPrimaryColor: { value: new THREE.Color('#e2f872') },
-      uHighlightColor: { value: new THREE.Color('#ffffff') },
-      uSwellCenter: { value: new THREE.Vector2(0.5, 0.5) },
-      uSwellStrength: { value: 0 },
-      uSwellRadius: { value: DEFAULT_ABOUT_BIO_PARAMS.swellRadius },
-      uMaxBulge: { value: DEFAULT_ABOUT_BIO_PARAMS.swellBulge },
-      uRadialLensing: { value: DEFAULT_ABOUT_BIO_PARAMS.swellLensing },
-      uSwellRingOpacity: { value: DEFAULT_ABOUT_BIO_PARAMS.swellRingOpacity },
-      uSwellGlowOpacity: { value: DEFAULT_ABOUT_BIO_PARAMS.swellGlowOpacity },
-      uTextSharpness: { value: DEFAULT_ABOUT_BIO_PARAMS.textSharpness },
-      uFlyProgress: { value: 0 },
-      uGlobalOpacity: { value: 1 },
-      uAspect: { value: 1 },
-      uLinkUvRect: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uContentUvRect: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uBackdropStrength: { value: 0 },
-      uSocialUvRect0: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uSocialUvRect1: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uSocialUvRect2: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uLinkHovered: { value: 0 },
-      uHoveredSocialIndex: { value: -1 },
-    }),
-    []
-  )
+  const { linkUvRectRef, socialRegionsRef } = useBioTextTexture({
+    paragraphs,
+    layoutMode,
+    maxAnisotropy,
+    maxTextureSize,
+    uniforms,
+    matRef,
+    reportContentBounds,
+  })
 
   const textGeometry = useMemo(
     () => new THREE.PlaneGeometry(planeWidth, planeHeight, 128, 112),
@@ -148,64 +125,6 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
   }, [textGeometry, hitGeometry])
 
   useEffect(() => {
-    let active = true
-
-    const applyTexture = () => {
-      if (!active) return
-      const built = buildBioCanvasTexture(paragraphs, layoutMode, maxTextureSize)
-      if (built.texture) {
-        built.texture.anisotropy = maxAnisotropy
-      }
-      const prevTex = textureRef.current
-      textureRef.current = built.texture
-      linkUvRectRef.current = built.linkUvRect
-      contentUvRectRef.current = built.contentUvRect
-      socialRegionsRef.current = built.socialRegions
-      reportContentBounds(built.contentUvRect)
-
-      syncBioTextureUniforms(
-        uniforms,
-        built.texture,
-        built.linkUvRect,
-        built.contentUvRect,
-        built.socialRegions
-      )
-      if (matRef.current?.uniforms) {
-        syncBioTextureUniforms(
-          matRef.current.uniforms,
-          built.texture,
-          built.linkUvRect,
-          built.contentUvRect,
-          built.socialRegions
-        )
-      }
-      prevTex?.dispose()
-    }
-
-    applyTexture()
-
-    if (typeof document !== 'undefined' && document.fonts) {
-      const fontReady =
-        typeof document.fonts.load === 'function'
-          ? document.fonts.load('italic 400 37px "Newsreader"').then(() => document.fonts.ready)
-          : document.fonts.ready
-      fontReady.then(() => {
-        if (active) applyTexture()
-      })
-    }
-
-    return () => {
-      active = false
-      textureRef.current?.dispose()
-      textureRef.current = null
-    }
-  }, [paragraphs, layoutMode, maxAnisotropy, maxTextureSize, uniforms, reportContentBounds])
-
-  useEffect(() => {
-    reportContentBounds(contentUvRectRef.current)
-  }, [reportContentBounds])
-
-  useEffect(() => {
     const aspect = planeWidth / Math.max(0.1, planeHeight)
     syncBioParamUniforms(uniforms, theme.primary, theme.highlight, aspect, params)
     if (matRef.current?.uniforms) {
@@ -223,9 +142,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
     const mat = matRef.current
     return () => {
       mat?.dispose()
-      if (typeof document !== 'undefined') {
-        document.body.style.cursor = 'default'
-      }
+      setDocumentCursor('default')
     }
   }, [])
 
@@ -301,9 +218,7 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       isHoveringRef.current = false
       linkHoveredRef.current = false
       hoveredSocialIdxRef.current = -1
-      if (typeof document !== 'undefined') {
-        document.body.style.cursor = 'default'
-      }
+      setDocumentCursor('default')
     }
   }, [isDismissed])
 
@@ -323,18 +238,14 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
     const { overDchc, socialIdx } = findHoveredTarget(e.uv.x, e.uv.y)
     linkHoveredRef.current = overDchc
     hoveredSocialIdxRef.current = socialIdx
-    if (typeof document !== 'undefined') {
-      document.body.style.cursor = overDchc || socialIdx >= 0 ? 'pointer' : 'default'
-    }
+    setDocumentCursor(overDchc || socialIdx >= 0 ? 'pointer' : 'default')
   }
 
   const handlePointerOut = () => {
     isHoveringRef.current = false
     linkHoveredRef.current = false
     hoveredSocialIdxRef.current = -1
-    if (typeof document !== 'undefined') {
-      document.body.style.cursor = 'default'
-    }
+    setDocumentCursor('default')
   }
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
@@ -370,7 +281,6 @@ export const GravitationalBioText: React.FC<GravitationalBioTextProps> = ({
       </mesh>
 
       <mesh
-        ref={hitMeshRef}
         geometry={hitGeometry}
         position={[0, 0, 0.02]}
         data-testid="gravitational-bio-hit"

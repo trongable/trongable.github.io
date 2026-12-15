@@ -2,11 +2,14 @@ import React, { useRef, useState, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
-import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
 import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { HaloParams, GuideStyle } from '@/features/topologies/config/geometryConfig'
 import { MENU_ITEMS, MenuItemConfig } from '@/features/topologies/config/menuItems'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
+import {
+  TopologyBadgeSlot,
+  useTopologyMenuState,
+} from '@/features/topologies/menus/topologyMenuPrimitives'
 
 export type HaloItem = MenuItemConfig
 
@@ -35,7 +38,7 @@ export const HaloMenuRing: React.FC<HaloMenuRingProps> = ({
   isExpanded,
   onSelect,
   debugRing,
-  isGlitching,
+  isGlitching = false,
   isPaused = false,
   theme,
   speed,
@@ -46,9 +49,14 @@ export const HaloMenuRing: React.FC<HaloMenuRingProps> = ({
   guideStyle,
   params,
 }) => {
-  const groupRef = useRef<THREE.Group>(null)
-  const itemGroupRefs = useRef<(THREE.Group | null)[]>([])
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const {
+    rootGroupRef: groupRef,
+    itemGroupRefs,
+    hoveredIdx,
+    setHoveredIdx,
+    currentScale,
+    currentOpacity,
+  } = useTopologyMenuState()
   const { viewport } = useThree()
 
   const activeSpeed = typeof speed === 'number' ? speed : (params?.speed ?? CONSTANT_ANGULAR_VELOCITY)
@@ -80,10 +88,7 @@ export const HaloMenuRing: React.FC<HaloMenuRingProps> = ({
 
   const ringRadius = Math.min(viewport.width * 0.36, viewport.height * 0.34, 2.2) * activeRadiusScale
   const ringCenterY = 0
-
   const currentAngle = useRef(0)
-  const currentScale = useRef(0)
-  const currentOpacity = useRef(0)
 
   useFrame((_, delta) => {
     if (!groupRef.current) return
@@ -131,32 +136,23 @@ export const HaloMenuRing: React.FC<HaloMenuRingProps> = ({
 
       {/* Orbiting text badges using unified MenuItemBadge */}
       {HALO_ITEMS.map((item, index) => (
-        <group
+        <TopologyBadgeSlot
           key={item.label}
-          ref={(el) => {
-            itemGroupRefs.current[index] = el
+          item={item}
+          index={index}
+          itemGroupRefs={itemGroupRefs}
+          currentOpacity={currentOpacity}
+          hoveredIdx={hoveredIdx}
+          setHoveredIdx={setHoveredIdx}
+          isExpanded={isExpanded}
+          isGlitching={isGlitching}
+          isPaused={isPaused}
+          theme={theme}
+          onSelect={onSelect}
+          onHoverChange={(hover) => {
+            document.body.style.cursor = hover ? 'pointer' : 'auto'
           }}
-        >
-          <MenuItemBadge
-            label={item.label}
-            path={item.path}
-            kind={item.kind}
-            imageUrl={item.imageUrl}
-            imageFrames={item.imageFrames}
-            containerStyle={item.containerStyle}
-            opacity={currentOpacity}
-            isHovered={hoveredIdx === index}
-            isExpanded={isExpanded}
-            isGlitching={isGlitching}
-            isPaused={isPaused}
-            theme={theme}
-            onSelect={onSelect}
-            onHover={(hover) => {
-              setHoveredIdx(hover ? index : null)
-              document.body.style.cursor = hover ? 'pointer' : 'auto'
-            }}
-          />
-        </group>
+        />
       ))}
     </group>
   )

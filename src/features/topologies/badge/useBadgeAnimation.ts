@@ -1,28 +1,30 @@
 import type React from 'react'
-import { useRef, useState, useEffect, useMemo } from 'react'
+import { useRef, useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
-import { scrambleGlyphs } from '@/utils/glyphUtils'
-import { INITIAL_WIDTHS } from '@/features/topologies/badge/badgeConstants'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
-import type { TroikaTextHandle } from '@/utils/webglUtils'
+import type { TroikaTextHandle } from '@/utils/troikaText'
+import { resolveNumericOrRef } from '@/features/topologies/math/topologyHelpers'
 import {
-  TelemetryScratch,
-  computeBadgeCameraDistance,
-  syncTelemetryLabel,
   applyTextBadgeTint,
+  createTelemetryScratch,
+  syncBadgeWorldPositionAndDepth,
+  syncTelemetryLabel,
 } from '@/features/topologies/badge/badgeTelemetry'
 import { useBadgeFrameTextures } from '@/features/topologies/badge/useBadgeFrameTextures'
+import { useTextScrambleLabel } from '@/features/topologies/badge/useTextScrambleLabel'
 import {
-  SwapImagePhase,
   applyProbeSphereTint,
   applyTextGroupJitter,
-  resolveBadgeAlpha,
-  syncImageDioramaFrame,
+} from '@/features/topologies/badge/badgeFrameHelpers'
+import {
+  SwapImagePhase,
+  SwapUniforms,
   syncSwapImageFrame,
   updateSwapPhase,
-} from '@/features/topologies/badge/badgeFrameHelpers'
+} from '@/features/topologies/badge/swapImageHelpers'
+import { syncImageDioramaFrame } from '@/features/topologies/badge/dioramaFrameHelpers'
 
 interface UseBadgeAnimationOptions {
   label: string
@@ -86,11 +88,6 @@ export function useBadgeAnimation({
   const sphereWireColor = useRef(new THREE.Color())
   const distTimerRef = useRef(0)
 
-  const [displayLabel, setDisplayLabel] = useState(label)
-  const [boxWidth, setBoxWidth] = useState<number>(
-    () => INITIAL_WIDTHS[label] || label.length * 0.08 + 0.14
-  )
-
   const baseBadgeColor = useMemo(() => new THREE.Color(primaryColorHex), [primaryColorHex])
   const highlightBadgeColor = useMemo(() => new THREE.Color(highlightColorHex), [highlightColorHex])
   const dimBadgeColor = useMemo(
@@ -99,16 +96,7 @@ export function useBadgeAnimation({
   )
 
   const worldPos = useRef(new THREE.Vector3())
-  const telemetryScratch = useRef<TelemetryScratch>({
-    viewPos: new THREE.Vector3(),
-    originViewPos: new THREE.Vector3(),
-    camDir: new THREE.Vector3(),
-    toBadge: new THREE.Vector3(),
-    lastDist: -1,
-    lastX: -999,
-    lastY: -999,
-    lastZ: -999,
-  })
+  const telemetryScratch = useRef(createTelemetryScratch())
   const dioramaColor = useRef(new THREE.Color())
   const floorColor = useRef(new THREE.Color())
   const accentColor = useRef(new THREE.Color())
@@ -123,9 +111,9 @@ export function useBadgeAnimation({
   const hoverTransitionTimerRef = useRef(0)
   const persistedHoverIdxRef = useRef(0)
 
-  const swapUniforms = useMemo(
+  const swapUniforms = useMemo<SwapUniforms>(
     () => ({
-      uMap: { value: null as THREE.Texture | null },
+      uMap: { value: null },
       uOpacity: { value: 1.0 },
       uColor: { value: new THREE.Color('#ffffff') },
       uGlitchOffset: { value: new THREE.Vector2(0, 0) },
@@ -143,6 +131,13 @@ export function useBadgeAnimation({
     imgMaterialRef,
     frameIndexRef,
   })
+
+  const { displayLabel, boxWidth, handleSync } = useTextScrambleLabel(
+    label,
+    !isImageBadge && !hasSwapImageFrames && !effectiveShowDistance,
+    isHovered,
+    isGlitching
+  )
 
   // Explicit WebGL material disposal (captured on commit so mode/branch toggles dispose the unmounted instance)
   useEffect(() => {
@@ -165,45 +160,6 @@ export function useBadgeAnimation({
       sphereWireMat?.dispose()
     }
   }, [effectiveShowDistance, isImageBadge, hasSwapImageFrames])
-
-  const handleSync = (troika: TroikaTextHandle) => {
-    if (troika?.geometry?.boundingBox) {
-      const { min, max } = troika.geometry.boundingBox
-      const measured = max.x - min.x
-      if (measured > 0) {
-        setBoxWidth(measured + 0.12)
-      }
-    }
-  }
-
-  // Cyber glyph swaps on hover and during glitch
-  useEffect(() => {
-    if (isImageBadge || hasSwapImageFrames || effectiveShowDistance) return
-    if (!isHovered && !isGlitching) {
-      setDisplayLabel(label)
-      return
-    }
-
-    const intervalTime = isGlitching ? 60 : 90
-    const interval = setInterval(() => {
-      if (isGlitching) {
-        const count = Math.min(label.length, Math.floor(Math.random() * 3) + 1)
-        setDisplayLabel(scrambleGlyphs(label, count))
-      } else if (isHovered) {
-        if (Math.random() < 0.30) {
-          setDisplayLabel(label)
-        } else {
-          const count = label.length > 4 && Math.random() < 0.35 ? 2 : 1
-          setDisplayLabel(scrambleGlyphs(label, count))
-        }
-      }
-    }, intervalTime)
-
-    return () => {
-      clearInterval(interval)
-      setDisplayLabel(label)
-    }
-  }, [isHovered, isGlitching, label, isImageBadge, hasSwapImageFrames, effectiveShowDistance])
 
   const swapStateRefs = useMemo(
     () => ({
@@ -234,25 +190,15 @@ export function useBadgeAnimation({
   useFrame(({ camera }, delta) => {
     if (!itemGroupRef.current) return
 
-    if (position !== undefined) {
-      if (Array.isArray(position)) {
-        itemGroupRef.current.position.set(position[0], position[1], position[2])
-      } else {
-        itemGroupRef.current.position.copy(position)
-      }
-    }
-
-    itemGroupRef.current.getWorldPosition(worldPos.current)
-    const distToCamera = computeBadgeCameraDistance(
+    const { distToCamera, currentDepth } = syncBadgeWorldPositionAndDepth(
+      itemGroupRef.current,
+      position,
       camera,
-      worldPos.current,
       effectiveMetric,
+      normalizedDepth,
+      worldPos.current,
       telemetryScratch.current
     )
-
-    // Normalized depth: 1.0 = closest foreground (~3.6 units), 0.0 = furthest background (~8.4 units)
-    const computedDepth = THREE.MathUtils.clamp((8.4 - distToCamera) / 4.8, 0, 1)
-    const currentDepth = typeof normalizedDepth === 'number' ? normalizedDepth : computedDepth
     const reducedMotion = isReducedMotionEnabled()
 
     const showSwapImage = updateSwapPhase(
@@ -304,7 +250,7 @@ export function useBadgeAnimation({
       reducedMotion
     )
 
-    const alpha = resolveBadgeAlpha(opacity)
+    const alpha = resolveNumericOrRef(opacity)
 
     if (effectiveShowDistance) {
       applyProbeSphereTint(

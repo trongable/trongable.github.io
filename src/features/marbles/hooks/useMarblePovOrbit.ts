@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { normalizeWheelDelta } from '@/utils/gestureUtils'
+import { isInsideTunerOverlay } from '@/utils/domInteraction'
 import {
   MarblePovOrbitState,
   POV_DEFAULT_PITCH,
@@ -139,8 +140,7 @@ export function useMarblePovOrbit({
     const handleWheel = (e: WheelEvent) => {
       if (!isActiveRef.current || isPausedRef.current) return
       if (e.ctrlKey) return
-      const target = e.target as HTMLElement | null
-      if (target?.closest('[data-testid="geometry-tuner"]')) return
+      if (isInsideTunerOverlay(e.target)) return
 
       e.preventDefault()
 

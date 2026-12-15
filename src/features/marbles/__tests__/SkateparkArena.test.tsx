@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import * as THREE from 'three'
 import { SkateparkArena } from '@/features/marbles/scene/SkateparkArena'
@@ -10,6 +10,10 @@ import { clearFrameRegistry, runFrames } from '@/testUtils/r3fTestUtils'
 describe('SkateparkArena Component', () => {
   beforeEach(() => {
     clearFrameRegistry()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('batches ramps and non-hub pads into <= 12 draw calls while preserving center hub testids', () => {
@@ -37,25 +41,20 @@ describe('SkateparkArena Component', () => {
     const matDisposeSpy = vi.spyOn(THREE.Material.prototype, 'dispose')
     const layout = generateSkateparkLayout(1337)
 
-    try {
-      const { unmount } = render(
-        <SkateparkArena layout={layout} theme={THEME_PALETTES.pink} />
-      )
+    const { unmount } = render(
+      <SkateparkArena layout={layout} theme={THEME_PALETTES.pink} />
+    )
 
-      act(() => {
-        runFrames(30, 0.03)
-      })
+    act(() => {
+      runFrames(30, 0.03)
+    })
 
-      geoDisposeSpy.mockClear()
-      matDisposeSpy.mockClear()
-      unmount()
+    geoDisposeSpy.mockClear()
+    matDisposeSpy.mockClear()
+    unmount()
 
-      expect(geoDisposeSpy.mock.calls.length).toBeGreaterThanOrEqual(9)
-      expect(matDisposeSpy.mock.calls.length).toBeGreaterThanOrEqual(8)
-    } finally {
-      geoDisposeSpy.mockRestore()
-      matDisposeSpy.mockRestore()
-    }
+    expect(geoDisposeSpy.mock.calls.length).toBeGreaterThanOrEqual(9)
+    expect(matDisposeSpy.mock.calls.length).toBeGreaterThanOrEqual(8)
   })
 
   it('syncs curved floor lens uniforms across skatepark ramp and pad materials', () => {
@@ -69,33 +68,29 @@ describe('SkateparkArena Component', () => {
     }
 
     const createSpy = vi.spyOn(THREE, 'ShaderMaterial')
-    try {
-      render(
-        <SkateparkArena
-          layout={layout}
-          theme={THEME_PALETTES.yellow}
-          floorCursorRef={cursorRef}
-          params={params}
-        />
-      )
+    render(
+      <SkateparkArena
+        layout={layout}
+        theme={THEME_PALETTES.yellow}
+        floorCursorRef={cursorRef}
+        params={params}
+      />
+    )
 
-      act(() => {
-        runFrames(2, 0.016)
-      })
+    act(() => {
+      runFrames(2, 0.016)
+    })
 
-      const createdMats = createSpy.mock.results
-        .map((r) => r.value as THREE.ShaderMaterial)
-        .filter((m) => m?.uniforms?.uLensStrength)
-      expect(createdMats.length).toBeGreaterThanOrEqual(8)
-      createdMats.forEach((mat) => {
-        expect(mat.uniforms.uLensStrength.value).toBeCloseTo(1.5, 5)
-        expect(mat.uniforms.uLensSign.value).toBe(-1)
-        expect(mat.uniforms.uCursorActive.value).toBeCloseTo(0.8, 5)
-        expect((mat.uniforms.uCursorXZ.value as THREE.Vector2).x).toBeCloseTo(1.2, 5)
-        expect((mat.uniforms.uCursorXZ.value as THREE.Vector2).y).toBeCloseTo(-2.5, 5)
-      })
-    } finally {
-      createSpy.mockRestore()
-    }
+    const createdMats = createSpy.mock.results
+      .map((r) => r.value as THREE.ShaderMaterial)
+      .filter((m) => m?.uniforms?.uLensStrength)
+    expect(createdMats.length).toBeGreaterThanOrEqual(8)
+    createdMats.forEach((mat) => {
+      expect(mat.uniforms.uLensStrength.value).toBeCloseTo(1.5, 5)
+      expect(mat.uniforms.uLensSign.value).toBe(-1)
+      expect(mat.uniforms.uCursorActive.value).toBeCloseTo(0.8, 5)
+      expect((mat.uniforms.uCursorXZ.value as THREE.Vector2).x).toBeCloseTo(1.2, 5)
+      expect((mat.uniforms.uCursorXZ.value as THREE.Vector2).y).toBeCloseTo(-2.5, 5)
+    })
   })
 })

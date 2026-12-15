@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { TesseractMenu, TESSERACT_ITEMS } from '@/features/topologies/menus/TesseractMenu'
+import { TesseractMenu } from '@/features/topologies/menus/TesseractMenu'
+import { TESSERACT_ITEMS } from '@/features/topologies/config/topologySlots'
 import { DEFAULT_GEOMETRY_PARAMS } from '@/features/topologies/config/geometryConfig'
 import { DebugDistanceProvider } from '@/context/DebugDistanceContext'
 import {

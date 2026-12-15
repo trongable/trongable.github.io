@@ -56,3 +56,30 @@ export function buildStarFieldBuffers(count: number): [Float32Array, Float32Arra
 
   return [pos, meta]
 }
+
+/**
+ * Smoothly lerps live GPU star color buffer toward `targetColors` in-place.
+ * Returns `true` if any channel changed this frame.
+ */
+export function stepStarColorLerp(
+  colorArray: Float32Array,
+  targetColors: Float32Array,
+  count: number,
+  lerpSpeed: number
+): boolean {
+  let hasChanges = false
+  const len = count * 3
+
+  for (let i = 0; i < len; i++) {
+    const diff = targetColors[i] - colorArray[i]
+    if (Math.abs(diff) > 0.002) {
+      colorArray[i] += diff * lerpSpeed
+      hasChanges = true
+    } else if (diff !== 0) {
+      colorArray[i] = targetColors[i]
+      hasChanges = true
+    }
+  }
+
+  return hasChanges
+}

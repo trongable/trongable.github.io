@@ -1,14 +1,14 @@
-import React, { useEffect, useMemo, useRef } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { MARBLE_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import { MarblesSceneParams, DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
 import {
-  FLOOR_LENS_UNIFORMS_GLSL,
-  createFloorLensUniforms,
+  createFloorMaterials,
   syncFloorLensConfigUniforms,
   syncFloorLensFrameUniforms,
+  syncFloorThemeUniform,
 } from '@/features/marbles/shaders/floorLensShader'
 import { buildMeshFloorGeometries } from '@/features/marbles/scene/floorGeometry'
 
@@ -27,43 +27,6 @@ export interface MeshFloorProps {
   skateparkActive?: boolean
 }
 
-const FLOOR_VERTEX_SHADER = `
-varying vec3 vWorldPos;
-${FLOOR_LENS_UNIFORMS_GLSL}
-
-void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  wp.y += computeFloorLensDisplacement(wp.xz);
-  vWorldPos = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}
-`
-
-const FLOOR_FRAGMENT_SHADER = `
-uniform vec3 uColor;
-uniform float uFadeExpansion;
-varying vec3 vWorldPos;
-void main() {
-  vec2 center = mix(vec2(0.0, 1.0), vec2(0.0, -2.3), uFadeExpansion);
-  float inner = mix(6.0, 18.5, uFadeExpansion);
-  float outer = mix(15.5, 28.0, uFadeExpansion);
-  float dist = length(vWorldPos.xz - center);
-  float fade = 1.0 - smoothstep(inner, outer, dist);
-  if (fade < 0.01) discard;
-  gl_FragColor = vec4(uColor, fade * 0.34);
-  #include <colorspace_fragment>
-}
-`
-
-const FLOOR_BACKING_FRAGMENT_SHADER = `
-uniform vec3 uBackingColor;
-uniform float uOpacity;
-void main() {
-  gl_FragColor = vec4(uBackingColor, uOpacity);
-  #include <colorspace_fragment>
-}
-`
-
 export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
   theme,
   floorY = MARBLE_FLOOR_Y,
@@ -73,45 +36,14 @@ export const MeshFloor: React.FC<MeshFloorProps> = React.memo(({
 }) => {
   const cursorActiveRef = useRef(0)
 
-  const gridMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: FLOOR_VERTEX_SHADER,
-        fragmentShader: FLOOR_FRAGMENT_SHADER,
-        uniforms: {
-          uColor: { value: new THREE.Color(theme.primary) },
-          uFadeExpansion: { value: skateparkActive ? 1.0 : 0.0 },
-          ...createFloorLensUniforms(params),
-        },
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-
-  const backingMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: FLOOR_VERTEX_SHADER,
-        fragmentShader: FLOOR_BACKING_FRAGMENT_SHADER,
-        uniforms: {
-          uBackingColor: { value: new THREE.Color('#15141a') },
-          uOpacity: { value: 0.85 },
-          ...createFloorLensUniforms(params),
-        },
-        transparent: true,
-        depthWrite: false,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+  const [{ gridMat, backingMat }] = useState(() =>
+    createFloorMaterials(theme.primary, params, skateparkActive)
   )
 
   const { gridGeo, backingGeo } = useMemo(() => buildMeshFloorGeometries(), [])
 
   useEffect(() => {
-    ;(gridMat.uniforms.uColor.value as THREE.Color).set(theme.primary)
+    syncFloorThemeUniform(gridMat, theme.primary)
   }, [theme.primary, gridMat])
 
   useEffect(() => {

@@ -41,4 +41,42 @@ describe('glitchGenerators', () => {
     expect(pickGlitchImage([], 1)).toBeNull()
     expect(pickGlitchImage(['/a.jpg'], 1)).toBe('/a.jpg')
   })
+
+  it('guarantees generated polygons remain strictly orthogonal across trials', () => {
+    const assertOrthogonalLoop = (pairs: number[][]) => {
+      for (let i = 0; i < pairs.length; i++) {
+        const next = pairs[(i + 1) % pairs.length]
+        const dx = Math.abs(pairs[i][0] - next[0])
+        const dy = Math.abs(pairs[i][1] - next[1])
+        expect(dx === 0 || dy === 0).toBe(true)
+      }
+    }
+
+    const assertOrthogonalPolygon = (clip: string | undefined) => {
+      if (!clip || !clip.startsWith('polygon(')) return
+      const isEvenOdd = clip.startsWith('polygon(evenodd,')
+      const body = clip.replace('polygon(', '').replace(')', '').replace(/^evenodd,\s*/, '')
+      const pairs = body
+        .split(',')
+        .map((s) => s.trim().split(' ').map((p) => parseFloat(p.replace('%', ''))))
+
+      if (isEvenOdd) {
+        // Outer rectangle (0..4) and inner cutout rectangle (5..9) are two separate closed loops
+        assertOrthogonalLoop(pairs.slice(0, 5))
+        assertOrthogonalLoop(pairs.slice(5))
+      } else {
+        assertOrthogonalLoop(pairs)
+      }
+    }
+
+    for (let trial = 0; trial < 20; trial++) {
+      assertOrthogonalPolygon(generateBlockyShape().clipPath)
+      assertOrthogonalPolygon(
+        generateBlockyShape({ excludeRectPercent: { top: 20, left: 18, right: 82, bottom: 80 } }).clipPath
+      )
+    }
+    assertOrthogonalPolygon(
+      buildSkyExcludeClipPath({ top: 20, left: 18, right: 82, bottom: 80 })
+    )
+  })
 })

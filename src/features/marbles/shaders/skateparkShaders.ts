@@ -123,3 +123,110 @@ export function createSkateparkWarpMaterial(
     toneMapped: false,
   })
 }
+
+export interface SkateparkMaterials {
+  padMat: THREE.ShaderMaterial
+  borderPadMat: THREE.ShaderMaterial
+  sideWallMat: THREE.ShaderMaterial
+  backWallMat: THREE.ShaderMaterial
+  deckMat: THREE.ShaderMaterial
+  wireMat: THREE.ShaderMaterial
+  lipMat: THREE.ShaderMaterial
+  borderLineMat: THREE.ShaderMaterial
+  allMaterials: THREE.ShaderMaterial[]
+}
+
+const SKATEPARK_BASE_WALL_HEX = '#1c1b22'
+
+/**
+ * Allocates the shared set of theme- and floor-lens-aware `ShaderMaterial`s used by `SkateparkArena`.
+ */
+export function createSkateparkMaterials(
+  theme: ThemeColor,
+  params: MarblesSceneParams = DEFAULT_MARBLES_PARAMS
+): SkateparkMaterials {
+  const padMat = createPadMaterial(theme, 1.0, params)
+  const borderPadMat = createPadMaterial(theme, 5.0, params)
+  const sideWallMat = createSkateparkWarpMaterial(
+    new THREE.Color(SKATEPARK_BASE_WALL_HEX).lerp(new THREE.Color(theme.primary), 0.34),
+    { side: THREE.DoubleSide, params }
+  )
+  const backWallMat = createSkateparkWarpMaterial(
+    new THREE.Color(SKATEPARK_BASE_WALL_HEX).lerp(new THREE.Color(theme.primary), 0.48),
+    { side: THREE.DoubleSide, params }
+  )
+  const deckMat = createSkateparkWarpMaterial('#17161e', {
+    side: THREE.DoubleSide,
+    params,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  })
+  const wireMat = createSkateparkWarpMaterial(theme.primary, {
+    opacity: 0.82,
+    transparent: true,
+    params,
+  })
+  const lipMat = createSkateparkWarpMaterial(theme.highlight, {
+    opacity: 0.98,
+    transparent: true,
+    params,
+  })
+  const borderLineMat = createSkateparkWarpMaterial(theme.highlight, {
+    opacity: 0.62,
+    transparent: true,
+    params,
+  })
+
+  return {
+    padMat,
+    borderPadMat,
+    sideWallMat,
+    backWallMat,
+    deckMat,
+    wireMat,
+    lipMat,
+    borderLineMat,
+    allMaterials: [
+      padMat,
+      borderPadMat,
+      sideWallMat,
+      backWallMat,
+      deckMat,
+      wireMat,
+      lipMat,
+      borderLineMat,
+    ],
+  }
+}
+
+/**
+ * Updates theme color uniforms across all skatepark materials in-place.
+ */
+export function syncSkateparkMaterialTheme(
+  mats: SkateparkMaterials,
+  theme: ThemeColor
+): void {
+  mats.padMat.uniforms.uPrimaryColor.value.set(theme.primary)
+  mats.padMat.uniforms.uHighlightColor.value.set(theme.highlight)
+  mats.borderPadMat.uniforms.uPrimaryColor.value.set(theme.primary)
+  mats.borderPadMat.uniforms.uHighlightColor.value.set(theme.highlight)
+  ;(mats.sideWallMat.uniforms.uColor.value as THREE.Color)
+    .set(SKATEPARK_BASE_WALL_HEX)
+    .lerp(new THREE.Color(theme.primary), 0.34)
+  ;(mats.backWallMat.uniforms.uColor.value as THREE.Color)
+    .set(SKATEPARK_BASE_WALL_HEX)
+    .lerp(new THREE.Color(theme.primary), 0.48)
+  ;(mats.wireMat.uniforms.uColor.value as THREE.Color).set(theme.primary)
+  ;(mats.lipMat.uniforms.uColor.value as THREE.Color).set(theme.highlight)
+  ;(mats.borderLineMat.uniforms.uColor.value as THREE.Color).set(theme.highlight)
+}
+
+/**
+ * Disposes every `ShaderMaterial` owned by `SkateparkArena`.
+ */
+export function disposeSkateparkMaterials(mats: SkateparkMaterials): void {
+  for (let i = 0; i < mats.allMaterials.length; i++) {
+    mats.allMaterials[i].dispose()
+  }
+}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useRouter } from '@/routes/Router'
 import { SceneContainer } from '@/features/scene/SceneContainer'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
@@ -8,14 +8,14 @@ import { clearTunerVisibilityStorage } from '@/features/tuner/tunerStorage'
 import { useHomeTopologyParams } from '@/pages/home/useHomeTopologyParams'
 import { useAngelContainer } from '@/features/angel/AngelContainerContext'
 import { useDebugDistance } from '@/context/DebugDistanceContext'
-import { scrambleGlyphs } from '@/utils/glyphUtils'
-import { preloadUiSounds } from '@/utils/buttonSounds'
 import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import { useHomeCamera } from '@/pages/home/useHomeCamera'
 import { useHomeInteraction } from '@/pages/home/useHomeInteraction'
 import { useHomeQuerySync } from '@/pages/home/useHomeQuerySync'
 import { useHomeConsoleCommands } from '@/pages/home/useHomeConsoleCommands'
+import { useHomeExpandState } from '@/pages/home/useHomeExpandState'
+import { isHomeHaloParam } from '@/pages/home/homeQueryParams'
 import { HomeHudOverlay } from '@/pages/home/HomeHudOverlay'
 import { HomeScreenReaderNav } from '@/pages/home/HomeScreenReaderNav'
 
@@ -92,15 +92,16 @@ export const HomePage: React.FC = () => {
     handleResetCameraAngles,
   } = useHomeCamera(cameraElevation, queryParams)
 
-  const isHaloParam =
-    queryParams.halo === 'true' ||
-    queryParams.halo === '1' ||
-    queryParams.expanded === 'true' ||
-    queryParams.expanded === '1'
-
-  const [isExpanded, setIsExpanded] = useState<boolean>(() => isHaloParam)
-  const [isTouchHovered, setIsTouchHovered] = useState(false)
-  const [welcomeDisplay, setWelcomeDisplay] = useState('welcome')
+  const isHaloParam = isHomeHaloParam(queryParams)
+  const {
+    isExpanded,
+    setIsExpanded,
+    isTouchHovered,
+    setIsTouchHovered,
+    welcomeDisplay,
+    setWelcomeDisplay,
+    handleCollapse,
+  } = useHomeExpandState(isHaloParam, isAnimationPaused)
   const sceneContainerRef = useRef<HTMLDivElement | null>(null)
 
   const {
@@ -115,24 +116,6 @@ export const HomePage: React.FC = () => {
     isExpanded,
     isPaused: isAnimationPaused,
   })
-
-  useEffect(() => {
-    preloadUiSounds()
-  }, [])
-
-  // Scramble glyphs while touch-hovered (press-and-hold tactile feedback on mobile)
-  useEffect(() => {
-    if (!isTouchHovered || isAnimationPaused) {
-      setWelcomeDisplay('welcome')
-      return
-    }
-
-    const interval = window.setInterval(() => {
-      setWelcomeDisplay(scrambleGlyphs('welcome', Math.random() < 0.35 ? 2 : 1))
-    }, 85)
-
-    return () => window.clearInterval(interval)
-  }, [isTouchHovered, isAnimationPaused])
 
   useHomeQuerySync({
     queryParams,
@@ -208,9 +191,7 @@ export const HomePage: React.FC = () => {
         onPointerDown={handleScenePointerDown}
         onBackgroundClick={() => {
           if (isExpanded) {
-            setIsExpanded(false)
-            setIsTouchHovered(false)
-            setWelcomeDisplay('welcome')
+            handleCollapse()
           }
         }}
       >

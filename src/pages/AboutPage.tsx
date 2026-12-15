@@ -1,10 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useRouter } from '@/routes/Router'
 import { Tuner } from '@/features/tuner/Tuner'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
 import { AboutSceneCanvas } from '@/features/about/scene/AboutSceneCanvas'
-import { useScenePageShell } from '@/pages/shared/useScenePageShell'
+import { useScenePageShell, useTunerParamState } from '@/pages/shared/useScenePageShell'
 import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
 import {
   ABOUT_SOCIAL_LINKS,
@@ -30,24 +30,14 @@ export const AboutPage: React.FC = () => {
     tunerShellProps,
   } = useScenePageShell({ queryParams })
 
-  const [aboutParams, setAboutParams] = useState<AboutBioParams>(DEFAULT_ABOUT_BIO_PARAMS)
+  const [aboutParams, handleAboutParamChange, handleResetAboutParams] =
+    useTunerParamState<AboutBioParams>(DEFAULT_ABOUT_BIO_PARAMS)
   const [bioExcludeRect, setBioExcludeRect] = useState<SkyExcludeRect>({
     top: 20,
     left: 18,
     right: 82,
     bottom: 82,
   })
-
-  const handleAboutParamChange = useCallback(
-    <K extends keyof AboutBioParams>(key: K, val: AboutBioParams[K]) => {
-      setAboutParams((prev) => ({ ...prev, [key]: val }))
-    },
-    []
-  )
-
-  const handleResetAboutParams = useCallback(() => {
-    setAboutParams(DEFAULT_ABOUT_BIO_PARAMS)
-  }, [])
 
   const bioParagraphs = useMemo(() => buildBioParagraphs(), [])
 

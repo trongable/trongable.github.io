@@ -3,7 +3,11 @@ import { GalleryItem, GALLERY_DATA } from '@/features/gallery/data/galleryData'
 import { useTuner } from '@/features/tuner/TunerContext'
 import { useSound } from '@/context/SoundContext'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { SNAP_BACK_EASING } from '@/features/gallery/theater/theaterNavigationMath'
+import {
+  SNAP_BACK_EASING,
+  computePeekingOffsetX,
+  resolvePeekingItem,
+} from '@/features/gallery/theater/theaterNavigationMath'
 import { TheaterMediaPane } from '@/features/gallery/theater/TheaterMediaPane'
 import { useTheaterSwipeNavigation } from '@/features/gallery/theater/useTheaterSwipeNavigation'
 
@@ -16,7 +20,7 @@ export interface GalleryTheaterOverlayProps {
   onSelectItem?: (item: GalleryItem) => void
 }
 
-export type VideoTheaterOverlayProps = GalleryTheaterOverlayProps
+const NOOP = () => {}
 
 export const GalleryTheaterOverlay: React.FC<GalleryTheaterOverlayProps> = ({
   activeVideo,
@@ -29,7 +33,7 @@ export const GalleryTheaterOverlay: React.FC<GalleryTheaterOverlayProps> = ({
   const { isTunerVisible, isTerminalOpen } = useTuner()
   const { isMuted } = useSound()
   const currentItem = activeItem ?? activeVideo ?? null
-  const handleSelect = onSelectItem ?? onSelectVideo ?? (() => {})
+  const handleSelect = onSelectItem ?? onSelectVideo ?? NOOP
 
   const [isExiting, setIsExiting] = useState(false)
   const [hasEntered, setHasEntered] = useState(false)
@@ -99,19 +103,13 @@ export const GalleryTheaterOverlay: React.FC<GalleryTheaterOverlayProps> = ({
 
   const isVideo = currentItem.type === 'video'
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth || 1024 : 1024
-  const peekingItem =
-    isDraggingSwipe && dragOffsetX < 0
-      ? nextItem
-      : isDraggingSwipe && dragOffsetX > 0
-        ? prevItem
-        : null
-  const peekingOffsetX =
-    dragOffsetX < 0 ? viewportWidth + dragOffsetX : -viewportWidth + dragOffsetX
+  const peekingItem = resolvePeekingItem(isDraggingSwipe, dragOffsetX, prevItem, nextItem)
+  const peekingOffsetX = computePeekingOffsetX(dragOffsetX, viewportWidth)
 
-  const isAnimatingIncoming = Boolean(incomingSlide && !isDraggingSwipe)
-  const stageStyle: React.CSSProperties = isAnimatingIncoming
+  const animatingIncoming = incomingSlide && !isDraggingSwipe ? incomingSlide : null
+  const stageStyle: React.CSSProperties = animatingIncoming
     ? ({
-        '--theater-from-x': `${incomingSlide!.fromX}px`,
+        '--theater-from-x': `${animatingIncoming.fromX}px`,
       } as React.CSSProperties)
     : {
         transform: isDraggingSwipe ? `translate3d(${dragOffsetX}px, 0, 0)` : 'translate3d(0, 0, 0)',
@@ -207,7 +205,7 @@ export const GalleryTheaterOverlay: React.FC<GalleryTheaterOverlayProps> = ({
         key={`stage-${stageMountKey}`}
         data-testid="theater-media-stage"
         className={`relative flex items-center justify-center p-0 z-10 ${
-          isAnimatingIncoming ? 'theater-slide-in' : ''
+          animatingIncoming ? 'theater-slide-in' : ''
         }`}
         style={stageStyle}
         onClick={(e) => {
@@ -271,6 +269,3 @@ export const GalleryTheaterOverlay: React.FC<GalleryTheaterOverlayProps> = ({
     </div>
   )
 }
-
-// Retain VideoTheaterOverlay export alias for full backward compatibility
-export const VideoTheaterOverlay = GalleryTheaterOverlay

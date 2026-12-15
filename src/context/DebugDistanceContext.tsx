@@ -1,26 +1,23 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
 import {
-  DEBUG_DISTANCE_STORAGE_KEY,
-  DEBUG_DISTANCE_METRIC_KEY,
-  DEBUG_DISTANCE_COORDS_KEY,
-  DEBUG_DISTANCE_FRAME_KEY,
-  DEBUG_DISTANCE_ELEVATION_KEY,
-  DistanceMetric,
-  CoordFrame,
-  CameraElevation,
   readStoredBoolean,
   readStoredEnum,
-  writeStoredSetting,
-} from './debugDistanceStorage'
+  safeSetStorageItem as writeStoredSetting,
+} from '@/utils/storageUtils'
 
-export {
-  DEBUG_DISTANCE_STORAGE_KEY,
-  DEBUG_DISTANCE_METRIC_KEY,
-  DEBUG_DISTANCE_COORDS_KEY,
-  DEBUG_DISTANCE_FRAME_KEY,
-  DEBUG_DISTANCE_ELEVATION_KEY,
+export const DEBUG_DISTANCE_STORAGE_KEY = 'trongngyn_debug_distance'
+export const DEBUG_DISTANCE_METRIC_KEY = 'trongngyn_debug_distance_metric'
+export const DEBUG_DISTANCE_COORDS_KEY = 'trongngyn_debug_distance_coords'
+export const DEBUG_DISTANCE_FRAME_KEY = 'trongngyn_debug_distance_coord_frame'
+export const DEBUG_DISTANCE_ELEVATION_KEY = 'trongngyn_camera_elevation'
+
+export type DistanceMetric = 'euclid' | 'depth'
+export type CoordFrame = 'view' | 'world'
+export type CameraElevation = 'elevated' | 'eye-level'
+
+function isPairValue<T extends string>(pair: readonly [T, T], val: string | null): val is T {
+  return val === pair[0] || val === pair[1]
 }
-export type { DistanceMetric, CoordFrame, CameraElevation }
 
 export interface DebugDistanceContextValue {
   showDistance: boolean
@@ -163,16 +160,16 @@ export const DebugDistanceProvider: React.FC<{
       if (e.key === DEBUG_DISTANCE_STORAGE_KEY && e.newValue !== null) {
         setShowDistanceState(e.newValue === 'true')
       }
-      if (e.key === DEBUG_DISTANCE_METRIC_KEY && (e.newValue === 'euclid' || e.newValue === 'depth')) {
+      if (e.key === DEBUG_DISTANCE_METRIC_KEY && isPairValue(METRIC_PAIR, e.newValue)) {
         setDistanceMetricState(e.newValue)
       }
       if (e.key === DEBUG_DISTANCE_COORDS_KEY && e.newValue !== null) {
         setShowCoordinatesState(e.newValue === 'true')
       }
-      if (e.key === DEBUG_DISTANCE_FRAME_KEY && (e.newValue === 'view' || e.newValue === 'world')) {
+      if (e.key === DEBUG_DISTANCE_FRAME_KEY && isPairValue(FRAME_PAIR, e.newValue)) {
         setCoordFrameState(e.newValue)
       }
-      if (e.key === DEBUG_DISTANCE_ELEVATION_KEY && (e.newValue === 'elevated' || e.newValue === 'eye-level')) {
+      if (e.key === DEBUG_DISTANCE_ELEVATION_KEY && isPairValue(ELEVATION_PAIR, e.newValue)) {
         setCameraElevationState(e.newValue)
       }
     }

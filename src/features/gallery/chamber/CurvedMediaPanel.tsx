@@ -9,9 +9,11 @@ import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryT
 import {
   SCREEN_VERTEX_SHADER,
   SCREEN_FRAGMENT_SHADER,
+  createPanelScreenUniforms,
 } from '@/features/gallery/chamber/panelShader'
 import { buildCurvedPanelGeometries } from '@/features/gallery/chamber/panelGeometry'
-import type { TroikaTextHandle } from '@/utils/webglUtils'
+import type { TroikaTextHandle } from '@/utils/troikaText'
+import { setDocumentCursor } from '@/utils/domInteraction'
 import {
   computePanelDimensions,
   computePanelSphereAnchor,
@@ -44,8 +46,6 @@ export interface CurvedMediaPanelProps {
   wallSlot?: WallSlotSpec
   onSelect: (item: GalleryItem) => void
 }
-
-export type CurvedVideoPanelProps = CurvedMediaPanelProps
 
 export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
   video,
@@ -89,20 +89,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
   const [isHovered, setIsHovered] = useState(false)
   const effectiveFocused = typeof isFocused === 'boolean' ? isFocused : isHovered
 
-  const screenUniforms = useMemo(
-    () => ({
-      uMap: { value: null as THREE.Texture | null },
-      uHasMap: { value: false },
-      uOpacity: { value: 1.0 },
-      uBrightness: { value: 1.0 },
-      uBlurVec: { value: new THREE.Vector2(0, 0) },
-      uUvScale: { value: new THREE.Vector2(1, 1) },
-      uTvBlink: { value: 1.0 },
-      uThemePrimary: { value: new THREE.Color(themeColorHex) },
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
+  const [screenUniforms] = useState(() => createPanelScreenUniforms(themeColorHex))
 
   useEffect(() => {
     screenUniforms.uThemePrimary.value.set(themeColorHex)
@@ -175,9 +162,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
       reticleMat?.dispose()
       playRingMat?.dispose()
       playTriMat?.dispose()
-      if (typeof document !== 'undefined') {
-        document.body.style.cursor = 'default'
-      }
+      setDocumentCursor('default')
     }
   }, [])
 
@@ -195,9 +180,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     e.stopPropagation()
     setIsHovered(true)
     onHoverChange?.(video.id, true)
-    if (typeof document !== 'undefined') {
-      document.body.style.cursor = 'pointer'
-    }
+    setDocumentCursor('pointer')
   }
 
   const handlePointerLeave = (e: ThreeEvent<PointerEvent>) => {
@@ -205,9 +188,7 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     e.stopPropagation()
     setIsHovered(false)
     onHoverChange?.(video.id, false)
-    if (typeof document !== 'undefined') {
-      document.body.style.cursor = 'default'
-    }
+    setDocumentCursor('default')
   }
 
   const { mountPosition } = usePanelMotion({
@@ -219,6 +200,14 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     sphereRadius,
     initialPosition,
     initialQuaternion,
+    wall: {
+      isWallMode,
+      row: wallSlot?.row ?? 0,
+      col: wallSlot?.col ?? 0,
+      position: wallPosition,
+      quaternion: wallQuaternion,
+      coverUvScale,
+    },
     panelGeos,
     isDimmed,
     isSelected,
@@ -232,24 +221,20 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     motionBlur,
     thumbnailScale,
     transitSpeed,
-    isWallMode,
-    wallRow: wallSlot?.row ?? 0,
-    wallCol: wallSlot?.col ?? 0,
-    wallPosition,
-    wallQuaternion,
-    coverUvScale,
     themeColorHex,
     highlightColorHex,
-    groupRef,
-    titleGroupRef,
-    backingMatRef,
-    borderMatRef,
-    reticleMatRef,
-    screenMatRef,
-    playRingMatRef,
-    playTriMatRef,
-    textRef,
-    screenUniforms,
+    refs: {
+      groupRef,
+      titleGroupRef,
+      backingMatRef,
+      borderMatRef,
+      reticleMatRef,
+      screenMatRef,
+      playRingMatRef,
+      playTriMatRef,
+      textRef,
+      screenUniforms,
+    },
   })
 
   return (
@@ -370,5 +355,3 @@ export const CurvedMediaPanel: React.FC<CurvedMediaPanelProps> = ({
     </group>
   )
 }
-
-export const CurvedVideoPanel = CurvedMediaPanel

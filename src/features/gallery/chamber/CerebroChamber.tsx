@@ -13,6 +13,7 @@ import {
   CHAMBER_FOV_DEG,
   GalleryItem,
   GALLERY_DATA,
+  WallSlotSpec,
   computePanelSphericalAngles,
   computeSphericalPosition,
   computeWallSlots,
@@ -22,7 +23,7 @@ import {
   DEFAULT_GALLERY_CHAMBER_PARAMS,
 } from '@/features/gallery/data/galleryTunerConfig'
 import { useTheme } from '@/context/ThemeContext'
-import { triggerSelectionHaptic } from '@/utils/haptics'
+import { triggerSelectionHaptic } from '@/features/gallery/chamber/haptics'
 import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
 
 export interface CerebroChamberProps {
@@ -40,6 +41,108 @@ export interface CerebroChamberProps {
   onSelectVideo?: (item: GalleryItem) => void
   onSelectItem?: (item: GalleryItem) => void
 }
+
+const NOOP_SELECT = () => {}
+
+function resolveItemSphericalAngles(
+  item: GalleryItem,
+  isWallMode: boolean,
+  wallSlot: WallSlotSpec | undefined,
+  params: GalleryChamberParams
+): { azimuthDeg: number; elevationDeg: number } {
+  if (isWallMode && wallSlot) {
+    return { azimuthDeg: wallSlot.azimuthDeg, elevationDeg: wallSlot.elevationDeg }
+  }
+  return computePanelSphericalAngles(item, params.arcDegrees, params.rowSeparation)
+}
+
+interface ChamberPanelLayerProps {
+  items: GalleryItem[]
+  wallSlots: { primarySlots: WallSlotSpec[]; overflowSlots: WallSlotSpec[] }
+  currentSelected: GalleryItem | null
+  isDimmed: boolean
+  isOverlayActive: boolean
+  isPaused: boolean
+  isWallMode: boolean
+  activeFocusId: string | null
+  params: GalleryChamberParams
+  onHoverChange: (id: string, hovered: boolean) => void
+  onSelect: (item: GalleryItem) => void
+}
+
+const ChamberPanelLayer: React.FC<ChamberPanelLayerProps> = ({
+  items,
+  wallSlots,
+  currentSelected,
+  isDimmed,
+  isOverlayActive,
+  isPaused,
+  isWallMode,
+  activeFocusId,
+  params,
+  onHoverChange,
+  onSelect,
+}) => (
+  <>
+    {items.map((item, idx) => (
+      <CurvedMediaPanel
+        key={item.id}
+        video={item}
+        isDimmed={isDimmed}
+        isSelected={currentSelected?.id === item.id}
+        isOverlayActive={isOverlayActive}
+        isPaused={isPaused}
+        isFocused={!isDimmed && activeFocusId === item.id}
+        onHoverChange={onHoverChange}
+        introCollapse={params.introCollapse}
+        scatterOnSelect={params.scatterOnSelect}
+        ambientFloat={params.ambientFloat}
+        focusReticles={params.focusReticles}
+        motionBlur={params.motionBlur}
+        thumbnailScale={params.thumbnailScale}
+        transitSpeed={params.transitSpeed}
+        sphereRadius={params.sphereRadius}
+        arcDegrees={params.arcDegrees}
+        rowSeparation={params.rowSeparation}
+        isWallMode={isWallMode}
+        wallSlot={wallSlots.primarySlots[idx]}
+        onSelect={onSelect}
+      />
+    ))}
+
+    {params.wallGridMode === '6x12' &&
+      isWallMode &&
+      wallSlots.overflowSlots.map((slot) => {
+        const donorItem = items[slot.itemIndex]
+        if (!donorItem) return null
+        return (
+          <CurvedMediaPanel
+            key={`wall-fill-${slot.row}-${slot.col}`}
+            video={donorItem}
+            isDimmed={isDimmed}
+            isSelected={false}
+            isOverlayActive={isOverlayActive}
+            isPaused={isPaused}
+            isFocused={false}
+            onHoverChange={onHoverChange}
+            introCollapse={false}
+            scatterOnSelect={params.scatterOnSelect}
+            ambientFloat={false}
+            focusReticles={false}
+            motionBlur={params.motionBlur}
+            thumbnailScale={params.thumbnailScale}
+            transitSpeed={params.transitSpeed}
+            sphereRadius={params.sphereRadius}
+            arcDegrees={params.arcDegrees}
+            rowSeparation={params.rowSeparation}
+            isWallMode={true}
+            wallSlot={slot}
+            onSelect={onSelect}
+          />
+        )
+      })}
+  </>
+)
 
 export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   activeVideo,
@@ -63,7 +166,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   const isDimmed = Boolean(currentSelected)
   const isOverlayActive = Boolean(effectiveActive)
 
-  const handleSelect = onSelectItem ?? onSelectVideo ?? (() => {})
+  const handleSelect = onSelectItem ?? onSelectVideo ?? NOOP_SELECT
   const containerRef = useRef<HTMLDivElement>(null)
   const [isWallMode, setIsWallMode] = useState(false)
 
@@ -123,53 +226,40 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
         items,
         params.wallGridMode,
         params.arcDegrees,
-        params.sphereRadius,
         params.rowSeparation
       ),
-    [items, params.wallGridMode, params.arcDegrees, params.sphereRadius, params.rowSeparation]
+    [items, params.wallGridMode, params.arcDegrees, params.rowSeparation]
   )
 
   const panelDirections = useMemo<PanelDirectionEntry[]>(
     () =>
       items.map((item, idx) => {
-        if (isWallMode && wallSlots.primarySlots[idx]) {
-          const slot = wallSlots.primarySlots[idx]
-          return {
-            id: item.id,
-            dir: computeSphericalPosition(1, slot.azimuthDeg, slot.elevationDeg),
-          }
-        }
-        const { azimuthDeg, elevationDeg } = computePanelSphericalAngles(
+        const { azimuthDeg, elevationDeg } = resolveItemSphericalAngles(
           item,
-          params.arcDegrees,
-          params.sphereRadius,
-          params.rowSeparation
+          isWallMode,
+          wallSlots.primarySlots[idx],
+          params
         )
         return {
           id: item.id,
           dir: computeSphericalPosition(1, azimuthDeg, elevationDeg),
         }
       }),
-    [items, isWallMode, wallSlots, params.arcDegrees, params.rowSeparation, params.sphereRadius]
+    [items, isWallMode, wallSlots, params]
   )
 
   const selectedTarget = useMemo(() => {
     if (!currentSelected) return null
-    if (isWallMode) {
-      const idx = items.findIndex((it) => it.id === currentSelected.id)
-      const slot = idx >= 0 ? wallSlots.primarySlots[idx] : undefined
-      if (slot) {
-        return { id: currentSelected.id, azimuthDeg: slot.azimuthDeg, elevationDeg: slot.elevationDeg }
-      }
-    }
-    const { azimuthDeg, elevationDeg } = computePanelSphericalAngles(
+    const idx = isWallMode ? items.findIndex((it) => it.id === currentSelected.id) : -1
+    const wallSlot = idx >= 0 ? wallSlots.primarySlots[idx] : undefined
+    const { azimuthDeg, elevationDeg } = resolveItemSphericalAngles(
       currentSelected,
-      params.arcDegrees,
-      params.sphereRadius,
-      params.rowSeparation
+      isWallMode,
+      wallSlot,
+      params
     )
     return { id: currentSelected.id, azimuthDeg, elevationDeg }
-  }, [currentSelected, isWallMode, items, wallSlots, params.arcDegrees, params.rowSeparation, params.sphereRadius])
+  }, [currentSelected, isWallMode, items, wallSlots, params])
 
   // Page visibility 0% GPU sleep management
   const [isTabVisible, setIsTabVisible] = useState(true)
@@ -230,63 +320,19 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
           particleCount={params.particleCount}
         />
 
-        {items.map((item, idx) => (
-          <CurvedMediaPanel
-            key={item.id}
-            video={item}
-            isDimmed={isDimmed}
-            isSelected={currentSelected?.id === item.id}
-            isOverlayActive={isOverlayActive}
-            isPaused={isPaused}
-            isFocused={!isDimmed && activeFocusId === item.id}
-            onHoverChange={handleHoverChange}
-            introCollapse={params.introCollapse}
-            scatterOnSelect={params.scatterOnSelect}
-            ambientFloat={params.ambientFloat}
-            focusReticles={params.focusReticles}
-            motionBlur={params.motionBlur}
-            thumbnailScale={params.thumbnailScale}
-            transitSpeed={params.transitSpeed}
-            sphereRadius={params.sphereRadius}
-            arcDegrees={params.arcDegrees}
-            rowSeparation={params.rowSeparation}
-            isWallMode={isWallMode}
-            wallSlot={wallSlots.primarySlots[idx]}
-            onSelect={handleSelect}
-          />
-        ))}
-
-        {params.wallGridMode === '6x12' &&
-          isWallMode &&
-          wallSlots.overflowSlots.map((slot) => {
-            const donorItem = items[slot.itemIndex]
-            if (!donorItem) return null
-            return (
-              <CurvedMediaPanel
-                key={`wall-fill-${slot.row}-${slot.col}`}
-                video={donorItem}
-                isDimmed={isDimmed}
-                isSelected={false}
-                isOverlayActive={isOverlayActive}
-                isPaused={isPaused}
-                isFocused={false}
-                onHoverChange={handleHoverChange}
-                introCollapse={false}
-                scatterOnSelect={params.scatterOnSelect}
-                ambientFloat={false}
-                focusReticles={false}
-                motionBlur={params.motionBlur}
-                thumbnailScale={params.thumbnailScale}
-                transitSpeed={params.transitSpeed}
-                sphereRadius={params.sphereRadius}
-                arcDegrees={params.arcDegrees}
-                rowSeparation={params.rowSeparation}
-                isWallMode={true}
-                wallSlot={slot}
-                onSelect={handleSelect}
-              />
-            )
-          })}
+        <ChamberPanelLayer
+          items={items}
+          wallSlots={wallSlots}
+          currentSelected={currentSelected}
+          isDimmed={isDimmed}
+          isOverlayActive={isOverlayActive}
+          isPaused={isPaused}
+          isWallMode={isWallMode}
+          activeFocusId={activeFocusId}
+          params={params}
+          onHoverChange={handleHoverChange}
+          onSelect={handleSelect}
+        />
 
         <CerebroGlitchStorm
           isActive={isGlitching && !isDimmed}

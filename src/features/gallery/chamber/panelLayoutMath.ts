@@ -1,19 +1,18 @@
 import * as THREE from 'three'
 import {
-  GalleryItem,
-  MediaKind,
+  CHAMBER_FOV_DEG,
+  WallSlotSpec,
   computePanelSphericalAngles,
   computeSphericalPosition,
-} from '@/features/gallery/data/galleryData'
-import type { WallSlotSpec } from '@/features/gallery/data/galleryLayout'
+} from '@/features/gallery/data/galleryLayout'
 
-const FLIGHT_DISTANCE = 2.15
-const DEFAULT_FOV_DEG = 46
+export const FLIGHT_DISTANCE = 2.15
 const _inwardDummy = new THREE.Object3D()
 
-/**
- * Computes an inward-facing quaternion looking from `pos` toward the sphere origin `(0, 0, 0)`.
- */
+import type {
+  GalleryItem,
+  MediaKind,
+} from '@/features/gallery/data/galleryCatalog'
 export function computeInwardSphereQuaternion(
   pos: THREE.Vector3,
   out = new THREE.Quaternion()
@@ -61,7 +60,6 @@ export function computePanelSphereAnchor(
   const { azimuthDeg, elevationDeg } = computePanelSphericalAngles(
     item,
     arcDegrees,
-    sphereRadius,
     rowSeparation
   )
   const phiRad = THREE.MathUtils.degToRad(elevationDeg)
@@ -160,7 +158,7 @@ export function computeFullScreenPanelScale(
   panelWidth: number,
   panelHeight: number
 ): number {
-  const fovYRad = THREE.MathUtils.degToRad(fovDeg || DEFAULT_FOV_DEG)
+  const fovYRad = THREE.MathUtils.degToRad(fovDeg || CHAMBER_FOV_DEG)
   const frustumHeight = 2 * FLIGHT_DISTANCE * Math.tan(fovYRad / 2)
   const frustumWidth = frustumHeight * camAspect
 
@@ -188,7 +186,7 @@ export function computeTitleFlightLayout(
   winH: number,
   out: TitleFlightTarget
 ): void {
-  const titleFovRad = THREE.MathUtils.degToRad(fovDeg || DEFAULT_FOV_DEG)
+  const titleFovRad = THREE.MathUtils.degToRad(fovDeg || CHAMBER_FOV_DEG)
   const titleFrustumH = 2 * FLIGHT_DISTANCE * Math.tan(titleFovRad / 2)
   const fullScale = computeFullScreenPanelScale(fovDeg, camAspect, panelWidth, panelHeight)
   const safeFullScale = Math.max(0.01, fullScale)

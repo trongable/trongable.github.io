@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
-import type { TroikaTextHandle } from '@/utils/webglUtils'
+import type { TroikaTextHandle } from '@/utils/troikaText'
 
 const CYAN_GLITCH = '#00f0ff'
 const MAGENTA_GLITCH = '#ff0055'
@@ -15,6 +15,40 @@ export interface TelemetryScratch {
   lastX: number
   lastY: number
   lastZ: number
+}
+
+export function createTelemetryScratch(): TelemetryScratch {
+  return {
+    viewPos: new THREE.Vector3(),
+    originViewPos: new THREE.Vector3(),
+    camDir: new THREE.Vector3(),
+    toBadge: new THREE.Vector3(),
+    lastDist: -1,
+    lastX: -999,
+    lastY: -999,
+    lastZ: -999,
+  }
+}
+
+export function formatTelemetryLabel(
+  distToCamera: number,
+  metric: DistanceMetric,
+  showCoords: boolean,
+  coordFrame: CoordFrame,
+  vertexTag: string | undefined,
+  xVal = 0,
+  yVal = 0,
+  zVal = 0
+): string {
+  const prefix = metric === 'depth' ? 'depth:' : 'd:'
+  const tagPrefix = vertexTag ? `[${vertexTag}] ` : ''
+  const distStr = `${tagPrefix}${prefix} ${distToCamera.toFixed(2)}`
+  if (!showCoords) return distStr
+
+  const xStr = xVal.toFixed(2)
+  const yStr = yVal.toFixed(2)
+  const zStr = coordFrame === 'view' && zVal > 0.005 ? `+${zVal.toFixed(2)}` : zVal.toFixed(2)
+  return `${distStr}\nx: ${xStr}  y: ${yStr}  z: ${zStr}`
 }
 
 /**
@@ -37,6 +71,34 @@ export function computeBadgeCameraDistance(
     return camera.position.distanceTo(worldPos)
   }
   return 5.0
+}
+
+/**
+ * Syncs badge world position + normalized depth [0..1] in-place (zero allocations).
+ */
+export function syncBadgeWorldPositionAndDepth(
+  itemGroup: THREE.Group,
+  position: [number, number, number] | THREE.Vector3 | undefined,
+  camera: THREE.Camera | undefined,
+  metric: DistanceMetric,
+  normalizedDepth: number | undefined,
+  worldPos: THREE.Vector3,
+  scratch: TelemetryScratch
+): { distToCamera: number; currentDepth: number } {
+  if (position !== undefined) {
+    if (Array.isArray(position)) {
+      itemGroup.position.set(position[0], position[1], position[2])
+    } else {
+      itemGroup.position.copy(position)
+    }
+  }
+
+  itemGroup.getWorldPosition(worldPos)
+  const distToCamera = computeBadgeCameraDistance(camera, worldPos, metric, scratch)
+  // Normalized depth: 1.0 = closest foreground (~3.6 units), 0.0 = furthest background (~8.4 units)
+  const computedDepth = THREE.MathUtils.clamp((8.4 - distToCamera) / 4.8, 0, 1)
+  const currentDepth = typeof normalizedDepth === 'number' ? normalizedDepth : computedDepth
+  return { distToCamera, currentDepth }
 }
 
 /**
@@ -83,18 +145,16 @@ export function syncTelemetryLabel(
   scratch.lastY = yVal
   scratch.lastZ = zVal
 
-  const prefix = metric === 'depth' ? 'depth:' : 'd:'
-  const tagPrefix = vertexTag ? `[${vertexTag}] ` : ''
-  const distStr = `${tagPrefix}${prefix} ${distToCamera.toFixed(2)}`
-
-  if (showCoords) {
-    const xStr = xVal.toFixed(2)
-    const yStr = yVal.toFixed(2)
-    const zStr = coordFrame === 'view' && zVal > 0.005 ? `+${zVal.toFixed(2)}` : zVal.toFixed(2)
-    distText.text = `${distStr}\nx: ${xStr}  y: ${yStr}  z: ${zStr}`
-  } else {
-    distText.text = distStr
-  }
+  distText.text = formatTelemetryLabel(
+    distToCamera,
+    metric,
+    showCoords,
+    coordFrame,
+    vertexTag,
+    xVal,
+    yVal,
+    zVal
+  )
 
   if (typeof distText.sync === 'function') {
     distText.sync()

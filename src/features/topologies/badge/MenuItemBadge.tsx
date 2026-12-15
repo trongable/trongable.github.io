@@ -1,12 +1,39 @@
 import React from 'react'
-import { useAngelContainer, AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import type * as THREE from 'three'
+import type { ThemeColor } from '@/context/ThemeContext'
+import { useAngelContainer } from '@/features/angel/AngelContainerContext'
+import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
 import { useDebugDistance, DistanceMetric, CoordFrame } from '@/context/DebugDistanceContext'
-import type { MenuItemBadgeProps } from '@/features/topologies/badge/badgeConstants'
 import { useBadgeAnimation } from '@/features/topologies/badge/useBadgeAnimation'
 import { ProbeSphereBadge } from '@/features/topologies/badge/ProbeSphereBadge'
 import { ImageBadge } from '@/features/topologies/badge/ImageBadge'
 import { MarbleBadge } from '@/features/topologies/badge/MarbleBadge'
 import { TextBadge } from '@/features/topologies/badge/TextBadge'
+
+export interface MenuItemBadgeProps {
+  label: string
+  path: string
+  kind?: 'text' | 'image' | 'marble'
+  imageUrl?: string
+  imageFrames?: string[]
+  containerStyle?: AngelContainerStyle
+  position?: [number, number, number] | THREE.Vector3
+  scale?: number
+  opacity?: number | React.MutableRefObject<number>
+  normalizedDepth?: number // 0 (furthest back) to 1 (closest front)
+  isHovered: boolean
+  isExpanded: boolean
+  isGlitching?: boolean
+  isPaused?: boolean
+  theme?: ThemeColor
+  showDistance?: boolean
+  distanceMetric?: DistanceMetric
+  showCoordinates?: boolean
+  coordFrame?: CoordFrame
+  vertexTag?: string
+  onSelect: (path: string) => void
+  onHover: (hover: boolean) => void
+}
 
 interface StandardMenuBadgeProps extends MenuItemBadgeProps {
   effectiveContainer: AngelContainerStyle

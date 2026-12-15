@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { preloadUiSounds } from '@/utils/buttonSounds'
+import { requestIdlePreloadUiSounds } from '@/utils/buttonSounds'
 import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
+import { useTunerParamState } from '@/pages/shared/useScenePageShell'
+import {
+  buildSortedPovIndices,
+  nextSkateparkSeed,
+  stepSortedPovIndex,
+} from '@/pages/marbles/marblesPageMath'
 import {
   MARBLE_SPECS,
   MarbleSpec,
@@ -12,28 +18,7 @@ import {
   resolveInitialMarbleTextureQuality,
 } from '@/features/marbles/data/marblesTunerConfig'
 
-export function buildSortedPovIndices(specs: readonly MarbleSpec[]): number[] {
-  return specs
-    .map((spec, idx) => ({ id: spec.id, idx }))
-    .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
-    .map((entry) => entry.idx)
-}
-
-export function stepSortedPovIndex(
-  sortedIndices: readonly number[],
-  currentIdx: number | null,
-  delta: -1 | 1
-): number | null {
-  const count = sortedIndices.length
-  if (count === 0) return null
-  const orderPos = currentIdx === null ? 0 : sortedIndices.indexOf(currentIdx)
-  const safePos = orderPos >= 0 ? orderPos : 0
-  return sortedIndices[(safePos + delta + count) % count]
-}
-
-export function nextSkateparkSeed(prev: number): number {
-  return (prev * 1103515245 + 12345) >>> 0 || 1337
-}
+export { buildSortedPovIndices, nextSkateparkSeed, stepSortedPovIndex }
 
 /**
  * Manages `/marbles` scene parameters, marble shuffle/redrop, skatepark arena zoom,
@@ -41,10 +26,11 @@ export function nextSkateparkSeed(prev: number): number {
  */
 export function useMarblesPageState(queryParams: Record<string, string> | undefined) {
   const [initialTextureQuality] = useState(() => resolveInitialMarbleTextureQuality(queryParams))
-  const [marblesParams, setMarblesParams] = useState<MarblesSceneParams>(() => ({
-    ...DEFAULT_MARBLES_PARAMS,
-    marbleTextureQuality: initialTextureQuality,
-  }))
+  const [marblesParams, handleMarblesParamChange, resetTunerParams] =
+    useTunerParamState<MarblesSceneParams>(() => ({
+      ...DEFAULT_MARBLES_PARAMS,
+      marbleTextureQuality: initialTextureQuality,
+    }))
   const [marbleSpecs, setMarbleSpecs] = useState<MarbleSpec[]>(() =>
     queryParams?.random === 'false' ? MARBLE_SPECS : randomizeMarbleSpecs(MARBLE_SPECS)
   )
@@ -75,38 +61,16 @@ export function useMarblesPageState(queryParams: Record<string, string> | undefi
     }
   }, [])
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-      cancelIdleCallback?: (id: number) => void
-    }
-    if (typeof win.requestIdleCallback === 'function') {
-      const idleId = win.requestIdleCallback(() => preloadUiSounds(), { timeout: 1000 })
-      return () => win.cancelIdleCallback?.(idleId)
-    }
-    const timerId = window.setTimeout(() => preloadUiSounds(), 600)
-    return () => window.clearTimeout(timerId)
-  }, [])
-
-  const handleMarblesParamChange = useCallback(
-    <K extends keyof MarblesSceneParams>(key: K, val: MarblesSceneParams[K]) => {
-      setMarblesParams((prev) => ({ ...prev, [key]: val }))
-    },
-    []
-  )
+  useEffect(() => requestIdlePreloadUiSounds(), [])
 
   const handleResetMarblesParams = useCallback(() => {
-    setMarblesParams({
-      ...DEFAULT_MARBLES_PARAMS,
-      marbleTextureQuality: initialTextureQuality,
-    })
+    resetTunerParams()
     setIsArenaZoomed(false)
     setIsSkateparkActive(false)
     setFocusedMarbleIndex(null)
     setIsBulletTime(false)
     setIsMachinimaMode(false)
-  }, [initialTextureQuality])
+  }, [resetTunerParams])
 
   const handleRedropMarbles = useCallback(() => {
     setMarbleSpecs(randomizeMarbleSpecs(MARBLE_SPECS))

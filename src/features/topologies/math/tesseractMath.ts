@@ -54,3 +54,50 @@ export function project4D(
 
   return target.set(x1 * factor, y1 * factor, z1 * factor)
 }
+
+/**
+ * Packs 16 projected 3D vertices into a pre-allocated Float32Array (48 floats) in-place.
+ */
+export function packTesseractPointsBuffer(
+  projectedVertices: readonly THREE.Vector3[],
+  out: Float32Array
+): void {
+  let ptr = 0
+  for (let i = 0; i < 16; i++) {
+    const p = projectedVertices[i]
+    out[ptr++] = p.x
+    out[ptr++] = p.y
+    out[ptr++] = p.z
+  }
+}
+
+/**
+ * Packs 32 projected 3D hypercube edges into a pre-allocated Float32Array (192 floats) in-place.
+ */
+export function packTesseractLineBuffer(
+  projectedVertices: readonly THREE.Vector3[],
+  out: Float32Array
+): void {
+  let ptr = 0
+  for (let e = 0; e < TESSERACT_EDGES.length; e++) {
+    const [v1, v2] = TESSERACT_EDGES[e]
+    const p1 = projectedVertices[v1]
+    const p2 = projectedVertices[v2]
+
+    out[ptr++] = p1.x
+    out[ptr++] = p1.y
+    out[ptr++] = p1.z
+    out[ptr++] = p2.x
+    out[ptr++] = p2.y
+    out[ptr++] = p2.z
+  }
+}
+
+/**
+ * Formats the 4D hypercube cell tag (`[V13 outer]` / `V13 outer`) for a vertex index.
+ */
+export function formatTesseractVertexTag(vertexIdx: number): string {
+  const v4 = TESSERACT_4D_VERTICES[vertexIdx]
+  const cellTag = v4 && v4[3] > 0 ? 'outer' : 'inner'
+  return `V${vertexIdx} ${cellTag}`
+}

@@ -1,32 +1,16 @@
-import React, { useRef, useState, useMemo, useEffect } from 'react'
+import React, { useRef, useMemo, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { ThemeColor } from '@/context/ThemeContext'
-import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { MenuItemConfig, withMenuItemSlots } from '@/features/topologies/config/menuItems'
+import { ORIGAMI_ITEMS } from '@/features/topologies/config/topologySlots'
 import type { OrigamiParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
+import {
+  TopologyBadgeSlot,
+  TopologyMenuProps,
+  useTopologyMenuState,
+} from '@/features/topologies/menus/topologyMenuPrimitives'
 
-export interface OrigamiMenuProps {
-  isExpanded: boolean
-  onSelect: (path: string) => void
-  isGlitching?: boolean
-  isPaused?: boolean
-  theme?: ThemeColor
-  params: OrigamiParams
-}
-
-export type OrigamiItem = MenuItemConfig & { normal: THREE.Vector3 }
-
-// Facet centers on the hemisphere of an icosahedron
-export const ORIGAMI_ITEMS: OrigamiItem[] = withMenuItemSlots<{ normal: THREE.Vector3 }>([
-  { normal: new THREE.Vector3(-0.85, 0.45, 0.40).normalize() },
-  { normal: new THREE.Vector3(0.45, -0.65, 0.60).normalize() },
-  { normal: new THREE.Vector3(0.0, 0.85, 0.50).normalize() },
-  { normal: new THREE.Vector3(0.85, 0.45, 0.40).normalize() },
-  { normal: new THREE.Vector3(-0.45, -0.65, 0.60).normalize() },
-  { normal: new THREE.Vector3(0.0, -0.75, 0.65).normalize() },
-])
+export type OrigamiMenuProps = TopologyMenuProps<OrigamiParams>
 
 export const OrigamiMenu: React.FC<OrigamiMenuProps> = ({
   isExpanded,
@@ -36,17 +20,20 @@ export const OrigamiMenu: React.FC<OrigamiMenuProps> = ({
   theme,
   params,
 }) => {
-  const rootGroupRef = useRef<THREE.Group>(null)
+  const {
+    rootGroupRef,
+    itemGroupRefs,
+    hoveredIdx,
+    setHoveredIdx,
+    currentScale,
+    currentOpacity,
+  } = useTopologyMenuState()
   const tumbleGroupRef = useRef<THREE.Group>(null)
-  const itemGroupRefs = useRef<(THREE.Group | null)[]>([])
   const wireMatRef = useRef<THREE.LineBasicMaterial>(null)
   const solidMatRef = useRef<THREE.MeshBasicMaterial>(null)
   const pointsMatRef = useRef<THREE.PointsMaterial>(null)
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const { viewport } = useThree()
 
-  const currentScale = useRef(0)
-  const currentOpacity = useRef(0)
   const currentUnfold = useRef(0)
 
   const responsiveBase = Math.min(viewport.width * 0.42, viewport.height * 0.40, 2.2)
@@ -169,29 +156,20 @@ export const OrigamiMenu: React.FC<OrigamiMenuProps> = ({
         )}
 
         {ORIGAMI_ITEMS.map((item, index) => (
-          <group
+          <TopologyBadgeSlot
             key={item.label}
-            ref={(el) => {
-              itemGroupRefs.current[index] = el
-            }}
-          >
-            <MenuItemBadge
-              label={item.label}
-              path={item.path}
-              kind={item.kind}
-              imageUrl={item.imageUrl}
-              imageFrames={item.imageFrames}
-              containerStyle={item.containerStyle}
-              opacity={currentOpacity}
-              isHovered={hoveredIdx === index}
-              isExpanded={isExpanded}
-              isGlitching={isGlitching}
-              isPaused={isPaused}
-              theme={theme}
-              onSelect={onSelect}
-              onHover={(hover) => setHoveredIdx(hover ? index : null)}
-            />
-          </group>
+            item={item}
+            index={index}
+            itemGroupRefs={itemGroupRefs}
+            currentOpacity={currentOpacity}
+            hoveredIdx={hoveredIdx}
+            setHoveredIdx={setHoveredIdx}
+            isExpanded={isExpanded}
+            isGlitching={isGlitching}
+            isPaused={isPaused}
+            theme={theme}
+            onSelect={onSelect}
+          />
         ))}
       </group>
     </group>

@@ -6,6 +6,7 @@ import { createCanvas2DTexture } from '@/utils/webglUtils'
 import {
   buildStarFieldBuffers,
   computeStarColors,
+  stepStarColorLerp,
 } from '@/features/scene/particleFieldMath'
 
 export interface ParticleFieldProps {
@@ -86,20 +87,9 @@ export const ParticleField: React.FC<ParticleFieldProps> = ({
       const colorAttr = geomRef.current.attributes.color as THREE.BufferAttribute | undefined
       if (!colorAttr) return
 
-      let hasChanges = false
       const lerpSpeed = Math.min(delta * 5.0, 1.0)
       const array = colorAttr.array as Float32Array
-
-      for (let i = 0; i < count * 3; i++) {
-        const diff = targetColors[i] - array[i]
-        if (Math.abs(diff) > 0.002) {
-          array[i] += diff * lerpSpeed
-          hasChanges = true
-        } else if (diff !== 0) {
-          array[i] = targetColors[i]
-          hasChanges = true
-        }
-      }
+      const hasChanges = stepStarColorLerp(array, targetColors, count, lerpSpeed)
 
       if (hasChanges) {
         colorAttr.needsUpdate = true

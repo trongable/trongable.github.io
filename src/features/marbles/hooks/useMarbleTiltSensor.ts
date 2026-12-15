@@ -1,4 +1,10 @@
 import { useEffect, useRef } from 'react'
+import {
+  clampTiltBaseBeta,
+  computeShakeImpulseY,
+  computeTiltAccelX,
+  computeTiltAccelZ,
+} from '@/features/marbles/math/marbleTiltMath'
 
 export interface MarbleTiltState {
   accelX: number
@@ -10,12 +16,9 @@ interface DeviceOrientationConstructorWithPermission {
   requestPermission?: () => Promise<'granted' | 'denied'>
 }
 
-const DEG_TO_RAD = Math.PI / 180
-const ORIENTATION_SMOOTHING = 0.25
-
-function applyDeadzone(deg: number, deadzoneDeg: number): number {
-  if (Math.abs(deg) <= deadzoneDeg) return 0
-  return deg - Math.sign(deg) * deadzoneDeg
+interface WindowWithMotionPermissions extends Window {
+  DeviceOrientationEvent?: DeviceOrientationConstructorWithPermission
+  DeviceMotionEvent?: DeviceOrientationConstructorWithPermission
 }
 
 /**
@@ -45,39 +48,31 @@ export function useMarbleTiltSensor(enabled: boolean = true) {
 
     const handleOrientation = (event: DeviceOrientationEvent) => {
       if (typeof event.gamma === 'number') {
-        const effectiveGamma = applyDeadzone(event.gamma, 8)
-        const gammaRad = Math.max(-55, Math.min(55, effectiveGamma)) * DEG_TO_RAD
-        const targetX = Math.sin(gammaRad) * 9.8
-        const nextX =
-          tiltRef.current.accelX + (targetX - tiltRef.current.accelX) * ORIENTATION_SMOOTHING
-        tiltRef.current.accelX = Math.abs(nextX) < 0.25 ? 0 : nextX
+        tiltRef.current.accelX = computeTiltAccelX(event.gamma, tiltRef.current.accelX)
       }
 
       if (typeof event.beta === 'number') {
         if (baseBetaRef.current === null) {
-          baseBetaRef.current = Math.max(0, Math.min(60, event.beta))
+          baseBetaRef.current = clampTiltBaseBeta(event.beta)
         }
-        const deltaBeta = applyDeadzone(event.beta - baseBetaRef.current, 9)
-        const betaRad = Math.max(-50, Math.min(50, deltaBeta)) * DEG_TO_RAD
-        const targetZ = Math.sin(betaRad) * 9.8
-        const nextZ =
-          tiltRef.current.accelZ + (targetZ - tiltRef.current.accelZ) * ORIENTATION_SMOOTHING
-        tiltRef.current.accelZ = Math.abs(nextZ) < 0.25 ? 0 : nextZ
+        tiltRef.current.accelZ = computeTiltAccelZ(
+          event.beta,
+          baseBetaRef.current,
+          tiltRef.current.accelZ
+        )
       }
     }
 
     const handleMotion = (event: DeviceMotionEvent) => {
       const acc = event.acceleration
       if (!acc) return
-      const ax = acc.x ?? 0
-      const ay = acc.y ?? 0
-      const az = acc.z ?? 0
-      const mag = Math.hypot(ax, ay, az)
-      if (mag > 18) {
+      const mag = Math.hypot(acc.x ?? 0, acc.y ?? 0, acc.z ?? 0)
+      const impulse = computeShakeImpulseY(mag)
+      if (impulse > 0) {
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
         if (now - lastShakeAtRef.current > 240) {
           lastShakeAtRef.current = now
-          tiltRef.current.shakeImpulseY = Math.min(3.5, (mag - 16) * 0.24)
+          tiltRef.current.shakeImpulseY = impulse
         }
       }
     }
@@ -89,16 +84,9 @@ export function useMarbleTiltSensor(enabled: boolean = true) {
       window.addEventListener('devicemotion', handleMotion)
     }
 
-    const orientationCtor = (
-      window as unknown as {
-        DeviceOrientationEvent?: DeviceOrientationConstructorWithPermission
-      }
-    ).DeviceOrientationEvent
-    const motionCtor = (
-      window as unknown as {
-        DeviceMotionEvent?: DeviceOrientationConstructorWithPermission
-      }
-    ).DeviceMotionEvent
+    const motionWin = window as WindowWithMotionPermissions
+    const orientationCtor = motionWin.DeviceOrientationEvent
+    const motionCtor = motionWin.DeviceMotionEvent
 
     const needsPermission =
       typeof orientationCtor?.requestPermission === 'function' ||

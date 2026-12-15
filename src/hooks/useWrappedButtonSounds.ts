@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useButtonSounds, type SoundName, type WireUpOptions } from 'button-sounds/react'
 import { useSound } from '@/context/SoundContext'
 import {
@@ -19,17 +19,16 @@ export function useWrappedButtonSounds(
   options: WrappedButtonSoundsOptions = {}
 ): {
   play: () => void
-  triggerRef: React.RefObject<HTMLButtonElement | null>
 } {
   const { isMuted } = useSound()
   const isMutedRef = useRef(isMuted)
   isMutedRef.current = isMuted
 
-  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const [triggerEl] = useState<HTMLButtonElement | null>(() =>
+    typeof document !== 'undefined' ? document.createElement('button') : null
+  )
+  const triggerRef = useRef<HTMLButtonElement | null>(triggerEl)
   const nullRef = useRef<HTMLButtonElement | null>(null)
-  if (!triggerRef.current && typeof document !== 'undefined') {
-    triggerRef.current = document.createElement('button')
-  }
 
   const volume = options.volume ?? DEFAULT_SOUND_VOLUME
   const pitchVariation = options.pitchVariation ?? DEFAULT_PITCH_VARIATION
@@ -49,5 +48,5 @@ export function useWrappedButtonSounds(
     }
   }, [])
 
-  return { play, triggerRef }
+  return { play }
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
@@ -9,17 +9,19 @@ import {
   MarblesSceneParams,
 } from '@/features/marbles/data/marblesTunerConfig'
 import type { FloorCursorState } from '@/features/marbles/scene/MeshFloor'
-import {
+import type {
   AcceleratorPadSpec,
   SkateparkLayout,
-} from '@/features/marbles/math/marbleSkatepark'
+} from '@/features/marbles/math/marbleSkateparkTypes'
 import {
   buildArenaBorderAndHubGeometry,
   buildMergedSkateparkBatches,
+  disposeMergedSkateparkBatches,
 } from '@/features/marbles/scene/skateparkGeometry'
 import {
-  createPadMaterial,
-  createSkateparkWarpMaterial,
+  createSkateparkMaterials,
+  disposeSkateparkMaterials,
+  syncSkateparkMaterialTheme,
 } from '@/features/marbles/shaders/skateparkShaders'
 import {
   syncFloorLensConfigUniforms,
@@ -81,81 +83,18 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
     return geo
   }, [])
 
-  const padMat = useMemo(
-    () => createPadMaterial(theme, 1.0, params),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-  const borderPadMat = useMemo(
-    () => createPadMaterial(theme, 5.0, params),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-  const sideWallMat = useMemo(
-    () =>
-      createSkateparkWarpMaterial(new THREE.Color('#1c1b22').lerp(new THREE.Color(theme.primary), 0.34), {
-        side: THREE.DoubleSide,
-        params,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-  const backWallMat = useMemo(
-    () =>
-      createSkateparkWarpMaterial(new THREE.Color('#1c1b22').lerp(new THREE.Color(theme.primary), 0.48), {
-        side: THREE.DoubleSide,
-        params,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-  const deckMat = useMemo(
-    () =>
-      createSkateparkWarpMaterial('#17161e', {
-        side: THREE.DoubleSide,
-        params,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-  const wireMat = useMemo(
-    () =>
-      createSkateparkWarpMaterial(theme.primary, {
-        opacity: 0.82,
-        transparent: true,
-        params,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-  const lipMat = useMemo(
-    () =>
-      createSkateparkWarpMaterial(theme.highlight, {
-        opacity: 0.98,
-        transparent: true,
-        params,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-  const borderLineMat = useMemo(
-    () =>
-      createSkateparkWarpMaterial(theme.highlight, {
-        opacity: 0.62,
-        transparent: true,
-        params,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  )
-
-  const allMaterials = useMemo(
-    () => [padMat, borderPadMat, sideWallMat, backWallMat, deckMat, wireMat, lipMat, borderLineMat],
-    [padMat, borderPadMat, sideWallMat, backWallMat, deckMat, wireMat, lipMat, borderLineMat]
-  )
+  const [materials] = useState(() => createSkateparkMaterials(theme, params))
+  const {
+    padMat,
+    borderPadMat,
+    sideWallMat,
+    backWallMat,
+    deckMat,
+    wireMat,
+    lipMat,
+    borderLineMat,
+    allMaterials,
+  } = materials
 
   const borderAndHubGeo = useMemo(
     () => buildArenaBorderAndHubGeometry(layout.centerX, layout.centerZ),
@@ -173,30 +112,8 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
   )
 
   useEffect(() => {
-    padMat.uniforms.uPrimaryColor.value.set(theme.primary)
-    padMat.uniforms.uHighlightColor.value.set(theme.highlight)
-    borderPadMat.uniforms.uPrimaryColor.value.set(theme.primary)
-    borderPadMat.uniforms.uHighlightColor.value.set(theme.highlight)
-    ;(sideWallMat.uniforms.uColor.value as THREE.Color)
-      .set('#1c1b22')
-      .lerp(new THREE.Color(theme.primary), 0.34)
-    ;(backWallMat.uniforms.uColor.value as THREE.Color)
-      .set('#1c1b22')
-      .lerp(new THREE.Color(theme.primary), 0.48)
-    ;(wireMat.uniforms.uColor.value as THREE.Color).set(theme.primary)
-    ;(lipMat.uniforms.uColor.value as THREE.Color).set(theme.highlight)
-    ;(borderLineMat.uniforms.uColor.value as THREE.Color).set(theme.highlight)
-  }, [
-    theme.primary,
-    theme.highlight,
-    padMat,
-    borderPadMat,
-    sideWallMat,
-    backWallMat,
-    wireMat,
-    lipMat,
-    borderLineMat,
-  ])
+    syncSkateparkMaterialTheme(materials, theme)
+  }, [theme, materials])
 
   useEffect(() => {
     for (let i = 0; i < allMaterials.length; i++) {
@@ -218,20 +135,14 @@ export const SkateparkArena: React.FC<SkateparkArenaProps> = React.memo(({
   useEffect(() => {
     return () => {
       padGeo.dispose()
-      allMaterials.forEach((mat) => mat.dispose())
+      disposeSkateparkMaterials(materials)
       borderAndHubGeo.dispose()
     }
-  }, [padGeo, allMaterials, borderAndHubGeo])
+  }, [padGeo, materials, borderAndHubGeo])
 
   useEffect(() => {
     return () => {
-      mergedBatches.rampsDeckGeo.dispose()
-      mergedBatches.rampsSideWallsGeo.dispose()
-      mergedBatches.rampsBackWallsGeo.dispose()
-      mergedBatches.rampsWireGeo.dispose()
-      mergedBatches.rampsLipGeo.dispose()
-      mergedBatches.boostAndFeederPadsGeo.dispose()
-      mergedBatches.borderPadsGeo.dispose()
+      disposeMergedSkateparkBatches(mergedBatches)
     }
   }, [mergedBatches])
 

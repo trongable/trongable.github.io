@@ -205,3 +205,72 @@ export function drawGlitchStormFrame(
 
   ctx.restore()
 }
+
+export const STORM_CELL_COUNT = 3
+
+export interface StormCellResources {
+  geo: THREE.PlaneGeometry
+  gridU: Float32Array
+  gridV: Float32Array
+  canvas: HTMLCanvasElement | null
+  ctx: CanvasRenderingContext2D | null
+  texture: THREE.CanvasTexture | null
+  scanlinePattern: CanvasPattern | null
+  mat: THREE.MeshBasicMaterial
+}
+
+/**
+ * Allocates the geometry grids, 2D canvases, scanline patterns, WebGL textures, and materials
+ * for all cells of `CerebroGlitchStorm`.
+ */
+export function createStormCells(maxAnisotropy: number): StormCellResources[] {
+  return Array.from({ length: STORM_CELL_COUNT }, () => {
+    const geo = new THREE.PlaneGeometry(1, 1, 20, 14)
+    const pos = geo.attributes.position
+    const gridU = new Float32Array(pos.count)
+    const gridV = new Float32Array(pos.count)
+    for (let i = 0; i < pos.count; i++) {
+      gridU[i] = pos.getX(i)
+      gridV[i] = pos.getY(i)
+    }
+
+    let canvas: HTMLCanvasElement | null = null
+    let ctx: CanvasRenderingContext2D | null = null
+    let texture: THREE.CanvasTexture | null = null
+    let scanlinePattern: CanvasPattern | null = null
+    if (typeof document !== 'undefined') {
+      canvas = document.createElement('canvas')
+      canvas.width = STORM_CANVAS_W
+      canvas.height = STORM_CANVAS_H
+      ctx = canvas.getContext('2d')
+      if (ctx) {
+        scanlinePattern = createScanlinePattern(ctx)
+      }
+      texture = new THREE.CanvasTexture(canvas)
+      texture.colorSpace = THREE.NoColorSpace
+      texture.minFilter = THREE.LinearFilter
+      texture.magFilter = THREE.LinearFilter
+      texture.anisotropy = maxAnisotropy
+    }
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: texture ?? undefined,
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    })
+
+    return { geo, gridU, gridV, canvas, ctx, texture, scanlinePattern, mat }
+  })
+}
+
+/** Explicitly disposes every geometry, material, and texture allocated for the storm cells. */
+export function disposeStormCells(cells: StormCellResources[]): void {
+  cells.forEach((cell) => {
+    cell.geo.dispose()
+    cell.mat.dispose()
+    cell.texture?.dispose()
+  })
+}

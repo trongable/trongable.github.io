@@ -1,23 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React from 'react'
 import { useRouter } from '@/routes/Router'
 import { Tuner } from '@/features/tuner/Tuner'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
-import {
-  DEFAULT_ANGEL_CONFIG,
-  type AngelAvatarConfig,
-} from '@/features/angel/angelCatalog'
-import {
-  encodeAngelConfig,
-  persistAngelConfig,
-  randomizeAngelConfig,
-  readInitialAngelConfig,
-} from '@/features/angel/angelConfig'
-import {
-  AngelStudioCanvas,
-  CameraFocusPreset,
-} from '@/features/angel/AngelStudioCanvas'
+import { AngelStudioCanvas } from '@/features/angel/AngelStudioCanvas'
 import { AngelCustomizerPanel } from '@/features/angel/AngelCustomizerPanel'
+import { useAngelPageState } from '@/pages/angel/useAngelPageState'
 
 export const AngelPage: React.FC = () => {
   const { navigate, queryParams } = useRouter()
@@ -34,55 +22,8 @@ export const AngelPage: React.FC = () => {
     enableGlitch: false,
     initialPaused: queryParams?.paused === 'true',
   })
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const copyTimerRef = useRef<number | null>(null)
 
-  const [config, setConfig] = useState<AngelAvatarConfig>(() =>
-    readInitialAngelConfig(queryParams?.a)
-  )
-
-  const [focusPreset, setFocusPreset] = useState<CameraFocusPreset>('full')
-  const [isTurntableActive, setIsTurntableActive] = useState(false)
-  const [copiedLink, setCopiedLink] = useState(false)
-
-  useEffect(() => {
-    persistAngelConfig(config)
-  }, [config])
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current)
-      }
-    }
-  }, [])
-
-  const handleCopyLink = useCallback(() => {
-    const encoded = encodeAngelConfig(config)
-    const shareUrl = `${window.location.origin}/#/angel?a=${encoded}`
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(shareUrl).catch(() => {})
-    }
-    window.location.hash = `#/angel?a=${encoded}`
-    setCopiedLink(true)
-    if (copyTimerRef.current !== null) {
-      window.clearTimeout(copyTimerRef.current)
-    }
-    copyTimerRef.current = window.setTimeout(() => {
-      copyTimerRef.current = null
-      setCopiedLink(false)
-    }, 1800)
-  }, [config])
-
-  const handleSavePng = useCallback(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const dataUrl = canvas.toDataURL('image/png')
-    const link = document.createElement('a')
-    link.download = 'angel-builder.png'
-    link.href = dataUrl
-    link.click()
-  }, [])
+  const state = useAngelPageState(queryParams)
 
   return (
     <main
@@ -103,32 +44,32 @@ export const AngelPage: React.FC = () => {
       {/* 3D Viewport */}
       <div className="w-full h-full md:pr-80">
         <AngelStudioCanvas
-          config={config}
+          config={state.config}
           primaryColorHex={currentTheme.primary}
           highlightColorHex={currentTheme.highlight}
-          focusPreset={focusPreset}
-          isTurntableActive={isTurntableActive}
+          focusPreset={state.focusPreset}
+          isTurntableActive={state.isTurntableActive}
           isPaused={isPaused}
           isSleeping={isSleeping}
           targetFps={targetFps}
           targetDpr={targetDpr}
-          canvasRef={canvasRef}
+          canvasRef={state.canvasRef}
         />
       </div>
 
       {/* Customizer HUD */}
       <AngelCustomizerPanel
-        config={config}
-        onChange={setConfig}
-        onReset={() => setConfig(DEFAULT_ANGEL_CONFIG)}
-        onRandomize={() => setConfig((prev) => randomizeAngelConfig(prev.containerStyle))}
-        onCopyLink={handleCopyLink}
-        onSavePng={handleSavePng}
-        copiedLink={copiedLink}
-        focusPreset={focusPreset}
-        onFocusChange={setFocusPreset}
-        isTurntableActive={isTurntableActive}
-        onToggleTurntable={() => setIsTurntableActive((prev) => !prev)}
+        config={state.config}
+        onChange={state.setConfig}
+        onReset={state.handleReset}
+        onRandomize={state.handleRandomize}
+        onCopyLink={state.handleCopyLink}
+        onSavePng={state.handleSavePng}
+        copiedLink={state.copiedLink}
+        focusPreset={state.focusPreset}
+        onFocusChange={state.setFocusPreset}
+        isTurntableActive={state.isTurntableActive}
+        onToggleTurntable={state.handleToggleTurntable}
       />
 
       {/* Global Tuner HUD (z-[60]) */}

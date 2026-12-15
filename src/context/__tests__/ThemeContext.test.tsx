@@ -10,6 +10,8 @@ import {
 
 describe('ThemeContext', () => {
   afterEach(() => {
+    document.documentElement.style.removeProperty('--theme-primary')
+    document.documentElement.style.removeProperty('--theme-highlight')
     vi.restoreAllMocks()
   })
 

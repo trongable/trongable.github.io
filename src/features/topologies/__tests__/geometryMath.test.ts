@@ -1,13 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
 import { getTrefoilPoint } from '@/features/topologies/math/trefoilMath'
-import { project4D, TESSERACT_4D_VERTICES, TESSERACT_EDGES } from '@/features/topologies/math/tesseractMath'
-import { TESSERACT_ITEMS } from '@/features/topologies/menus/TesseractMenu'
-import { stepLorenz } from '@/features/topologies/math/lorenzMath'
+import { TESSERACT_ITEMS, ASTROLABE_ITEMS, ORIGAMI_ITEMS } from '@/features/topologies/config/topologySlots'
+import {
+  project4D,
+  TESSERACT_4D_VERTICES,
+  TESSERACT_EDGES,
+  formatTesseractVertexTag,
+  packTesseractLineBuffer,
+  packTesseractPointsBuffer,
+} from '@/features/topologies/math/tesseractMath'
+import { stepLorenz, advanceLorenzTrail } from '@/features/topologies/math/lorenzMath'
 import { computeKeplerPosition } from '@/features/topologies/math/keplerMath'
 import { computeToroidalHelixPoint } from '@/features/topologies/math/helixMath'
-import { ASTROLABE_ITEMS } from '@/features/topologies/menus/AstrolabeMenu'
-import { ORIGAMI_ITEMS } from '@/features/topologies/menus/OrigamiMenu'
 
 describe('Geometry Mathematical Topologies', () => {
   describe('Trefoil Knot (Concept 1)', () => {
@@ -118,6 +123,22 @@ describe('Geometry Mathematical Topologies', () => {
       }
       expect(maxSpread).toBeLessThan(2.3) // Never spikes to 3.84 like the old degenerate set
     })
+
+    it('packs projected 3D vertices and edges in-place and formats vertex cell tags', () => {
+      const projected = TESSERACT_4D_VERTICES.map((v) => project4D(v, 0.2, 0.3, 2.2, 1.0))
+      const pointsBuf = new Float32Array(16 * 3)
+      const linesBuf = new Float32Array(TESSERACT_EDGES.length * 6)
+
+      packTesseractPointsBuffer(projected, pointsBuf)
+      packTesseractLineBuffer(projected, linesBuf)
+
+      expect(pointsBuf[0]).toBeCloseTo(projected[0].x, 5)
+      expect(pointsBuf[1]).toBeCloseTo(projected[0].y, 5)
+      expect(linesBuf[0]).toBeCloseTo(projected[TESSERACT_EDGES[0][0]].x, 5)
+      expect(linesBuf[3]).toBeCloseTo(projected[TESSERACT_EDGES[0][1]].x, 5)
+      expect(formatTesseractVertexTag(0)).toBe('V0 inner')
+      expect(formatTesseractVertexTag(13)).toBe('V13 outer')
+    })
   })
 
   describe('Lorenz Strange Attractor (Concept 4)', () => {
@@ -137,6 +158,22 @@ describe('Geometry Mathematical Topologies', () => {
       const res = stepLorenz(initial, 0.008, 28, target)
       expect(res).toBe(target)
       expect(target.x).not.toBe(1)
+    })
+
+    it('advances Lorenz state and shifts trail history buffer in-place', () => {
+      const state = new THREE.Vector3(1, 1, 20)
+      const trail = new Float32Array(9)
+      const out = { x: 0, y: 0, z: 0 }
+
+      advanceLorenzTrail(state, trail, 3, 0.008, 28, 0.1, out)
+      expect(trail[0]).toBeCloseTo(out.x, 6)
+      expect(trail[1]).toBeCloseTo(out.y, 6)
+      expect(trail[2]).toBeCloseTo(out.z, 6)
+      const firstX = out.x
+
+      advanceLorenzTrail(state, trail, 3, 0.008, 28, 0.1, out)
+      expect(trail[0]).toBeCloseTo(out.x, 6)
+      expect(trail[3]).toBeCloseTo(firstX, 6)
     })
   })
 

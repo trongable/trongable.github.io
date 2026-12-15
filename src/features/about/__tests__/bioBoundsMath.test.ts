@@ -4,15 +4,22 @@ import {
   findBioHoverTarget,
   hasBioExcludeRectChanged,
   isUvInRect,
+  resolveBioPlaneLayout,
 } from '@/features/about/scene/bioBoundsMath'
 
 describe('bioBoundsMath', () => {
+  it('resolves desktop, mobile-portrait, and mobile-landscape bio plane layouts', () => {
+    expect(resolveBioPlaneLayout(1280, 800).layoutMode).toBe('desktop')
+    expect(resolveBioPlaneLayout(390, 844).layoutMode).toBe('mobile-portrait')
+    expect(resolveBioPlaneLayout(844, 390).layoutMode).toBe('mobile-landscape')
+  })
+
   it('detects UV inclusion and prioritizes DCHC link over social links', () => {
     expect(isUvInRect(0.5, 0.5, [0.2, 0.2, 0.8, 0.8])).toBe(true)
     expect(isUvInRect(0.1, 0.5, [0.2, 0.2, 0.8, 0.8])).toBe(false)
 
     const socials = [
-      { id: 'github' as const, label: 'github', url: 'https://github.com', uvRect: [0.4, 0.1, 0.6, 0.3] as [number, number, number, number] },
+      { id: 'github' as const, url: 'https://github.com', uvRect: [0.4, 0.1, 0.6, 0.3] as [number, number, number, number] },
     ]
     expect(findBioHoverTarget(0.5, 0.2, [0.45, 0.15, 0.55, 0.25], socials)).toEqual({
       overDchc: true,

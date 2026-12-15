@@ -1,8 +1,10 @@
 import React from 'react'
-import { Text, Billboard } from '@react-three/drei'
+import { Text } from '@react-three/drei'
 import type * as THREE from 'three'
 import type { DistanceMetric } from '@/context/DebugDistanceContext'
-import type { TroikaTextHandle } from '@/utils/webglUtils'
+import type { TroikaTextHandle } from '@/utils/troikaText'
+import { BadgeBillboardRoot } from '@/features/topologies/badge/BadgeBillboardRoot'
+import { formatTelemetryLabel } from '@/features/topologies/badge/badgeTelemetry'
 
 interface ProbeSphereBadgeProps {
   itemGroupRef: React.RefObject<THREE.Group | null>
@@ -38,80 +40,82 @@ export const ProbeSphereBadge: React.FC<ProbeSphereBadgeProps> = ({
   onPointerOver,
   onPointerOut,
 }) => {
-  const metricPrefix = effectiveMetric === 'depth' ? 'depth:' : 'd:'
-  const tagPrefix = vertexTag ? `[${vertexTag}] ` : ''
-  const initialLabel = effectiveShowCoords
-    ? `${tagPrefix}${metricPrefix} 5.00\nx: 0.00  y: 0.00  z: 0.00`
-    : `${tagPrefix}${metricPrefix} 5.00`
+  const initialLabel = formatTelemetryLabel(
+    5.0,
+    effectiveMetric,
+    effectiveShowCoords,
+    'world',
+    vertexTag,
+    0,
+    0,
+    0
+  )
 
   return (
-    <group key="probe-sphere-mode" ref={itemGroupRef}>
-      <Billboard follow={true}>
-        <group
-          ref={textGroupRef}
-          onClick={onClick}
-          onPointerDown={onPointerOver}
-          onPointerOver={onPointerOver}
-          onPointerOut={onPointerOut}
+    <BadgeBillboardRoot
+      key="probe-sphere-mode"
+      itemGroupRef={itemGroupRef}
+      textGroupRef={textGroupRef}
+      onClick={onClick}
+      onPointerOver={onPointerOver}
+      onPointerOut={onPointerOut}
+    >
+      <mesh data-testid="translucent-sphere">
+        <sphereGeometry args={[0.15, 24, 24]} />
+        <meshBasicMaterial
+          ref={sphereMaterialRef}
+          color={primaryColorHex}
+          transparent={true}
+          opacity={0.35}
+          depthWrite={false}
+          depthTest={true}
+        />
+      </mesh>
+
+      <mesh data-testid="translucent-sphere-wire">
+        <sphereGeometry args={[0.152, 12, 12]} />
+        <meshBasicMaterial
+          ref={sphereWireMaterialRef}
+          color={highlightColorHex}
+          wireframe={true}
+          transparent={true}
+          opacity={0.25}
+          depthWrite={false}
+          depthTest={true}
+        />
+      </mesh>
+
+      <group
+        position={[0, effectiveShowCoords ? 0.30 : 0.26, 0]}
+        data-testid="distance-badge"
+      >
+        <mesh position={[0, 0, -0.002]}>
+          <planeGeometry
+            args={[
+              effectiveShowCoords ? (vertexTag ? 0.66 : 0.54) : vertexTag ? 0.44 : 0.30,
+              effectiveShowCoords ? 0.13 : 0.08,
+            ]}
+          />
+          <meshBasicMaterial
+            color="#1c1b22"
+            transparent={true}
+            opacity={0.88}
+            depthTest={true}
+          />
+        </mesh>
+        <Text
+          ref={distTextRef}
+          fontSize={effectiveShowCoords ? (vertexTag ? 0.043 : 0.048) : 0.065}
+          lineHeight={1.22}
+          textAlign="center"
+          color={highlightColorHex}
+          anchorX="center"
+          anchorY="middle"
+          font="/fonts/JetBrainsMono-Regular.ttf"
         >
-          <mesh data-testid="translucent-sphere">
-            <sphereGeometry args={[0.15, 24, 24]} />
-            <meshBasicMaterial
-              ref={sphereMaterialRef}
-              color={primaryColorHex}
-              transparent={true}
-              opacity={0.35}
-              depthWrite={false}
-              depthTest={true}
-            />
-          </mesh>
-
-          <mesh data-testid="translucent-sphere-wire">
-            <sphereGeometry args={[0.152, 12, 12]} />
-            <meshBasicMaterial
-              ref={sphereWireMaterialRef}
-              color={highlightColorHex}
-              wireframe={true}
-              transparent={true}
-              opacity={0.25}
-              depthWrite={false}
-              depthTest={true}
-            />
-          </mesh>
-
-          <group
-            position={[0, effectiveShowCoords ? 0.30 : 0.26, 0]}
-            data-testid="distance-badge"
-          >
-            <mesh position={[0, 0, -0.002]}>
-              <planeGeometry
-                args={[
-                  effectiveShowCoords ? (vertexTag ? 0.66 : 0.54) : vertexTag ? 0.44 : 0.30,
-                  effectiveShowCoords ? 0.13 : 0.08,
-                ]}
-              />
-              <meshBasicMaterial
-                color="#1c1b22"
-                transparent={true}
-                opacity={0.88}
-                depthTest={true}
-              />
-            </mesh>
-            <Text
-              ref={distTextRef}
-              fontSize={effectiveShowCoords ? (vertexTag ? 0.043 : 0.048) : 0.065}
-              lineHeight={1.22}
-              textAlign="center"
-              color={highlightColorHex}
-              anchorX="center"
-              anchorY="middle"
-              font="/fonts/JetBrainsMono-Regular.ttf"
-            >
-              {initialLabel}
-            </Text>
-          </group>
-        </group>
-      </Billboard>
-    </group>
+          {initialLabel}
+        </Text>
+      </group>
+    </BadgeBillboardRoot>
   )
 }

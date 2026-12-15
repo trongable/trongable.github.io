@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { OrigamiMenu, ORIGAMI_ITEMS } from '@/features/topologies/menus/OrigamiMenu'
+import { OrigamiMenu } from '@/features/topologies/menus/OrigamiMenu'
+import { ORIGAMI_ITEMS } from '@/features/topologies/config/topologySlots'
 import { DEFAULT_GEOMETRY_PARAMS } from '@/features/topologies/config/geometryConfig'
 import {
   stepFrame,
@@ -14,7 +15,7 @@ describe('OrigamiMenu Component', () => {
   })
 
   describe('Initialization & Mounting', () => {
-    it('should render all 4 origami navigation badges when mounted', () => {
+    it('should render all 6 origami navigation badges when mounted', () => {
       // Given: default origami params
       const params = DEFAULT_GEOMETRY_PARAMS.origami
 

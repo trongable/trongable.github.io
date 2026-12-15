@@ -1,9 +1,9 @@
 import type React from 'react'
 import { useRef, useEffect } from 'react'
-import * as THREE from 'three'
 import { getTwoPointerDistance, normalizeWheelDelta } from '@/utils/gestureUtils'
 import {
   clampHomeZoom,
+  clampInertialWheelVelocity,
   computeSpinAngleDelta,
   computeTrackballMinDim,
   computeWheelZoomScale,
@@ -30,6 +30,7 @@ export function useHomeInteraction({
   const suppressNextClickRef = useRef(false)
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const lastPinchDistRef = useRef<number | null>(null)
+  const suppressTimerRef = useRef<number | null>(null)
   const startPointerPos = useRef({ x: 0, y: 0 })
   const lastPointerPos = useRef({ x: 0, y: 0 })
   const lastMoveTimeRef = useRef(0)
@@ -184,7 +185,11 @@ export function useHomeInteraction({
       isDraggingSpinRef.current = false
 
       if (suppressNextClickRef.current) {
-        window.setTimeout(() => {
+        if (suppressTimerRef.current !== null) {
+          window.clearTimeout(suppressTimerRef.current)
+        }
+        suppressTimerRef.current = window.setTimeout(() => {
+          suppressTimerRef.current = null
           suppressNextClickRef.current = false
         }, 0)
       }
@@ -200,6 +205,10 @@ export function useHomeInteraction({
     window.addEventListener('blur', handleBlur)
 
     return () => {
+      if (suppressTimerRef.current !== null) {
+        window.clearTimeout(suppressTimerRef.current)
+        suppressTimerRef.current = null
+      }
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerup', handlePointerUp)
       window.removeEventListener('pointercancel', handlePointerUp)
@@ -244,9 +253,8 @@ export function useHomeInteraction({
       spinDeltaRef.current.pitch += dPitch
 
       // Soft inertial nudge without fighting rapid wheel ticks
-      const clampedDt = Math.min(Math.max(dt, 0.016), 0.1)
-      spinVelocityRef.current.vx = THREE.MathUtils.clamp(dYaw / clampedDt * 0.35, -6, 6)
-      spinVelocityRef.current.vy = THREE.MathUtils.clamp(dPitch / clampedDt * 0.35, -6, 6)
+      spinVelocityRef.current.vx = clampInertialWheelVelocity(dYaw, dt)
+      spinVelocityRef.current.vy = clampInertialWheelVelocity(dPitch, dt)
     }
 
     container.addEventListener('wheel', handleNativeWheel, { passive: false })

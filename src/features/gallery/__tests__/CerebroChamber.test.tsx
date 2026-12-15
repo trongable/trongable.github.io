@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as THREE from 'three'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
@@ -15,12 +15,16 @@ import { ThemeProvider } from '@/context/ThemeContext'
 import { SoundProvider } from '@/context/SoundContext'
 import { SoundToggle } from '@/components/SoundToggle'
 import { clearFrameRegistry, runFrames, setMockThreeState, currentThreeState } from '@/testUtils/r3fTestUtils'
-import { resetHapticCooldown } from '@/utils/haptics'
+import { resetHapticCooldown } from '@/features/gallery/chamber/haptics'
 
 describe('CerebroChamber Component', () => {
   beforeEach(() => {
     clearFrameRegistry()
     setMockThreeState({ pointer: { x: 0, y: 0 } })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('renders chamber container and all 29 video panels', () => {
@@ -156,17 +160,26 @@ describe('CerebroChamber Component', () => {
       </ThemeProvider>
     )
 
-    Object.defineProperty(document, 'visibilityState', {
-      value: 'hidden',
-      configurable: true,
-    })
-    fireEvent(document, new Event('visibilitychange'))
+    const origVisibilityDesc = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    try {
+      Object.defineProperty(document, 'visibilityState', {
+        value: 'hidden',
+        configurable: true,
+      })
+      fireEvent(document, new Event('visibilitychange'))
 
-    Object.defineProperty(document, 'visibilityState', {
-      value: 'visible',
-      configurable: true,
-    })
-    fireEvent(document, new Event('visibilitychange'))
+      Object.defineProperty(document, 'visibilityState', {
+        value: 'visible',
+        configurable: true,
+      })
+      fireEvent(document, new Event('visibilitychange'))
+    } finally {
+      if (origVisibilityDesc) {
+        Object.defineProperty(document, 'visibilityState', origVisibilityDesc)
+      } else {
+        Reflect.deleteProperty(document, 'visibilityState')
+      }
+    }
 
     expect(screen.getByTestId('cerebro-chamber-container')).toBeInTheDocument()
   })

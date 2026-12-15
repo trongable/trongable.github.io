@@ -1,26 +1,27 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import type { DistanceMetric } from '@/context/DebugDistanceContext'
-import { MARBLE_SPECS, pickDistinctMarbleIndex } from '@/features/marbles/data/marblesData'
+import { MARBLE_SPECS } from '@/features/marbles/data/marblesData'
 import {
+  MARBLE_DEFAULT_CHROMATIC_STRENGTH,
+  MARBLE_GLITCH_SCALE_POP,
+  MARBLE_GLITCH_STEP_SECONDS,
   ORNAMENT_MARBLE_FRAGMENT_SHADER,
   ORNAMENT_MARBLE_VERTEX_SHADER,
-  configureMarbleTexture,
+  resetMarbleGlitchUniforms,
+  stepMarbleGlitchOffset,
 } from '@/features/marbles/shaders/ornamentMarbleShader'
-import {
-  MARBLE_TEXTURE_MAX_DIM,
-  disposeMarbleTexture,
-  loadMarbleTexture,
-} from '@/features/marbles/loaders/marbleTextureLoader'
 import { useOrnamentMarbleMaterial } from '@/features/marbles/shaders/useOrnamentMarbleMaterial'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
+import { resolveNumericOrRef } from '@/features/topologies/math/topologyHelpers'
 import {
-  TelemetryScratch,
-  computeBadgeCameraDistance,
+  createTelemetryScratch,
+  syncBadgeWorldPositionAndDepth,
 } from '@/features/topologies/badge/badgeTelemetry'
+import { useMarbleBadgeTextures } from '@/features/topologies/badge/useMarbleBadgeTextures'
 
 export interface MarbleBadgeProps {
   path: string
@@ -39,7 +40,6 @@ export interface MarbleBadgeProps {
 }
 
 const MARBLE_RADIUS = 0.21
-const MARBLE_CHROMATIC_STRENGTH = 0.025
 
 /**
  * Renders a continuously rotating 3D ornament marble from `/marbles` on a home geo vertex.
@@ -93,130 +93,36 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
   const wasEffectActiveRef = useRef<boolean>(false)
   const frameTimerRef = useRef<number>(0)
 
-  const marbleTexturesRef = useRef<(THREE.Texture | null)[]>(
-    MARBLE_SPECS.map(() => null)
-  )
-
   const worldPos = useRef(new THREE.Vector3())
-  const telemetryScratch = useRef<TelemetryScratch>({
-    viewPos: new THREE.Vector3(),
-    originViewPos: new THREE.Vector3(),
-    camDir: new THREE.Vector3(),
-    toBadge: new THREE.Vector3(),
-    lastDist: -1,
-    lastX: -999,
-    lastY: -999,
-    lastZ: -999,
-  })
+  const telemetryScratch = useRef(createTelemetryScratch())
 
   const sphereGeo = useMemo(() => new THREE.SphereGeometry(MARBLE_RADIUS, 36, 28), [])
 
   const initialSpec = MARBLE_SPECS[activeIndex] ?? MARBLE_SPECS[0]
   const { matRef, uniforms } = useOrnamentMarbleMaterial(initialSpec, primaryColorHex)
 
-  const applyMarbleTexture = (idx: number) => {
-    const spec = MARBLE_SPECS[idx] ?? MARBLE_SPECS[0]
-    const tex = marbleTexturesRef.current[idx] ?? null
-    uniforms.uImageAspect.value = spec.imageAspect
-    uniforms.uSwirlPhase.value = spec.swirlPhase
-    if (tex) {
-      uniforms.uMap.value = tex
-      uniforms.uHasMap.value = true
-    }
-    if (matRef.current?.uniforms) {
-      matRef.current.uniforms.uImageAspect.value = spec.imageAspect
-      matRef.current.uniforms.uSwirlPhase.value = spec.swirlPhase
-      if (tex) {
-        matRef.current.uniforms.uMap.value = tex
-        matRef.current.uniforms.uHasMap.value = true
-      }
-    }
-  }
+  const applyMarbleTexture = useMarbleBadgeTextures({
+    maxAnisotropy,
+    uniforms,
+    matRef,
+    activeIndexRef,
+    preEffectIndexRef,
+    wasEffectActiveRef,
+    frameTimerRef,
+    setActiveIndex,
+    isGlitching,
+    isHovered,
+    isPaused,
+  })
 
-  // Load all marble textures off-thread with concurrency cap and explicit GPU disposal
-  useEffect(() => {
-    let active = true
-    const cancellations = MARBLE_SPECS.map((spec, idx) =>
-      loadMarbleTexture(spec.imageUrl, {
-        maxAnisotropy,
-        configureTexture: configureMarbleTexture,
-        priority: idx === activeIndexRef.current ? -1 : idx,
-        maxDimension: MARBLE_TEXTURE_MAX_DIM,
-        imageWidth: spec.imageWidth,
-        imageHeight: spec.imageHeight,
-        imageAspect: spec.imageAspect,
-        onLoaded: (tex) => {
-          if (!active) {
-            disposeMarbleTexture(tex)
-            return
-          }
-          marbleTexturesRef.current[idx] = tex
-          if (idx === activeIndexRef.current) {
-            applyMarbleTexture(idx)
-          }
-        },
-      })
-    )
-
-    return () => {
-      active = false
-      cancellations.forEach((cancel) => cancel())
-      marbleTexturesRef.current.forEach((tex) => disposeMarbleTexture(tex))
-      marbleTexturesRef.current = MARBLE_SPECS.map(() => null)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxAnisotropy])
-
-  useEffect(() => {
+  React.useEffect(() => {
     return () => {
       sphereGeo.dispose()
     }
   }, [sphereGeo])
 
-  // Swap marble image on glitch/hover start & settle onto a new resting marble on end
-  useEffect(() => {
-    const activeEffect = (isGlitching || isHovered) && !isPaused && !isReducedMotionEnabled()
-
-    if (activeEffect && !wasEffectActiveRef.current) {
-      preEffectIndexRef.current = activeIndexRef.current
-      const nextIdx = pickDistinctMarbleIndex(activeIndexRef.current, MARBLE_SPECS.length)
-      activeIndexRef.current = nextIdx
-      setActiveIndex(nextIdx)
-      applyMarbleTexture(nextIdx)
-      frameTimerRef.current = 1.0
-    } else if (!activeEffect && wasEffectActiveRef.current) {
-      const restingIdx = pickDistinctMarbleIndex(preEffectIndexRef.current, MARBLE_SPECS.length)
-      activeIndexRef.current = restingIdx
-      setActiveIndex(restingIdx)
-      applyMarbleTexture(restingIdx)
-      if (matRef.current?.uniforms) {
-        matRef.current.uniforms.uGlitchIntensity.value = 0
-        matRef.current.uniforms.uGlitchOffset.value.set(0, 0)
-      }
-    }
-
-    wasEffectActiveRef.current = activeEffect
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isGlitching, isHovered, isPaused])
-
   useFrame(({ camera }, delta) => {
     if (!itemGroupRef.current) return
-
-    if (position !== undefined) {
-      if (Array.isArray(position)) {
-        itemGroupRef.current.position.set(position[0], position[1], position[2])
-      } else {
-        itemGroupRef.current.position.copy(position)
-      }
-    }
-
-    itemGroupRef.current.getWorldPosition(worldPos.current)
-    const distToCamera = computeBadgeCameraDistance(
-      camera,
-      worldPos.current,
-      effectiveMetric,
-      telemetryScratch.current
-    )
 
     const {
       isHovered: curHovered,
@@ -227,12 +133,19 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
       normalizedDepth: curNormalizedDepth,
     } = latestPropsRef.current
 
-    const computedDepth = THREE.MathUtils.clamp((8.4 - distToCamera) / 4.8, 0, 1)
-    const currentDepth = typeof curNormalizedDepth === 'number' ? curNormalizedDepth : computedDepth
+    const { currentDepth } = syncBadgeWorldPositionAndDepth(
+      itemGroupRef.current,
+      position,
+      camera,
+      effectiveMetric,
+      curNormalizedDepth,
+      worldPos.current,
+      telemetryScratch.current
+    )
 
     const reducedMotion = isReducedMotionEnabled()
     const effectActive = (curGlitching || curHovered) && !curPaused && !reducedMotion
-    const hoverScaleMult = effectActive ? 1.12 : 1.0
+    const hoverScaleMult = effectActive ? MARBLE_GLITCH_SCALE_POP : 1.0
 
     itemGroupRef.current.scale.setScalar(curScale * hoverScaleMult)
     itemGroupRef.current.renderOrder = Math.round(currentDepth * 100)
@@ -263,12 +176,7 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
       }
     }
 
-    const alpha =
-      typeof curOpacity === 'object' && curOpacity !== null && 'current' in curOpacity
-        ? (curOpacity as React.MutableRefObject<number>).current
-        : typeof curOpacity === 'number'
-          ? curOpacity
-          : 1
+    const alpha = resolveNumericOrRef(curOpacity)
 
     const mat = matRef.current
     if (mat?.uniforms) {
@@ -278,21 +186,18 @@ export const MarbleBadge: React.FC<MarbleBadgeProps> = ({
 
       if (effectActive) {
         frameTimerRef.current += delta
-        if (frameTimerRef.current >= 0.045 || mat.uniforms.uGlitchIntensity.value === 0) {
+        if (
+          frameTimerRef.current >= MARBLE_GLITCH_STEP_SECONDS ||
+          mat.uniforms.uGlitchIntensity.value === 0
+        ) {
           frameTimerRef.current = 0
           const cycledIdx = (activeIndexRef.current + 1) % MARBLE_SPECS.length
           activeIndexRef.current = cycledIdx
           applyMarbleTexture(cycledIdx)
-
-          mat.uniforms.uGlitchIntensity.value = 1.0
-          mat.uniforms.uGlitchOffset.value.set(
-            THREE.MathUtils.randFloatSpread(MARBLE_CHROMATIC_STRENGTH * 2.2),
-            THREE.MathUtils.randFloatSpread(MARBLE_CHROMATIC_STRENGTH * 0.9)
-          )
+          stepMarbleGlitchOffset(mat, MARBLE_DEFAULT_CHROMATIC_STRENGTH)
         }
       } else if (mat.uniforms.uGlitchIntensity.value !== 0) {
-        mat.uniforms.uGlitchIntensity.value = 0
-        mat.uniforms.uGlitchOffset.value.set(0, 0)
+        resetMarbleGlitchUniforms(mat)
       }
     }
   })

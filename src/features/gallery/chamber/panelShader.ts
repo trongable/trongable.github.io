@@ -1,3 +1,34 @@
+import * as THREE from 'three'
+
+export interface PanelScreenUniforms {
+  [uniform: string]: THREE.IUniform<unknown>
+  uMap: { value: THREE.Texture | null }
+  uHasMap: { value: boolean }
+  uOpacity: { value: number }
+  uBrightness: { value: number }
+  uBlurVec: { value: THREE.Vector2 }
+  uUvScale: { value: THREE.Vector2 }
+  uTvBlink: { value: number }
+  uThemePrimary: { value: THREE.Color }
+}
+
+/**
+ * Allocates the per-panel uniform bag shared between `CurvedMediaPanel`,
+ * `usePanelTexture`, and `usePanelMotion`.
+ */
+export function createPanelScreenUniforms(themeColorHex: string): PanelScreenUniforms {
+  return {
+    uMap: { value: null },
+    uHasMap: { value: false },
+    uOpacity: { value: 1.0 },
+    uBrightness: { value: 1.0 },
+    uBlurVec: { value: new THREE.Vector2(0, 0) },
+    uUvScale: { value: new THREE.Vector2(1, 1) },
+    uTvBlink: { value: 1.0 },
+    uThemePrimary: { value: new THREE.Color(themeColorHex) },
+  }
+}
+
 /**
  * Raw sRGB passthrough shaders for CurvedMediaPanel.
  * Keeps `NoColorSpace` textures in sRGB space (`GL_RGBA8` + `-0.75` LOD bias)

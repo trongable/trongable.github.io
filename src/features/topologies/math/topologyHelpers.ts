@@ -33,3 +33,31 @@ export function updateExpandCollapse(
 
   return false
 }
+
+/**
+ * Resolves a numeric value or React mutable ref holding a number (defaulting to `fallback`).
+ */
+export function resolveNumericOrRef(
+  value: number | React.MutableRefObject<number> | undefined,
+  fallback = 1
+): number {
+  if (typeof value === 'object' && value !== null && 'current' in value) {
+    return value.current
+  }
+  return typeof value === 'number' ? value : fallback
+}
+
+/**
+ * Samples a closed 3D parametric curve over `[0, 2pi]` into a `CatmullRomCurve3`.
+ */
+export function createClosedParametricCurve(
+  segments: number,
+  samplePoint: (theta: number) => THREE.Vector3
+): THREE.CatmullRomCurve3 {
+  const points: THREE.Vector3[] = []
+  for (let i = 0; i <= segments; i++) {
+    const theta = (i / segments) * Math.PI * 2
+    points.push(samplePoint(theta))
+  }
+  return new THREE.CatmullRomCurve3(points, true)
+}

@@ -73,6 +73,7 @@ describe('AngelPage Component', () => {
 
   it('allows switching wardrobe categories, focus, spin, randomize, reset, share, and save png', () => {
     window.location.hash = '#/angel'
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     const writeTextMock = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: writeTextMock },
@@ -80,38 +81,46 @@ describe('AngelPage Component', () => {
     })
 
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      render(
+        <RouterProvider>
+          <AngelPage />
+        </RouterProvider>
+      )
 
-    render(
-      <RouterProvider>
-        <AngelPage />
-      </RouterProvider>
-    )
+      fireEvent.click(screen.getByTestId('tab-hair'))
+      fireEvent.click(screen.getByTestId('item-hair-short-crop'))
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-hair')).toBe('short-crop')
 
-    fireEvent.click(screen.getByTestId('tab-hair'))
-    fireEvent.click(screen.getByTestId('item-hair-short-crop'))
-    expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-hair')).toBe('short-crop')
+      fireEvent.click(screen.getByTestId('tab-tops'))
+      fireEvent.click(screen.getByTestId('item-tops-oversized-hoodie'))
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-top')).toBe('oversized-hoodie')
 
-    fireEvent.click(screen.getByTestId('tab-tops'))
-    fireEvent.click(screen.getByTestId('item-tops-oversized-hoodie'))
-    expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-top')).toBe('oversized-hoodie')
+      fireEvent.click(screen.getByRole('button', { name: 'face' }))
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-focus')).toBe('face')
 
-    fireEvent.click(screen.getByRole('button', { name: 'face' }))
-    expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-focus')).toBe('face')
+      fireEvent.click(screen.getByRole('button', { name: /spin off/i }))
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-spin')).toBe('true')
 
-    fireEvent.click(screen.getByRole('button', { name: /spin off/i }))
-    expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-spin')).toBe('true')
+      fireEvent.click(screen.getByRole('button', { name: 'share' }))
+      expect(writeTextMock).toHaveBeenCalled()
+      expect(window.location.hash).toContain('#/angel?a=')
 
-    fireEvent.click(screen.getByRole('button', { name: 'share' }))
-    expect(writeTextMock).toHaveBeenCalled()
-    expect(window.location.hash).toContain('#/angel?a=')
+      fireEvent.click(screen.getByRole('button', { name: 'save png' }))
+      expect(clickSpy).toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'save png' }))
-    expect(clickSpy).toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'random' }))
-    fireEvent.click(screen.getByRole('button', { name: 'reset' }))
-    expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-hair')).toBe('none')
-    expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-top')).toBe('none')
+      fireEvent.click(screen.getByRole('button', { name: 'random' }))
+      fireEvent.click(screen.getByRole('button', { name: 'reset' }))
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-hair')).toBe('none')
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-top')).toBe('none')
+    } finally {
+      clickSpy.mockRestore()
+      if (origClipboard) {
+        Object.defineProperty(navigator, 'clipboard', origClipboard)
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard')
+      }
+    }
   })
 
   it('hydrates avatar state from URL query param ?a= or localStorage and renders Tuner when visible', () => {

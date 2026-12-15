@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { MarblePovTelemetry } from '@/features/marbles/scene/MarbleCascade'
@@ -8,17 +8,21 @@ import {
   POV_CAMERA_DISTANCE,
   POV_DEFAULT_PITCH,
   clampPovPitch,
+  clampSkyHorizonPercent,
   computeLowerThirdLookTarget,
   computeRubberBandPitch,
   computeTravelBehindYaw,
   stepPovAutoCenterYaw,
   unwrapShortestAngle,
 } from '@/features/marbles/math/marblePovMath'
+import {
+  MARBLES_CAMERA_FOV,
+  MARBLES_NORMAL_CAM_COORDS,
+} from '@/features/marbles/scene/marblesViewportMath'
 
-export const NORMAL_CAM_POS = new THREE.Vector3(0, 0.9, 8.4)
+export const NORMAL_CAM_POS = new THREE.Vector3(...MARBLES_NORMAL_CAM_COORDS)
 export const NORMAL_LOOK_AT = new THREE.Vector3(0, -0.7, -0.6)
 export const ARENA_LOOK_AT = new THREE.Vector3(0, -1.65, -2.3)
-export const MARBLES_CAMERA_FOV = 46
 
 export interface MarblesCameraRigProps {
   isArenaZoomed: boolean
@@ -60,29 +64,27 @@ export const MarblesCameraRig: React.FC<MarblesCameraRigProps> = ({
   const povTargetFocusRef = useRef(new THREE.Vector3())
   const povMarbleFocusRef = useRef(new THREE.Vector3())
   const povLowerThirdWeightRef = useRef(0)
+  const onSkyHorizonChangeRef = useRef(onSkyHorizonChange)
+  onSkyHorizonChangeRef.current = onSkyHorizonChange
 
-  const reportSkyHorizon = () => {
-    if (!onSkyHorizonChange) return
+  const reportSkyHorizon = useCallback(() => {
+    const notify = onSkyHorizonChangeRef.current
+    if (!notify) return
     const skyCutoffZ = isSkateparkActive ? -28 : -14
     horizonProbeRef.current.set(0, MARBLE_FLOOR_Y, skyCutoffZ)
     horizonProbeRef.current.project(camera)
-    const pct = THREE.MathUtils.clamp(
-      Math.round((0.5 - horizonProbeRef.current.y * 0.5) * 1000) / 10,
-      12,
-      75
-    )
+    const pct = clampSkyHorizonPercent(horizonProbeRef.current.y)
     if (Math.abs(pct - lastHorizonPctRef.current) >= 0.5) {
       lastHorizonPctRef.current = pct
-      onSkyHorizonChange(pct)
+      notify(pct)
     }
-  }
+  }, [camera, isSkateparkActive])
 
   useEffect(() => {
     camera.lookAt(lookAtRef.current)
     camera.updateMatrixWorld?.()
     reportSkyHorizon()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, aspect, isArenaZoomed, isSkateparkActive])
+  }, [camera, aspect, isArenaZoomed, reportSkyHorizon])
 
   useFrame((_, delta) => {
     if (isPaused) return

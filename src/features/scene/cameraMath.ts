@@ -13,6 +13,30 @@ export interface CameraAngles {
 
 const DEG_TO_RAD = Math.PI / 180
 
+export interface Vec3Target {
+  set: (x: number, y: number, z: number) => unknown
+}
+
+/**
+ * Writes spherical inspection angles (`yaw`, `pitch`, `distance`) into a pre-allocated
+ * vector target in-place for zero-allocation `useFrame` updates.
+ */
+export function writeSphericalCameraPosition<T extends Vec3Target>(
+  yawDeg: number,
+  pitchDeg: number,
+  distance: number,
+  out: T
+): T {
+  const thetaRad = yawDeg * DEG_TO_RAD
+  const phiRad = pitchDeg * DEG_TO_RAD
+  out.set(
+    distance * Math.cos(phiRad) * Math.sin(thetaRad),
+    distance * Math.sin(phiRad),
+    distance * Math.cos(phiRad) * Math.cos(thetaRad)
+  )
+  return out
+}
+
 /**
  * Converts spherical inspection angles (`yaw`, `pitch`, `distance`) to Cartesian camera coordinates.
  */

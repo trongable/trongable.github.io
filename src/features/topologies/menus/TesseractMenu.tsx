@@ -1,72 +1,50 @@
-import React, { useRef, useState, useMemo, useEffect } from 'react'
+import React, { useRef, useMemo, useEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { ThemeColor } from '@/context/ThemeContext'
-import { MenuItemBadge } from '@/features/topologies/badge/MenuItemBadge'
-import { withMenuItemSlots } from '@/features/topologies/config/menuItems'
+import { TESSERACT_ITEMS } from '@/features/topologies/config/topologySlots'
 import type { TesseractParams } from '@/features/topologies/config/geometryConfig'
 import { updateExpandCollapse } from '@/features/topologies/math/topologyHelpers'
 import {
   TESSERACT_4D_VERTICES,
   TESSERACT_EDGES,
+  formatTesseractVertexTag,
+  packTesseractLineBuffer,
+  packTesseractPointsBuffer,
   project4D,
 } from '@/features/topologies/math/tesseractMath'
+import {
+  TopologyBadgeSlot,
+  TopologyMenuProps,
+  useTopologyMenuState,
+} from '@/features/topologies/menus/topologyMenuPrimitives'
 
-export interface TesseractMenuProps {
-  isExpanded: boolean
-  onSelect: (path: string) => void
-  isGlitching?: boolean
-  isPaused?: boolean
-  theme?: ThemeColor
-  params: TesseractParams
-}
+export type TesseractMenuProps = TopologyMenuProps<TesseractParams>
 
-export const TESSERACT_ITEMS = withMenuItemSlots<{ vertexIdx: number }>([
-  { vertexIdx: 13 },
-  { vertexIdx: 3 },
-  { vertexIdx: 15 },
-  { vertexIdx: 7 },
-  { vertexIdx: 10 },
-  { vertexIdx: 0 },
-])
-
-export const TesseractMenu: React.FC<TesseractMenuProps> = ({
-  isExpanded,
-  onSelect,
-  isGlitching = false,
-  isPaused = false,
-  theme,
-  params,
+const TesseractWireframe: React.FC<{
+  showWires: boolean
+  wireStyle: TesseractParams['wireStyle']
+  primaryColorHex: string
+  linePositions: Float32Array
+  pointsPositions: Float32Array
+  linesRef: React.RefObject<THREE.LineSegments | null>
+  lineGeomRef: React.RefObject<THREE.BufferGeometry | null>
+  lineDashedMatRef: React.RefObject<THREE.LineDashedMaterial | null>
+  lineBasicMatRef: React.RefObject<THREE.LineBasicMaterial | null>
+  pointsGeomRef: React.RefObject<THREE.BufferGeometry | null>
+  pointsMatRef: React.RefObject<THREE.PointsMaterial | null>
+}> = ({
+  showWires,
+  wireStyle,
+  primaryColorHex,
+  linePositions,
+  pointsPositions,
+  linesRef,
+  lineGeomRef,
+  lineDashedMatRef,
+  lineBasicMatRef,
+  pointsGeomRef,
+  pointsMatRef,
 }) => {
-  const groupRef = useRef<THREE.Group>(null)
-  const linesRef = useRef<THREE.LineSegments>(null)
-  const lineDashedMatRef = useRef<THREE.LineDashedMaterial>(null)
-  const lineBasicMatRef = useRef<THREE.LineBasicMaterial>(null)
-  const pointsRef = useRef<THREE.Points>(null)
-  const pointsGeomRef = useRef<THREE.BufferGeometry>(null)
-  const pointsMatRef = useRef<THREE.PointsMaterial>(null)
-  const itemGroupRefs = useRef<(THREE.Group | null)[]>([])
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
-
-  const angleXW = useRef(0)
-  const angleYZ = useRef(0)
-  const currentScale = useRef(0)
-  const currentOpacity = useRef(0)
-
-  // Positions array for the 32 edges (32 * 2 = 64 vertices * 3 coords = 192 floats)
-  const linePositions = useMemo(() => new Float32Array(TESSERACT_EDGES.length * 6), [])
-  const lineGeomRef = useRef<THREE.BufferGeometry>(null)
-
-  // Positions array for the 16 vertices (16 * 3 = 48 floats) for points mode
-  const pointsPositions = useMemo(() => new Float32Array(16 * 3), [])
-
-  const primaryColorHex = theme?.primary ?? '#e2f872'
-
-  // Computed 3D vertex positions for current frame (pre-allocated)
-  const projectedVertices = useRef<THREE.Vector3[]>(
-    TESSERACT_4D_VERTICES.map(() => new THREE.Vector3())
-  )
-
   // WebGL GPU memory cleanup (captures mounted buffers/materials so style toggles dispose old branch)
   useEffect(() => {
     const lineGeom = lineGeomRef.current
@@ -81,7 +59,87 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
       pointsGeom?.dispose()
       pointsMat?.dispose()
     }
-  }, [params.showWires, params.wireStyle])
+  }, [showWires, wireStyle, lineGeomRef, lineDashedMatRef, lineBasicMatRef, pointsGeomRef, pointsMatRef])
+
+  if (!showWires) return null
+
+  if (wireStyle === 'points') {
+    return (
+      <points>
+        <bufferGeometry ref={pointsGeomRef}>
+          <bufferAttribute attach="attributes-position" args={[pointsPositions, 3]} />
+        </bufferGeometry>
+        <pointsMaterial
+          ref={pointsMatRef}
+          color={primaryColorHex}
+          size={0.06}
+          sizeAttenuation={true}
+          transparent={true}
+          opacity={0}
+        />
+      </points>
+    )
+  }
+
+  return (
+    <lineSegments ref={linesRef}>
+      <bufferGeometry ref={lineGeomRef}>
+        <bufferAttribute attach="attributes-position" args={[linePositions, 3]} />
+      </bufferGeometry>
+      {wireStyle === 'dashed' ? (
+        <lineDashedMaterial
+          ref={lineDashedMatRef}
+          color={primaryColorHex}
+          dashSize={0.08}
+          gapSize={0.05}
+          transparent={true}
+          opacity={0}
+        />
+      ) : (
+        <lineBasicMaterial
+          ref={lineBasicMatRef}
+          color={primaryColorHex}
+          transparent={true}
+          opacity={0}
+        />
+      )}
+    </lineSegments>
+  )
+}
+
+export const TesseractMenu: React.FC<TesseractMenuProps> = ({
+  isExpanded,
+  onSelect,
+  isGlitching = false,
+  isPaused = false,
+  theme,
+  params,
+}) => {
+  const {
+    rootGroupRef: groupRef,
+    itemGroupRefs,
+    hoveredIdx,
+    setHoveredIdx,
+    currentScale,
+    currentOpacity,
+  } = useTopologyMenuState()
+  const linesRef = useRef<THREE.LineSegments>(null)
+  const lineGeomRef = useRef<THREE.BufferGeometry>(null)
+  const lineDashedMatRef = useRef<THREE.LineDashedMaterial>(null)
+  const lineBasicMatRef = useRef<THREE.LineBasicMaterial>(null)
+  const pointsGeomRef = useRef<THREE.BufferGeometry>(null)
+  const pointsMatRef = useRef<THREE.PointsMaterial>(null)
+
+  const angleXW = useRef(0)
+  const angleYZ = useRef(0)
+
+  const linePositions = useMemo(() => new Float32Array(TESSERACT_EDGES.length * 6), [])
+  const pointsPositions = useMemo(() => new Float32Array(16 * 3), [])
+  const primaryColorHex = theme?.primary ?? '#e2f872'
+
+  const projectedVertices = useRef<THREE.Vector3[]>(
+    TESSERACT_4D_VERTICES.map(() => new THREE.Vector3())
+  )
 
   useFrame((_, delta) => {
     if (!groupRef.current) return
@@ -113,13 +171,7 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
     if (params.showWires) {
       if (params.wireStyle === 'points') {
         if (pointsGeomRef.current) {
-          let ptr = 0
-          for (let i = 0; i < 16; i++) {
-            const p = projectedVertices.current[i]
-            pointsPositions[ptr++] = p.x
-            pointsPositions[ptr++] = p.y
-            pointsPositions[ptr++] = p.z
-          }
+          packTesseractPointsBuffer(projectedVertices.current, pointsPositions)
           pointsGeomRef.current.attributes.position.needsUpdate = true
         }
         if (pointsMatRef.current) {
@@ -128,20 +180,7 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
         }
       } else {
         if (lineGeomRef.current) {
-          let ptr = 0
-          for (let e = 0; e < TESSERACT_EDGES.length; e++) {
-            const [v1, v2] = TESSERACT_EDGES[e]
-            const p1 = projectedVertices.current[v1]
-            const p2 = projectedVertices.current[v2]
-
-            linePositions[ptr++] = p1.x
-            linePositions[ptr++] = p1.y
-            linePositions[ptr++] = p1.z
-            linePositions[ptr++] = p2.x
-            linePositions[ptr++] = p2.y
-            linePositions[ptr++] = p2.z
-          }
-
+          packTesseractLineBuffer(projectedVertices.current, linePositions)
           lineGeomRef.current.attributes.position.needsUpdate = true
           if (params.wireStyle === 'dashed' && linesRef.current) {
             linesRef.current.computeLineDistances()
@@ -168,87 +207,37 @@ export const TesseractMenu: React.FC<TesseractMenuProps> = ({
 
   return (
     <group ref={groupRef} position={[0, 0, 0]}>
-      {/* 32 Projected 4D-to-3D Hypercube Edges / Points */}
-      {params.showWires && (
-        params.wireStyle === 'points' ? (
-          <points ref={pointsRef}>
-            <bufferGeometry ref={pointsGeomRef}>
-              <bufferAttribute
-                attach="attributes-position"
-                args={[pointsPositions, 3]}
-              />
-            </bufferGeometry>
-            <pointsMaterial
-              ref={pointsMatRef}
-              color={primaryColorHex}
-              size={0.06}
-              sizeAttenuation={true}
-              transparent={true}
-              opacity={0}
-            />
-          </points>
-        ) : (
-          <lineSegments ref={linesRef}>
-            <bufferGeometry ref={lineGeomRef}>
-              <bufferAttribute
-                attach="attributes-position"
-                args={[linePositions, 3]}
-              />
-            </bufferGeometry>
-            {params.wireStyle === 'dashed' ? (
-              <lineDashedMaterial
-                ref={lineDashedMatRef}
-                color={primaryColorHex}
-                dashSize={0.08}
-                gapSize={0.05}
-                transparent={true}
-                opacity={0}
-              />
-            ) : (
-              <lineBasicMaterial
-                ref={lineBasicMatRef}
-                color={primaryColorHex}
-                transparent={true}
-                opacity={0}
-              />
-            )}
-          </lineSegments>
-        )
-      )}
+      <TesseractWireframe
+        showWires={params.showWires}
+        wireStyle={params.wireStyle}
+        primaryColorHex={primaryColorHex}
+        linePositions={linePositions}
+        pointsPositions={pointsPositions}
+        linesRef={linesRef}
+        lineGeomRef={lineGeomRef}
+        lineDashedMatRef={lineDashedMatRef}
+        lineBasicMatRef={lineBasicMatRef}
+        pointsGeomRef={pointsGeomRef}
+        pointsMatRef={pointsMatRef}
+      />
 
-      {/* Badges anchored to 4D projection vertices */}
-      {TESSERACT_ITEMS.map((item, index) => {
-        const v4 = TESSERACT_4D_VERTICES[item.vertexIdx]
-        const cellTag = v4 && v4[3] > 0 ? 'outer' : 'inner'
-        const vertexTag = `V${item.vertexIdx} ${cellTag}`
-
-        return (
-          <group
-            key={item.label}
-            ref={(el) => {
-              itemGroupRefs.current[index] = el
-            }}
-          >
-            <MenuItemBadge
-              label={item.label}
-              path={item.path}
-              kind={item.kind}
-              imageUrl={item.imageUrl}
-              imageFrames={item.imageFrames}
-              containerStyle={item.containerStyle}
-              opacity={currentOpacity}
-              vertexTag={vertexTag}
-              isHovered={hoveredIdx === index}
-              isExpanded={isExpanded}
-              isGlitching={isGlitching}
-              isPaused={isPaused}
-              theme={theme}
-              onSelect={onSelect}
-              onHover={(hover) => setHoveredIdx(hover ? index : null)}
-            />
-          </group>
-        )
-      })}
+      {TESSERACT_ITEMS.map((item, index) => (
+        <TopologyBadgeSlot
+          key={item.label}
+          item={item}
+          index={index}
+          itemGroupRefs={itemGroupRefs}
+          currentOpacity={currentOpacity}
+          hoveredIdx={hoveredIdx}
+          setHoveredIdx={setHoveredIdx}
+          isExpanded={isExpanded}
+          isGlitching={isGlitching}
+          isPaused={isPaused}
+          theme={theme}
+          onSelect={onSelect}
+          vertexTag={formatTesseractVertexTag(item.vertexIdx)}
+        />
+      ))}
     </group>
   )
 }

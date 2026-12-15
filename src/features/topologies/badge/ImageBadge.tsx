@@ -1,8 +1,8 @@
 import React from 'react'
-import { Billboard } from '@react-three/drei'
 import type * as THREE from 'three'
-import type { AngelContainerStyle } from '@/features/angel/AngelContainerContext'
+import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
 import { AngelContainers } from '@/features/angel/AngelContainers'
+import { BadgeBillboardRoot } from '@/features/topologies/badge/BadgeBillboardRoot'
 
 interface ImageBadgeProps {
   itemGroupRef: React.RefObject<THREE.Group | null>
@@ -49,45 +49,39 @@ export const ImageBadge: React.FC<ImageBadgeProps> = ({
   const spriteZ = effectiveContainer === 'diorama' ? 0.19 : 0.0
 
   return (
-    <group
+    <BadgeBillboardRoot
       key="image-badge-mode"
-      ref={itemGroupRef}
+      itemGroupRef={itemGroupRef}
+      textGroupRef={textGroupRef}
       name={label ? `image-badge-${label}` : undefined}
-      data-testid={label ? `image-badge-${label}` : undefined}
+      testId={label ? `image-badge-${label}` : undefined}
+      rotation={[0.22, 0, 0]}
+      onClick={onClick}
+      onPointerOver={onPointerOver}
+      onPointerOut={onPointerOut}
     >
-      <Billboard follow={true}>
-        <group
-          ref={textGroupRef}
-          rotation={[0.22, 0, 0]}
-          onClick={onClick}
-          onPointerDown={onPointerOver}
-          onPointerOver={onPointerOver}
-          onPointerOut={onPointerOut}
-        >
-          <AngelContainers
-            containerStyle={effectiveContainer}
-            primaryColorHex={primaryColorHex}
-            highlightColorHex={highlightColorHex}
-            bgMeshRef={bgMeshRef}
-            bgMaterialRef={bgMaterialRef}
-            floorMaterialRef={floorMaterialRef}
-            accentMaterialRef={accentMaterialRef}
-            glassMaterialRef={glassMaterialRef}
-          />
+      <AngelContainers
+        containerStyle={effectiveContainer}
+        primaryColorHex={primaryColorHex}
+        highlightColorHex={highlightColorHex}
+        bgMeshRef={bgMeshRef}
+        bgMaterialRef={bgMaterialRef}
+        floorMaterialRef={floorMaterialRef}
+        accentMaterialRef={accentMaterialRef}
+        glassMaterialRef={glassMaterialRef}
+      />
 
-          <mesh ref={imgMeshRef} position={[0, 0, spriteZ]}>
-            <planeGeometry args={[0.39, 0.69]} />
-            <meshBasicMaterial
-              ref={imgMaterialRef}
-              map={initialTexture}
-              transparent={true}
-              alphaTest={0.02}
-              depthWrite={false}
-              depthTest={true}
-            />
-          </mesh>
-        </group>
-      </Billboard>
-    </group>
+      <mesh ref={imgMeshRef} position={[0, 0, spriteZ]}>
+        <planeGeometry args={[0.39, 0.69]} />
+        <meshBasicMaterial
+          ref={imgMaterialRef}
+          map={initialTexture}
+          transparent={true}
+          alphaTest={0.02}
+          depthWrite={false}
+          depthTest={true}
+        />
+      </mesh>
+    </BadgeBillboardRoot>
   )
 }
