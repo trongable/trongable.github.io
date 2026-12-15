@@ -75,6 +75,7 @@ export const MarblesPage: React.FC = () => {
           onExitMachinima={state.handleExitMachinima}
           onPinchOut={state.handlePinchOut}
           onPinchIn={state.handlePinchIn}
+          onTriggerMayhem={state.handleTriggerMayhem}
           onSkyHorizonChange={state.handleSkyHorizonChange}
         />
       </div>

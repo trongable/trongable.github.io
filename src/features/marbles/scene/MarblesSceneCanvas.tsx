@@ -37,6 +37,7 @@ export interface MarblesSceneCanvasProps {
   onExitMachinima?: () => void
   onPinchOut?: () => void
   onPinchIn?: () => void
+  onTriggerMayhem?: () => void
   onSkyHorizonChange?: (percentFromTop: number) => void
 }
 
@@ -75,6 +76,7 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
   onExitMachinima,
   onPinchOut,
   onPinchIn,
+  onTriggerMayhem,
   onSkyHorizonChange,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -168,7 +170,7 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
             wasOrbitDragRef={wasOrbitDragRef}
             onSelectPovMarble={onSelectPovMarble}
             onPovMarbleInteract={handlePovMarbleInteract}
-            onTriggerMayhem={onPinchOut}
+            onTriggerMayhem={onTriggerMayhem ?? onPinchIn}
             onSkyHorizonChange={onSkyHorizonChange}
           />
         </Suspense>

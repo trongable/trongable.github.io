@@ -102,10 +102,10 @@ export function useChamberInput({
         if (!isDimmedRef.current) {
           const dist = getTwoPointerDistance(activePointers)
           const pinchDir = evaluatePinchRatio(dist, pinchBaseDistRef.current)
-          if (pinchDir === 'out') {
+          if (pinchDir === 'in') {
             onPinchZoomModeRef.current?.(true)
             pinchBaseDistRef.current = dist
-          } else if (pinchDir === 'in') {
+          } else if (pinchDir === 'out') {
             onPinchZoomModeRef.current?.(false)
             pinchBaseDistRef.current = dist
           } else if (!pinchBaseDistRef.current || pinchBaseDistRef.current <= 0) {
@@ -260,10 +260,10 @@ export function useChamberInput({
       if (e.ctrlKey) {
         const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, h)
         wheelPinchAccumRef.current += dy
-        if (wheelPinchAccumRef.current <= -35) {
+        if (wheelPinchAccumRef.current >= 35) {
           onPinchZoomModeRef.current?.(true)
           wheelPinchAccumRef.current = 0
-        } else if (wheelPinchAccumRef.current >= 35) {
+        } else if (wheelPinchAccumRef.current <= -35) {
           onPinchZoomModeRef.current?.(false)
           wheelPinchAccumRef.current = 0
         }

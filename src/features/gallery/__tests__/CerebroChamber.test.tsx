@@ -713,7 +713,7 @@ describe('CerebroChamber Component', () => {
     }
   })
 
-  it('enters Wall of Art mode on pinch-out, renders 6x12 overflow tiles when toggled, and exits on pinch-in', () => {
+  it('enters Wall of Art mode on pinch-in, renders 6x12 overflow tiles when toggled, and exits on pinch-out', () => {
     vi.useFakeTimers()
 
     const { rerender } = render(
@@ -731,8 +731,8 @@ describe('CerebroChamber Component', () => {
     // Floating mode renders the 60 primary items
     expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(GALLERY_DATA.length)
 
-    // Ctrl+wheel pinch out toggles Wall of Art mode
-    fireEvent.wheel(container, { deltaY: -60, ctrlKey: true })
+    // Ctrl+wheel pinch in toggles Wall of Art mode
+    fireEvent.wheel(container, { deltaY: 60, ctrlKey: true })
     act(() => {
       vi.advanceTimersByTime(200)
     })
@@ -761,12 +761,24 @@ describe('CerebroChamber Component', () => {
     )
     expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(72)
 
-    // Ctrl+wheel pinch in exits Wall of Art mode back to 60 floating panels
-    fireEvent.wheel(container, { deltaY: 60, ctrlKey: true })
+    // Ctrl+wheel pinch out exits Wall of Art mode back to 60 floating panels
+    fireEvent.wheel(container, { deltaY: -60, ctrlKey: true })
     act(() => {
       vi.advanceTimersByTime(200)
     })
     expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(GALLERY_DATA.length)
+
+    // 2-finger touch pinch-in enters Wall of Art mode (72 cells in 6x12) and pinch-out exits
+    fireEvent.pointerDown(container, { pointerId: 1, clientX: 100, clientY: 200 })
+    fireEvent.pointerDown(container, { pointerId: 2, clientX: 300, clientY: 200 })
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 250, clientY: 200 })
+    expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(72)
+
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 350, clientY: 200 })
+    expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(GALLERY_DATA.length)
+
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    fireEvent.pointerUp(window, { pointerId: 2 })
 
     vi.useRealTimers()
   })

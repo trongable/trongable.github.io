@@ -118,13 +118,18 @@ export function useMarblesPageState(queryParams: Record<string, string> | undefi
     [sortedPovIndices, playMarbleCycleSound]
   )
 
-  const handlePinchOut = useCallback(() => {
+  const handlePinchIn = useCallback(() => {
     setIsArenaZoomed(true)
     setIsSkateparkActive(true)
   }, [])
 
-  const handlePinchIn = useCallback(() => {
+  const handlePinchOut = useCallback(() => {
     setIsArenaZoomed(false)
+  }, [])
+
+  const handleTriggerMayhem = useCallback(() => {
+    setIsArenaZoomed(true)
+    setIsSkateparkActive(true)
   }, [])
 
   const handleToggleSkatepark = useCallback((active: boolean) => {
@@ -172,6 +177,7 @@ export function useMarblesPageState(queryParams: Record<string, string> | undefi
     handleCyclePovMarble,
     handlePinchOut,
     handlePinchIn,
+    handleTriggerMayhem,
     handleToggleSkatepark,
     handleRegenerateSkatepark,
   }

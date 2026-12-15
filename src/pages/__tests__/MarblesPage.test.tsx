@@ -38,17 +38,26 @@ describe('MarblesPage Component', () => {
     expect(screen.queryByRole('navigation', { name: 'Social Links' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('marbles-skatepark-arena')).not.toBeInTheDocument()
 
-    // Wheel zoom-in / pinch-out spawns procedural skatepark arena with 4 cardinal center pads
-    fireEvent.wheel(screen.getByTestId('marbles-scene-container'), { deltaY: -60 })
+    // Wheel zoom-out / pinch-in spawns procedural skatepark arena with 4 cardinal center pads
+    fireEvent.wheel(screen.getByTestId('marbles-scene-container'), { deltaY: 60 })
     expect(screen.getByTestId('marbles-skatepark-arena')).toBeInTheDocument()
     expect(screen.getByTestId('pad-center-north')).toBeInTheDocument()
     expect(screen.getByTestId('pad-center-south')).toBeInTheDocument()
     expect(screen.getByTestId('pad-center-east')).toBeInTheDocument()
     expect(screen.getByTestId('pad-center-west')).toBeInTheDocument()
 
-    // Wheel zoom-out / pinch-in keeps skatepark active below while returning camera
-    fireEvent.wheel(screen.getByTestId('marbles-scene-container'), { deltaY: 60 })
+    // Wheel zoom-in / pinch-out keeps skatepark active below while returning camera
+    fireEvent.wheel(screen.getByTestId('marbles-scene-container'), { deltaY: -60 })
     expect(screen.getByTestId('marbles-skatepark-arena')).toBeInTheDocument()
+
+    // 2-finger pinch-in also activates the skatepark arena
+    const container = screen.getByTestId('marbles-scene-container')
+    fireEvent.pointerDown(container, { pointerId: 1, clientX: 100, clientY: 200 })
+    fireEvent.pointerDown(container, { pointerId: 2, clientX: 300, clientY: 200 })
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 250, clientY: 200 })
+    expect(screen.getByTestId('marbles-skatepark-arena')).toBeInTheDocument()
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    fireEvent.pointerUp(window, { pointerId: 2 })
 
     const backBtn = screen.getByRole('button', { name: /return home/i })
     fireEvent.click(backBtn)
@@ -93,8 +102,8 @@ describe('MarblesPage Component', () => {
     expect(screen.queryByTestId('geometry-tuner')).not.toBeInTheDocument()
   })
 
-  it('starts Marble Mayhem after clicking any 3 marbles', () => {
-    window.location.hash = '#/marbles'
+  it('starts Marble Mayhem after clicking any 3 marbles and follows the 3rd marble in POV on release', () => {
+    window.location.hash = '#/marbles?random=false'
 
     render(
       <RouterProvider>
@@ -108,13 +117,27 @@ describe('MarblesPage Component', () => {
 
     const marble1 = screen.getByTestId('marbles-marble-marble-01')
     const marble2 = screen.getByTestId('marbles-marble-marble-02')
+    const marble3 = screen.getByTestId('marbles-marble-marble-03')
 
-    fireEvent.pointerDown(marble1)
-    fireEvent.pointerDown(marble1)
+    fireEvent.pointerDown(marble1, { clientX: 100, clientY: 200 })
+    fireEvent.pointerUp(window, { clientX: 100, clientY: 200 })
+    fireEvent.click(marble1)
+    fireEvent.pointerDown(marble2, { clientX: 140, clientY: 200 })
+    fireEvent.pointerUp(window, { clientX: 140, clientY: 200 })
+    fireEvent.click(marble2)
     expect(screen.queryByTestId('marbles-skatepark-arena')).not.toBeInTheDocument()
 
-    fireEvent.pointerDown(marble2)
+    // 3rd marble click triggers Mayhem on pointerDown and follows marble-03 on pointerUp even if click misses
+    fireEvent.pointerDown(marble3, { clientX: 180, clientY: 200 })
     expect(screen.getByTestId('marbles-skatepark-arena')).toBeInTheDocument()
+    fireEvent.pointerUp(window, { clientX: 180, clientY: 200 })
+    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-03')
+    expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
+
+    // Trailing click event from the same tap must not toggle bullet time
+    fireEvent.click(marble3, { clientX: 180, clientY: 200 })
+    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-03')
+    expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
   })
 
   it('renders GpuGlitchOverlay clipped to the sky above the mesh floor when glitch fires', () => {

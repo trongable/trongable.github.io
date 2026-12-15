@@ -15,7 +15,7 @@ export interface UseMarblesPinchGestureOptions {
 }
 
 /**
- * Detects 2-finger pinch-out / pinch-in on touchscreens and wheel zoom gestures
+ * Detects 2-finger pinch-in / pinch-out on touchscreens and wheel zoom gestures
  * on desktop/trackpads to toggle the zoomed skatepark arena view on `/marbles`.
  */
 export function useMarblesPinchGesture({

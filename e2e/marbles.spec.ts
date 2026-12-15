@@ -26,15 +26,15 @@ test.describe('Marbles Page (/marbles)', () => {
       expect(box!.height).toBeGreaterThan(200)
     }).toPass({ timeout: 5000 })
 
-    // Exercise pointer movement & skatepark wheel zoom (unpaused)
+    // Exercise pointer movement & skatepark wheel zoom (unpaused: pinch-in/scroll-down enters, pinch-out/scroll-up returns)
     await page.goto('/#/marbles')
     await expect(canvas).toBeVisible()
     const liveBox = await canvas.boundingBox()
     expect(liveBox).not.toBeNull()
     await page.mouse.move(liveBox!.x + liveBox!.width * 0.5, liveBox!.y + liveBox!.height * 0.55)
-    await page.mouse.wheel(0, -120)
-    await page.waitForTimeout(200)
     await page.mouse.wheel(0, 120)
+    await page.waitForTimeout(200)
+    await page.mouse.wheel(0, -120)
     await page.waitForTimeout(200)
 
     expect(errors).toEqual([])
