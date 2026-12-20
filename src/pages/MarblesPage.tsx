@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { useRouter } from '@/routes/Router'
+import { useSound } from '@/context/SoundContext'
 import { Tuner } from '@/features/tuner/Tuner'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import { MarblesSceneCanvas } from '@/features/marbles/scene/MarblesSceneCanvas'
@@ -24,6 +25,13 @@ export const MarblesPage: React.FC = () => {
   } = useScenePageShell({ queryParams })
 
   const state = useMarblesPageState(queryParams)
+  const { setIsToggleHidden } = useSound()
+  const isMachinimaActive = state.isPovActive && state.isMachinimaMode
+
+  useEffect(() => {
+    setIsToggleHidden(isMachinimaActive)
+    return () => setIsToggleHidden(false)
+  }, [isMachinimaActive, setIsToggleHidden])
 
   return (
     <main
@@ -72,6 +80,7 @@ export const MarblesPage: React.FC = () => {
           onSelectPovMarble={state.handleSelectPovMarble}
           onCyclePovMarble={state.handleCyclePovMarble}
           onExitPov={state.handleEscapePov}
+          onPinchExitPov={state.handleExitPov}
           onExitMachinima={state.handleExitMachinima}
           onPinchOut={state.handlePinchOut}
           onPinchIn={state.handlePinchIn}
@@ -84,10 +93,8 @@ export const MarblesPage: React.FC = () => {
         isPovActive={state.isPovActive}
         isBulletTime={state.isBulletTime}
         isMachinimaMode={state.isMachinimaMode}
-        focusedMarbleId={state.focusedMarbleId}
         onCyclePovMarble={state.handleCyclePovMarble}
         onEnterMachinima={() => state.setIsMachinimaMode(true)}
-        onExitPov={state.handleExitPov}
       />
 
       {/* Global Developer Tuner HUD (z-[60], hidden in Machinima mode) */}

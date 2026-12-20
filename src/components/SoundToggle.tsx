@@ -8,7 +8,7 @@ import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
  * Plays feedback only when sound is toggled on.
  */
 export const SoundToggle: React.FC = () => {
-  const { isMuted, toggleMute } = useSound()
+  const { isMuted, toggleMute, isToggleHidden } = useSound()
   const { play } = useWrappedButtonSounds('hi75-medium')
   const pendingUnmuteSoundRef = useRef(false)
 
@@ -23,6 +23,8 @@ export const SoundToggle: React.FC = () => {
     pendingUnmuteSoundRef.current = isMuted
     toggleMute()
   }
+
+  if (isToggleHidden) return null
 
   return (
     <button

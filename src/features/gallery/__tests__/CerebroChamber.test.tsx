@@ -8,8 +8,12 @@ vi.mock('button-sounds/react', () => ({
 }))
 
 import { useButtonSounds } from 'button-sounds/react'
-import { CerebroChamber } from '@/features/gallery/chamber/CerebroChamber'
-import { VIDEOS_DATA, GALLERY_DATA } from '@/features/gallery/data/galleryData'
+import {
+  CerebroChamber,
+  FILTER_PINCH_IN_MS,
+  FILTER_SOUND_SUPPRESS_MS,
+} from '@/features/gallery/chamber/CerebroChamber'
+import { VIDEOS_DATA, GALLERY_DATA, filterGalleryItems } from '@/features/gallery/data/galleryData'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { SoundProvider } from '@/context/SoundContext'
@@ -857,5 +861,192 @@ describe('CerebroChamber Component', () => {
       </ThemeProvider>
     )
     expect(storm.visible).toBe(false)
+  })
+
+  it('pulses pinch-in wall mode and then immediately pinches out when filterTransitionKey increments', () => {
+    vi.useFakeTimers()
+    const videoEditing = filterGalleryItems(GALLERY_DATA, 'video-editing')
+    const expectedWallStormRadius = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius + 0.4
+    const expectedFloatStormRadius = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius + 0.15
+
+    const { rerender } = render(
+      <ThemeProvider>
+        <CerebroChamber
+          items={GALLERY_DATA}
+          activeItem={null}
+          isGlitching={true}
+          filterTransitionKey={0}
+          onSelectItem={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+
+    // Trigger filter change to 7 video-editing items
+    rerender(
+      <ThemeProvider>
+        <CerebroChamber
+          items={videoEditing}
+          activeItem={null}
+          isGlitching={true}
+          filterTransitionKey={1}
+          onSelectItem={vi.fn()}
+        />
+      </ThemeProvider>
+    )
+
+    expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(7)
+    const wallCell = screen.getByTestId('cerebro-glitch-storm-cell-0') as unknown as THREE.Mesh
+    const wallPos = wallCell.geometry?.attributes?.position
+    if (wallPos && typeof wallPos.getX === 'function') {
+      expect(Math.hypot(wallPos.getX(0), wallPos.getY(0), wallPos.getZ(0))).toBeCloseTo(
+        expectedWallStormRadius,
+        2
+      )
+    }
+
+    // After pinch-in duration, chamber immediately pinches back out to floating sphere
+    act(() => {
+      vi.advanceTimersByTime(FILTER_PINCH_IN_MS + 10)
+    })
+
+    const floatCell = screen.getByTestId('cerebro-glitch-storm-cell-0') as unknown as THREE.Mesh
+    const floatPos = floatCell.geometry?.attributes?.position
+    if (floatPos && typeof floatPos.getX === 'function') {
+      expect(Math.hypot(floatPos.getX(0), floatPos.getY(0), floatPos.getZ(0))).toBeCloseTo(
+        expectedFloatStormRadius,
+        2
+      )
+    }
+
+    vi.useRealTimers()
+  })
+
+  it('skips pinch-in wall mode pulse when prefers-reduced-motion is enabled', () => {
+    const matchMediaMock = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+
+    try {
+      const videoEditing = filterGalleryItems(GALLERY_DATA, 'video-editing')
+      const expectedFloatStormRadius = DEFAULT_GALLERY_CHAMBER_PARAMS.sphereRadius + 0.15
+
+      const { rerender } = render(
+        <ThemeProvider>
+          <CerebroChamber
+            items={GALLERY_DATA}
+            activeItem={null}
+            isGlitching={true}
+            filterTransitionKey={0}
+            onSelectItem={vi.fn()}
+          />
+        </ThemeProvider>
+      )
+
+      rerender(
+        <ThemeProvider>
+          <CerebroChamber
+            items={videoEditing}
+            activeItem={null}
+            isGlitching={true}
+            filterTransitionKey={1}
+            onSelectItem={vi.fn()}
+          />
+        </ThemeProvider>
+      )
+
+      expect(screen.getAllByTestId(/^curved-video-panel-/)).toHaveLength(7)
+      const cell = screen.getByTestId('cerebro-glitch-storm-cell-0') as unknown as THREE.Mesh
+      const pos = cell.geometry?.attributes?.position
+      if (pos && typeof pos.getX === 'function') {
+        expect(Math.hypot(pos.getX(0), pos.getY(0), pos.getZ(0))).toBeCloseTo(
+          expectedFloatStormRadius,
+          2
+        )
+      }
+    } finally {
+      matchMediaMock.mockRestore()
+    }
+  })
+
+  it('suppresses reticle knob sounds during filter pinch-in/pinch-out and resumes after settling', () => {
+    vi.useFakeTimers()
+    resetHapticCooldown()
+    const knobSpy = vi.fn()
+    vi.mocked(useButtonSounds).mockImplementation((ref) => {
+      React.useEffect(() => {
+        const el = ref.current
+        if (!el) return
+        el.addEventListener('pointerdown', knobSpy)
+        return () => el.removeEventListener('pointerdown', knobSpy)
+      }, [ref])
+    })
+
+    try {
+      const videoEditing = filterGalleryItems(GALLERY_DATA, 'video-editing')
+      const { rerender } = render(
+        <SoundProvider>
+          <ThemeProvider>
+            <CerebroChamber
+              items={GALLERY_DATA}
+              activeItem={null}
+              filterTransitionKey={0}
+              onSelectItem={vi.fn()}
+            />
+          </ThemeProvider>
+        </SoundProvider>
+      )
+
+      // Initial render settles without playing sound
+      act(() => {
+        runFrames(2, 0.016)
+      })
+      knobSpy.mockClear()
+
+      // Trigger filter transition -> rapid hover changes during window must not play knob sounds
+      rerender(
+        <SoundProvider>
+          <ThemeProvider>
+            <CerebroChamber
+              items={videoEditing}
+              activeItem={null}
+              filterTransitionKey={1}
+              onSelectItem={vi.fn()}
+            />
+          </ThemeProvider>
+        </SoundProvider>
+      )
+
+      const firstPanelMesh = screen.getByTestId(`curved-video-mesh-${videoEditing[0].id}`)
+      const secondPanelMesh = screen.getByTestId(`curved-video-mesh-${videoEditing[1].id}`)
+
+      fireEvent.pointerOver(firstPanelMesh, { pointerType: 'mouse' })
+      act(() => {
+        vi.advanceTimersByTime(100)
+      })
+      fireEvent.pointerOver(secondPanelMesh, { pointerType: 'mouse' })
+      act(() => {
+        vi.advanceTimersByTime(FILTER_PINCH_IN_MS)
+      })
+      fireEvent.pointerOver(firstPanelMesh, { pointerType: 'mouse' })
+
+      expect(knobSpy).not.toHaveBeenCalled()
+
+      // After suppression window finishes, normal reticle sounds resume
+      act(() => {
+        vi.advanceTimersByTime(FILTER_SOUND_SUPPRESS_MS)
+      })
+      fireEvent.pointerOver(secondPanelMesh, { pointerType: 'mouse' })
+      expect(knobSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+      resetHapticCooldown()
+    }
   })
 })

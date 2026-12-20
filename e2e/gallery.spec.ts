@@ -390,4 +390,53 @@ test.describe('Gallery Page End-to-End Suite', () => {
     await overlay.getByRole('button', { name: 'Next item' }).click()
     await expect(overlay).toBeVisible()
   })
+
+  test('TC-13: Filter chips sit permanently at top-center, fuse with inline X clear, and avoid HUD overlap', async ({
+    page,
+  }) => {
+    await page.goto('/#/gallery')
+
+    const chips = page.locator('[data-testid="gallery-filter-chips"]')
+    const photoChip = page.locator('[data-testid="gallery-filter-photography"]')
+    const videoEditingChip = page.locator('[data-testid="gallery-filter-video-editing"]')
+    const clearBtn = page.locator('[data-testid="gallery-filter-clear"]')
+    const nav = page.getByRole('navigation', { name: 'Available Gallery Items' })
+
+    await expect(chips).toBeVisible()
+    await expect(chips).toHaveAttribute('data-fused', 'false')
+    await expect(nav.locator('button')).toHaveCount(60)
+
+    // Permanently positioned at top-center on initial load
+    const initialBox = (await chips.boundingBox())!
+    expect(initialBox.y).toBeLessThan(80)
+
+    const returnBtn = page.getByRole('button', { name: 'Return home' })
+    const returnBox = (await returnBtn.boundingBox())!
+    expect(initialBox.x).toBeGreaterThan(returnBox.x + returnBox.width)
+
+    // Filter to video editing -> chips fuse into active pill with inline X button
+    await videoEditingChip.click()
+    await expect(chips).toHaveAttribute('data-fused', 'true')
+    await expect(videoEditingChip).toHaveAttribute('aria-pressed', 'true')
+    await expect(clearBtn).toBeVisible()
+    await expect(nav.locator('button')).toHaveCount(7)
+
+    // Click inline X button -> un-fuses back to both chips and 60 items
+    await clearBtn.click()
+    await expect(chips).toHaveAttribute('data-fused', 'false')
+    await expect(clearBtn).not.toBeVisible()
+    await expect(nav.locator('button')).toHaveCount(60)
+
+    // Filter to photography -> 53 items
+    await photoChip.click()
+    await expect(photoChip).toHaveAttribute('aria-pressed', 'true')
+    await expect(nav.locator('button')).toHaveCount(53)
+
+    // Verify mobile top-center placement sits below top-6 nav row with no overlap
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.waitForTimeout(200)
+    const mobileChipsBox = (await chips.boundingBox())!
+    const mobileReturnBox = (await returnBtn.boundingBox())!
+    expect(mobileChipsBox.y).toBeGreaterThanOrEqual(mobileReturnBox.y + mobileReturnBox.height)
+  })
 })

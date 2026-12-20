@@ -4,6 +4,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react'
 import { MarblesPage } from '@/pages/MarblesPage'
 import { RouterProvider } from '@/routes/Router'
 import { ThemeProvider } from '@/context/ThemeContext'
+import { SoundProvider } from '@/context/SoundContext'
+import { SoundToggle } from '@/components/SoundToggle'
 import { TunerProvider } from '@/features/tuner/TunerContext'
 import { LocationWatcher } from '@/testUtils/pageTestUtils'
 
@@ -131,12 +133,15 @@ describe('MarblesPage Component', () => {
     fireEvent.pointerDown(marble3, { clientX: 180, clientY: 200 })
     expect(screen.getByTestId('marbles-skatepark-arena')).toBeInTheDocument()
     fireEvent.pointerUp(window, { clientX: 180, clientY: 200 })
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-03')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-03')
+    expect(screen.getByTestId('marbles-pov-hud')).toBeInTheDocument()
+    expect(screen.queryByText(/pov ·/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Exit 3rd person POV' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
 
     // Trailing click event from the same tap must not toggle bullet time
     fireEvent.click(marble3, { clientX: 180, clientY: 200 })
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-03')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-03')
     expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
   })
 
@@ -171,14 +176,18 @@ describe('MarblesPage Component', () => {
     }
   })
 
-  it('enters 3rd-person POV on marble click during mayhem mode, toggles bullet time on same marble, switches marbles, and exits', () => {
+  it('enters 3rd-person POV on marble click during mayhem mode, toggles bullet time on same marble, switches marbles, hides sound in machinima, and exits via pinch-in', () => {
+    vi.useFakeTimers()
     window.location.hash = '#/marbles?random=false'
 
     render(
       <React.StrictMode>
         <RouterProvider>
           <ThemeProvider>
-            <MarblesPage />
+            <SoundProvider>
+              <SoundToggle />
+              <MarblesPage />
+            </SoundProvider>
           </ThemeProvider>
         </RouterProvider>
       </React.StrictMode>
@@ -193,45 +202,59 @@ describe('MarblesPage Component', () => {
     fireEvent.pointerDown(marble2)
     expect(screen.getByTestId('marbles-skatepark-arena')).toBeInTheDocument()
     expect(screen.queryByTestId('marbles-pov-hud')).not.toBeInTheDocument()
+    expect(screen.getByTestId('sound-toggle-button')).toBeInTheDocument()
 
     // Tap marble 1 via pointerDown -> pointerUp during mayhem -> enters 3rd-person POV
     fireEvent.pointerDown(marble1, { clientX: 200, clientY: 200 })
     fireEvent.pointerUp(window, { clientX: 200, clientY: 200 })
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-01')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-01')
+    expect(screen.getByTestId('marbles-pov-hud')).toBeInTheDocument()
+    expect(screen.queryByText(/pov ·/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Exit 3rd person POV' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
 
-    // Click same marble 1 again under StrictMode -> activates bullet time (announced outside bottom bar)
+    // Click same marble 1 again under StrictMode -> activates bullet time (announced outside bottom bar, borderless vignette)
     fireEvent.pointerDown(marble1, { clientX: 200, clientY: 200 })
     fireEvent.pointerUp(window, { clientX: 200, clientY: 200 })
     const bulletBadge = screen.getByTestId('marbles-bullet-time-badge')
+    const bulletVignette = screen.getByTestId('marbles-bullet-time-vignette')
     expect(bulletBadge).toHaveTextContent('bullet time')
+    expect(bulletBadge).toHaveAttribute('data-state', 'entering')
+    expect(bulletVignette).toHaveAttribute('data-state', 'entering')
+    expect(bulletVignette.className).not.toContain('border-')
     expect(screen.getByTestId('marbles-pov-hud')).not.toContainElement(bulletBadge)
 
     // Click another marble 2 -> smoothly transitions POV to marble-02
     fireEvent.click(marble2)
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-02')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-02')
 
-    // Click marble 2 again -> toggles bullet time off
+    // Click marble 2 again -> toggles bullet time off with blow-out exit transition
     fireEvent.click(marble2)
+    expect(screen.getByTestId('marbles-bullet-time-vignette')).toHaveAttribute('data-state', 'exiting')
+    expect(screen.getByTestId('marbles-bullet-time-badge')).toHaveAttribute('data-state', 'exiting')
+    act(() => {
+      vi.advanceTimersByTime(360)
+    })
     expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('marbles-bullet-time-vignette')).not.toBeInTheDocument()
 
-    // Left/Right arrows inside POV pill cycle through marbles (including wrap-around to marble-46)
+    // Standalone bottom-left / bottom-right arrow buttons cycle through marbles (including wrap-around to marble-46)
     fireEvent.click(screen.getByRole('button', { name: 'Next marble POV' }))
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-03')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-03')
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous marble POV' }))
     fireEvent.click(screen.getByRole('button', { name: 'Previous marble POV' }))
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-01')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-01')
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous marble POV' }))
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-46')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-46')
 
     // Missing a marble / clicking empty canvas does NOT exit POV mode
     const canvas = screen.getByTestId('r3f-canvas')
     fireEvent.click(canvas)
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-46')
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-46')
 
-    // Machinima mode hides all button elements while allowing left/right side clicks to cycle marbles
+    // Machinima mode hides all button elements including the global SoundToggle while allowing left/right side clicks to cycle marbles
     // and marble clicks to toggle bullet time
     const sceneContainer = screen.getByTestId('marbles-scene-container')
     vi.spyOn(sceneContainer, 'getBoundingClientRect').mockReturnValue({
@@ -250,6 +273,7 @@ describe('MarblesPage Component', () => {
     expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-machinima', 'true')
     expect(screen.queryByTestId('marbles-pov-hud')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Return home' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sound-toggle-button')).not.toBeInTheDocument()
 
     // Left side click cycles to previous marble (marble-45)
     fireEvent.click(sceneContainer, { clientX: 100, clientY: 300 })
@@ -264,16 +288,22 @@ describe('MarblesPage Component', () => {
     fireEvent.click(marble46, { clientX: 500, clientY: 350 })
     expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-bullet-time', 'true')
     expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-46')
+    expect(screen.getByTestId('marbles-bullet-time-vignette')).toBeInTheDocument()
     expect(screen.queryByTestId('marbles-bullet-time-badge')).not.toBeInTheDocument()
 
-    // First Escape exits Machinima mode back to POV HUD; second Escape exits POV mode
+    // First Escape exits Machinima mode back to POV HUD and restores SoundToggle; second Escape exits POV mode
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByTestId('marbles-page')).not.toHaveAttribute('data-machinima')
-    expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-46')
+    expect(screen.getByTestId('sound-toggle-button')).toBeInTheDocument()
+    expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-46')
     expect(screen.getByTestId('marbles-bullet-time-badge')).toHaveTextContent('bullet time')
 
-    // Exit POV via Escape key
-    fireEvent.keyDown(window, { key: 'Escape' })
+    // Exit POV via 2-finger pinch-in gesture
+    fireEvent.pointerDown(sceneContainer, { pointerId: 10, clientX: 100, clientY: 200 })
+    fireEvent.pointerDown(sceneContainer, { pointerId: 11, clientX: 300, clientY: 200 })
+    fireEvent.pointerMove(window, { pointerId: 11, clientX: 200, clientY: 200 })
+    fireEvent.pointerUp(window, { pointerId: 10 })
+    fireEvent.pointerUp(window, { pointerId: 11 })
     expect(screen.queryByTestId('marbles-pov-hud')).not.toBeInTheDocument()
   })
 
@@ -297,17 +327,17 @@ describe('MarblesPage Component', () => {
       fireEvent.pointerDown(m2)
 
       fireEvent.click(screen.getByTestId('marbles-marble-marble-08'))
-      expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-08')
+      expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-08')
 
       fireEvent.click(screen.getByRole('button', { name: 'Next marble POV' }))
-      expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-09')
+      expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-09')
 
       fireEvent.click(screen.getByRole('button', { name: 'Next marble POV' }))
-      expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-10')
+      expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-10')
 
       fireEvent.click(screen.getByRole('button', { name: 'Previous marble POV' }))
       fireEvent.click(screen.getByRole('button', { name: 'Previous marble POV' }))
-      expect(screen.getByTestId('marbles-pov-hud')).toHaveTextContent('pov · marble-08')
+      expect(screen.getByTestId('marbles-page')).toHaveAttribute('data-focused-marble', 'marble-08')
     } finally {
       randSpy.mockRestore()
     }

@@ -6,11 +6,15 @@ export const SOUND_MUTED_STORAGE_KEY = 'trongngyn_sound_muted'
 export interface SoundContextValue {
   isMuted: boolean
   toggleMute: () => void
+  isToggleHidden: boolean
+  setIsToggleHidden: React.Dispatch<React.SetStateAction<boolean>>
 }
 
 const defaultSoundContextValue: SoundContextValue = {
   isMuted: false,
   toggleMute: () => {},
+  isToggleHidden: false,
+  setIsToggleHidden: () => {},
 }
 
 const SoundContext = createContext<SoundContextValue>(defaultSoundContextValue)
@@ -19,6 +23,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isMuted, setIsMutedState] = useState<boolean>(
     () => safeGetStorageItem(SOUND_MUTED_STORAGE_KEY) === 'true'
   )
+  const [isToggleHidden, setIsToggleHidden] = useState(false)
 
   const toggleMute = useCallback(() => {
     setIsMutedState((prev) => {
@@ -28,7 +33,10 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     })
   }, [])
 
-  const value = useMemo(() => ({ isMuted, toggleMute }), [isMuted, toggleMute])
+  const value = useMemo(
+    () => ({ isMuted, toggleMute, isToggleHidden, setIsToggleHidden }),
+    [isMuted, toggleMute, isToggleHidden]
+  )
 
   return (
     <SoundContext.Provider value={value}>

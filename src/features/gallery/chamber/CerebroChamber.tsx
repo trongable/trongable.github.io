@@ -17,6 +17,7 @@ import {
   computePanelSphericalAngles,
   computeSphericalPosition,
   computeWallSlots,
+  resolveChamberArcDegrees,
 } from '@/features/gallery/data/galleryData'
 import {
   GalleryChamberParams,
@@ -25,6 +26,10 @@ import {
 import { useTheme } from '@/context/ThemeContext'
 import { triggerSelectionHaptic } from '@/features/gallery/chamber/haptics'
 import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
+import { isReducedMotionEnabled } from '@/utils/mediaQueries'
+
+export const FILTER_PINCH_IN_MS = 420
+export const FILTER_SOUND_SUPPRESS_MS = FILTER_PINCH_IN_MS + 580
 
 export interface CerebroChamberProps {
   activeVideo?: GalleryItem | null
@@ -38,6 +43,7 @@ export interface CerebroChamberProps {
   isGlitching?: boolean
   glitchDuration?: number
   glitchImageRate?: number
+  filterTransitionKey?: number
   onSelectVideo?: (item: GalleryItem) => void
   onSelectItem?: (item: GalleryItem) => void
 }
@@ -48,12 +54,13 @@ function resolveItemSphericalAngles(
   item: GalleryItem,
   isWallMode: boolean,
   wallSlot: WallSlotSpec | undefined,
-  params: GalleryChamberParams
+  arcDegrees: number,
+  rowSeparation: number
 ): { azimuthDeg: number; elevationDeg: number } {
   if (isWallMode && wallSlot) {
     return { azimuthDeg: wallSlot.azimuthDeg, elevationDeg: wallSlot.elevationDeg }
   }
-  return computePanelSphericalAngles(item, params.arcDegrees, params.rowSeparation)
+  return computePanelSphericalAngles(item, arcDegrees, rowSeparation)
 }
 
 interface ChamberPanelLayerProps {
@@ -65,6 +72,7 @@ interface ChamberPanelLayerProps {
   isPaused: boolean
   isWallMode: boolean
   activeFocusId: string | null
+  effectiveArcDegrees: number
   params: GalleryChamberParams
   onHoverChange: (id: string, hovered: boolean) => void
   onSelect: (item: GalleryItem) => void
@@ -79,6 +87,7 @@ const ChamberPanelLayer: React.FC<ChamberPanelLayerProps> = ({
   isPaused,
   isWallMode,
   activeFocusId,
+  effectiveArcDegrees,
   params,
   onHoverChange,
   onSelect,
@@ -102,7 +111,7 @@ const ChamberPanelLayer: React.FC<ChamberPanelLayerProps> = ({
         thumbnailScale={params.thumbnailScale}
         transitSpeed={params.transitSpeed}
         sphereRadius={params.sphereRadius}
-        arcDegrees={params.arcDegrees}
+        arcDegrees={effectiveArcDegrees}
         rowSeparation={params.rowSeparation}
         isWallMode={isWallMode}
         wallSlot={wallSlots.primarySlots[idx]}
@@ -133,7 +142,7 @@ const ChamberPanelLayer: React.FC<ChamberPanelLayerProps> = ({
             thumbnailScale={params.thumbnailScale}
             transitSpeed={params.transitSpeed}
             sphereRadius={params.sphereRadius}
-            arcDegrees={params.arcDegrees}
+            arcDegrees={effectiveArcDegrees}
             rowSeparation={params.rowSeparation}
             isWallMode={true}
             wallSlot={slot}
@@ -156,6 +165,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   isGlitching = false,
   glitchDuration = 360,
   glitchImageRate = 1.0,
+  filterTransitionKey = 0,
   onSelectVideo,
   onSelectItem,
 }) => {
@@ -169,10 +179,10 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   const handleSelect = onSelectItem ?? onSelectVideo ?? NOOP_SELECT
   const containerRef = useRef<HTMLDivElement>(null)
   const [isWallMode, setIsWallMode] = useState(false)
-
-  const handlePinchZoomMode = useCallback((enterWallMode: boolean) => {
-    setIsWallMode(enterWallMode)
-  }, [])
+  const filterPinchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const filterSoundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isFilterTransitionRef = useRef(false)
+  const prevFilterKeyRef = useRef<number>(filterTransitionKey)
 
   const [centeredId, setCenteredId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -182,8 +192,70 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   const prevReticleIdRef = useRef<string | null>(null)
   const { play: playKnobSound } = useWrappedButtonSounds('hi75-knob', { volume: 0.25 })
 
+  const clearFilterPinchTimer = useCallback(() => {
+    if (filterPinchTimerRef.current !== null) {
+      clearTimeout(filterPinchTimerRef.current)
+      filterPinchTimerRef.current = null
+    }
+  }, [])
+
+  const clearFilterSoundTimer = useCallback(() => {
+    if (filterSoundTimerRef.current !== null) {
+      clearTimeout(filterSoundTimerRef.current)
+      filterSoundTimerRef.current = null
+    }
+  }, [])
+
+  const handlePinchZoomMode = useCallback(
+    (enterWallMode: boolean) => {
+      clearFilterPinchTimer()
+      setIsWallMode(enterWallMode)
+    },
+    [clearFilterPinchTimer]
+  )
+
+  useEffect(() => {
+    if (filterTransitionKey === prevFilterKeyRef.current) return
+    prevFilterKeyRef.current = filterTransitionKey
+    if (filterTransitionKey <= 0) return
+
+    clearFilterPinchTimer()
+    clearFilterSoundTimer()
+    hasSettledInitialReticleRef.current = false
+    setHoveredId(null)
+
+    if (isReducedMotionEnabled()) {
+      isFilterTransitionRef.current = false
+      setIsWallMode(false)
+      return
+    }
+
+    isFilterTransitionRef.current = true
+    setIsWallMode(true)
+    filterPinchTimerRef.current = setTimeout(() => {
+      filterPinchTimerRef.current = null
+      setIsWallMode(false)
+    }, FILTER_PINCH_IN_MS)
+    filterSoundTimerRef.current = setTimeout(() => {
+      filterSoundTimerRef.current = null
+      isFilterTransitionRef.current = false
+    }, FILTER_SOUND_SUPPRESS_MS)
+  }, [filterTransitionKey, clearFilterPinchTimer, clearFilterSoundTimer])
+
+  useEffect(
+    () => () => {
+      clearFilterPinchTimer()
+      clearFilterSoundTimer()
+    },
+    [clearFilterPinchTimer, clearFilterSoundTimer]
+  )
+
   useEffect(() => {
     if (isDimmed) return
+    if (isFilterTransitionRef.current) {
+      prevReticleIdRef.current = effectiveReticleId
+      return
+    }
     if (!hasSettledInitialReticleRef.current && hoveredId === null) {
       if (effectiveReticleId !== null) {
         hasSettledInitialReticleRef.current = true
@@ -220,15 +292,20 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
     onPinchZoomMode: handlePinchZoomMode,
   })
 
+  const effectiveArcDegrees = useMemo(
+    () => resolveChamberArcDegrees(items.length, params.arcDegrees),
+    [items.length, params.arcDegrees]
+  )
+
   const wallSlots = useMemo(
     () =>
       computeWallSlots(
         items,
         params.wallGridMode,
-        params.arcDegrees,
+        effectiveArcDegrees,
         params.rowSeparation
       ),
-    [items, params.wallGridMode, params.arcDegrees, params.rowSeparation]
+    [items, params.wallGridMode, effectiveArcDegrees, params.rowSeparation]
   )
 
   const panelDirections = useMemo<PanelDirectionEntry[]>(
@@ -238,14 +315,15 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
           item,
           isWallMode,
           wallSlots.primarySlots[idx],
-          params
+          effectiveArcDegrees,
+          params.rowSeparation
         )
         return {
           id: item.id,
           dir: computeSphericalPosition(1, azimuthDeg, elevationDeg),
         }
       }),
-    [items, isWallMode, wallSlots, params]
+    [items, isWallMode, wallSlots, effectiveArcDegrees, params.rowSeparation]
   )
 
   const selectedTarget = useMemo(() => {
@@ -256,10 +334,11 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
       currentSelected,
       isWallMode,
       wallSlot,
-      params
+      effectiveArcDegrees,
+      params.rowSeparation
     )
     return { id: currentSelected.id, azimuthDeg, elevationDeg }
-  }, [currentSelected, isWallMode, items, wallSlots, params])
+  }, [currentSelected, isWallMode, items, wallSlots, effectiveArcDegrees, params.rowSeparation])
 
   // Page visibility 0% GPU sleep management
   const [isTabVisible, setIsTabVisible] = useState(true)
@@ -308,6 +387,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
           activeKeysRef={activeKeysRef}
           panelDirections={panelDirections}
           selectedTarget={selectedTarget}
+          cameraResetNonce={filterTransitionKey}
           onCenteredItemChange={setCenteredId}
           params={params}
         />
@@ -329,6 +409,7 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
           isPaused={isPaused}
           isWallMode={isWallMode}
           activeFocusId={activeFocusId}
+          effectiveArcDegrees={effectiveArcDegrees}
           params={params}
           onHoverChange={handleHoverChange}
           onSelect={handleSelect}

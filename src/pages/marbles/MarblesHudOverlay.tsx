@@ -1,14 +1,15 @@
-import React from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { useTuner } from '@/features/tuner/TunerContext'
+
+const BULLET_TIME_EXIT_MS = 340
 
 export interface MarblesHudOverlayProps {
   isPovActive: boolean
   isBulletTime: boolean
   isMachinimaMode: boolean
-  focusedMarbleId?: string
   onCyclePovMarble: (delta: -1 | 1) => void
   onEnterMachinima: () => void
-  onExitPov: () => void
 }
 
 /**
@@ -18,72 +19,110 @@ export const MarblesHudOverlay: React.FC<MarblesHudOverlayProps> = ({
   isPovActive,
   isBulletTime,
   isMachinimaMode,
-  focusedMarbleId,
   onCyclePovMarble,
   onEnterMachinima,
-  onExitPov,
 }) => {
-  if (!isPovActive || isMachinimaMode) return null
+  const { isTunerVisible, isTerminalOpen } = useTuner()
+  const [renderBulletTime, setRenderBulletTime] = useState(isBulletTime && isPovActive)
+  const [isBulletTimeExiting, setIsBulletTimeExiting] = useState(false)
+
+  useEffect(() => {
+    if (!isPovActive) {
+      setRenderBulletTime(false)
+      setIsBulletTimeExiting(false)
+      return
+    }
+
+    if (isBulletTime) {
+      setRenderBulletTime(true)
+      setIsBulletTimeExiting(false)
+      return
+    }
+
+    if (!renderBulletTime) return
+
+    setIsBulletTimeExiting(true)
+    const timer = setTimeout(() => {
+      setRenderBulletTime(false)
+      setIsBulletTimeExiting(false)
+    }, BULLET_TIME_EXIT_MS)
+    return () => clearTimeout(timer)
+  }, [isBulletTime, isPovActive, renderBulletTime])
+
+  if (!isPovActive) return null
+
+  const bottomOffsetClass = isTunerVisible
+    ? isTerminalOpen
+      ? 'bottom-28 sm:bottom-[116px]'
+      : 'bottom-16 sm:bottom-[68px]'
+    : 'bottom-5 sm:bottom-6'
+
+  const navButtonClass =
+    'flex items-center justify-center px-3 py-1.5 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer backdrop-blur-md'
 
   return (
     <>
-      {isBulletTime && (
+      {renderBulletTime && (
         <>
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-30 border border-[var(--theme-highlight)]/25 shadow-[inset_0_0_72px_rgba(0,0,0,0.45)]"
+            data-testid="marbles-bullet-time-vignette"
+            data-state={isBulletTimeExiting ? 'exiting' : 'entering'}
+            className={`pointer-events-none fixed inset-0 z-30 bullet-vignette ${
+              isBulletTimeExiting ? 'bullet-vignette-exit' : 'bullet-vignette-enter'
+            }`}
           />
-          <div
-            data-testid="marbles-bullet-time-badge"
-            className="pointer-events-none fixed top-6 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded border border-[var(--theme-highlight)]/65 bg-[#14131a]/85 text-[var(--theme-highlight)] font-mono text-[11px] sm:text-xs tracking-widest lowercase backdrop-blur-md whitespace-nowrap"
-          >
-            bullet time
-          </div>
+          {!isMachinimaMode && (
+            <div className="pointer-events-none fixed top-6 left-1/2 -translate-x-1/2 z-40">
+              <div
+                data-testid="marbles-bullet-time-badge"
+                data-state={isBulletTimeExiting ? 'exiting' : 'entering'}
+                className={`w-fit px-4 py-2 rounded-lg border border-[var(--theme-primary)]/40 bg-[#0c0b10]/95 backdrop-blur-md font-mono text-xs text-[var(--theme-highlight)] tracking-widest lowercase text-center shadow-2xl whitespace-nowrap ${
+                  isBulletTimeExiting ? 'bullet-title-exit' : 'bullet-title-enter'
+                }`}
+              >
+                <span className={isBulletTimeExiting ? undefined : 'terminal-content-enter'}>
+                  bullet time
+                </span>
+              </div>
+            </div>
+          )}
         </>
       )}
 
-      <div
-        data-testid="marbles-pov-hud"
-        className="fixed bottom-5 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto z-40 flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2.5 font-mono text-[11px] sm:text-xs tracking-wider sm:tracking-widest lowercase text-[var(--theme-primary)] whitespace-nowrap"
-      >
-        <div className="flex items-center gap-0.5 sm:gap-1 px-1.5 py-1 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 backdrop-blur-md">
+      {!isMachinimaMode && (
+        <div
+          data-testid="marbles-pov-hud"
+          className={`pointer-events-none fixed inset-x-4 sm:inset-x-6 ${bottomOffsetClass} z-40 flex items-center justify-between font-mono text-[11px] sm:text-xs tracking-wider sm:tracking-widest lowercase text-[var(--theme-primary)] whitespace-nowrap transition-[bottom] duration-200 motion-reduce:transition-none`}
+        >
           <button
             type="button"
             onClick={() => onCyclePovMarble(-1)}
             aria-label="Previous marble POV"
-            className="p-0.5 rounded hover:bg-[var(--theme-primary)]/15 hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
+            className={`pointer-events-auto ${navButtonClass}`}
           >
-            <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-          <span className="px-1">pov · {focusedMarbleId ?? 'marble'}</span>
-          <button
-            type="button"
-            onClick={() => onCyclePovMarble(1)}
-            aria-label="Next marble POV"
-            className="p-0.5 rounded hover:bg-[var(--theme-primary)]/15 hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
-          >
-            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+
           <button
             type="button"
             onClick={onEnterMachinima}
             aria-label="Enter machinima mode"
-            className="px-2 sm:px-2.5 py-1 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer backdrop-blur-md"
+            className="pointer-events-auto px-3 py-1.5 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer backdrop-blur-md"
           >
             machinima
           </button>
+
           <button
             type="button"
-            onClick={onExitPov}
-            aria-label="Exit 3rd person POV"
-            className="px-2 sm:px-2.5 py-1 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer backdrop-blur-md"
+            onClick={() => onCyclePovMarble(1)}
+            aria-label="Next marble POV"
+            className={`pointer-events-auto ${navButtonClass}`}
           >
-            exit pov
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
-      </div>
+      )}
     </>
   )
 }

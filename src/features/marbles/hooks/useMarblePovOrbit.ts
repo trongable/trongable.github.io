@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { normalizeWheelDelta } from '@/utils/gestureUtils'
+import {
+  evaluatePinchRatio,
+  getTwoPointerDistance,
+  normalizeWheelDelta,
+} from '@/utils/gestureUtils'
 import { isInsideTunerOverlay } from '@/utils/domInteraction'
 import {
   MarblePovOrbitState,
@@ -14,17 +18,19 @@ export interface UseMarblePovOrbitOptions {
   isActive: boolean
   isPaused?: boolean
   onExitPov?: () => void
+  onPinchExitPov?: () => void
 }
 
 /**
  * Coordinates 360° horizontal orbit panning, two-finger touchpad wheel panning,
- * and rubber-banded vertical panning when in 3rd-person marble POV during Mayhem mode.
+ * rubber-banded vertical panning, and pinch-in exit when in 3rd-person marble POV.
  */
 export function useMarblePovOrbit({
   containerRef,
   isActive,
   isPaused = false,
   onExitPov,
+  onPinchExitPov,
 }: UseMarblePovOrbitOptions) {
   const orbitRef = useRef<MarblePovOrbitState>({
     yaw: 0,
@@ -41,9 +47,11 @@ export function useMarblePovOrbit({
   const isActiveRef = useRef(isActive)
   const isPausedRef = useRef(isPaused)
   const onExitPovRef = useRef(onExitPov)
+  const onPinchExitPovRef = useRef(onPinchExitPov)
   isActiveRef.current = isActive
   isPausedRef.current = isPaused
   onExitPovRef.current = onExitPov
+  onPinchExitPovRef.current = onPinchExitPov
 
   useEffect(() => {
     if (!isActive) {
@@ -61,8 +69,11 @@ export function useMarblePovOrbit({
     const container = containerRef.current
     if (!container) return
 
+    const activePointers = new Map<number, { x: number; y: number }>()
+    let pinchBaseDist: number | null = null
+    let pinchWheelAccum = 0
+    let pinchWheelTimer: ReturnType<typeof setTimeout> | null = null
     let activePointerId: number | null = null
-    let pointerCount = 0
     let startX = 0
     let startY = 0
     let lastX = 0
@@ -71,14 +82,21 @@ export function useMarblePovOrbit({
     let clearDragTimer: ReturnType<typeof setTimeout> | null = null
     let wheelIdleTimer: ReturnType<typeof setTimeout> | null = null
 
+    const triggerPinchExit = () => {
+      const exitHandler = onPinchExitPovRef.current ?? onExitPovRef.current
+      exitHandler?.()
+    }
+
     const handlePointerDown = (e: PointerEvent) => {
       if (!isActiveRef.current || isPausedRef.current) return
       if (e.pointerType === 'mouse' && e.button !== 0) return
 
-      pointerCount += 1
-      if (pointerCount >= 2) {
+      const pid = e.pointerId ?? 0
+      activePointers.set(pid, { x: e.clientX, y: e.clientY })
+      if (activePointers.size >= 2) {
         activePointerId = null
         orbitRef.current.isDragging = false
+        pinchBaseDist = getTwoPointerDistance(activePointers)
         return
       }
 
@@ -87,7 +105,7 @@ export function useMarblePovOrbit({
         clearDragTimer = null
       }
 
-      activePointerId = e.pointerId ?? 0
+      activePointerId = pid
       startX = e.clientX
       startY = e.clientY
       lastX = e.clientX
@@ -97,8 +115,29 @@ export function useMarblePovOrbit({
     }
 
     const handleWindowPointerMove = (e: PointerEvent) => {
-      if (!isActiveRef.current || isPausedRef.current) return
       const pid = e.pointerId ?? 0
+      const pt = activePointers.get(pid)
+      if (pt) {
+        pt.x = e.clientX
+        pt.y = e.clientY
+      }
+
+      if (!isActiveRef.current || isPausedRef.current) return
+
+      if (activePointers.size >= 2) {
+        const dist = getTwoPointerDistance(activePointers)
+        const pinchDir = evaluatePinchRatio(dist, pinchBaseDist)
+        if (pinchDir === 'in') {
+          pinchBaseDist = dist
+          triggerPinchExit()
+        } else if (pinchDir === 'out') {
+          pinchBaseDist = dist
+        } else if (!pinchBaseDist || pinchBaseDist <= 0) {
+          pinchBaseDist = dist
+        }
+        return
+      }
+
       if (activePointerId === null || activePointerId !== pid) return
 
       if (!movedPastThreshold) {
@@ -121,8 +160,11 @@ export function useMarblePovOrbit({
     }
 
     const handleWindowPointerUp = (e: PointerEvent) => {
-      pointerCount = Math.max(0, pointerCount - 1)
       const pid = e.pointerId ?? 0
+      activePointers.delete(pid)
+      if (activePointers.size < 2) {
+        pinchBaseDist = null
+      }
       if (activePointerId === null || activePointerId !== pid) return
 
       activePointerId = null
@@ -139,12 +181,33 @@ export function useMarblePovOrbit({
 
     const handleWheel = (e: WheelEvent) => {
       if (!isActiveRef.current || isPausedRef.current) return
-      if (e.ctrlKey) return
       if (isInsideTunerOverlay(e.target)) return
+
+      const vh = typeof window !== 'undefined' ? window.innerHeight || 800 : 800
+      if (e.ctrlKey) {
+        e.preventDefault()
+        const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, vh)
+        if (dy > 0) {
+          pinchWheelAccum += dy
+          if (pinchWheelAccum >= 35) {
+            pinchWheelAccum = 0
+            triggerPinchExit()
+          }
+        } else if (dy < 0) {
+          pinchWheelAccum = 0
+        }
+        if (pinchWheelTimer !== null) {
+          clearTimeout(pinchWheelTimer)
+        }
+        pinchWheelTimer = setTimeout(() => {
+          pinchWheelTimer = null
+          pinchWheelAccum = 0
+        }, 180)
+        return
+      }
 
       e.preventDefault()
 
-      const vh = typeof window !== 'undefined' ? window.innerHeight || 800 : 800
       const dx = normalizeWheelDelta(e.deltaX, e.deltaMode, vh)
       const dy = normalizeWheelDelta(e.deltaY, e.deltaMode, vh)
 
@@ -187,6 +250,7 @@ export function useMarblePovOrbit({
       window.removeEventListener('keydown', handleKeyDown)
       if (clearDragTimer !== null) clearTimeout(clearDragTimer)
       if (wheelIdleTimer !== null) clearTimeout(wheelIdleTimer)
+      if (pinchWheelTimer !== null) clearTimeout(pinchWheelTimer)
     }
   }, [containerRef])
 

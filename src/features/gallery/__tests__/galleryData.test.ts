@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import {
   VIDEOS_DATA,
   GALLERY_DATA,
+  filterGalleryItems,
+  resolveChamberArcDegrees,
   layoutGalleryTiers,
   randomizeGallery,
   computeSphericalPosition,
@@ -211,5 +213,76 @@ describe('galleryData module', () => {
     expect(all6.every((s) => [37.5, 22.5, 7.5, -7.5, -22.5, -37.5].includes(s.elevationDeg))).toBe(
       true
     )
+  })
+
+  it('partitions gallery items into video-editing (7 Halo + AMV) and photography (53 remaining)', () => {
+    const videoEditing = filterGalleryItems(GALLERY_DATA, 'video-editing')
+    const photography = filterGalleryItems(GALLERY_DATA, 'photography')
+    const unfiltered = filterGalleryItems(GALLERY_DATA, null)
+
+    expect(unfiltered).toHaveLength(60)
+    expect(videoEditing.map((i) => i.id)).toEqual([
+      'qopBymi9FYY',
+      'q_25b9zlUa0',
+      '5qR27jBSYaE',
+      '7ZCbvoHtwSY',
+      '_ZMbKpKUmsU',
+      'OPB3AVjlPyg',
+      'NXck93vKCpQ',
+    ])
+    expect(photography).toHaveLength(53)
+    expect(photography.filter((i) => i.type === 'photo')).toHaveLength(31)
+    expect(photography.filter((i) => i.type === 'video')).toHaveLength(22)
+  })
+
+  it('frames the 7 video-editing items in a tight doubly-symmetric 2-3-2 diamond around (0, 0)', () => {
+    const videoEditing = layoutGalleryTiers(filterGalleryItems(GALLERY_DATA, 'video-editing'))
+    const upper = videoEditing.filter((i) => i.tier === 'upper')
+    const middle = videoEditing.filter((i) => i.tier === 'middle')
+    const lower = videoEditing.filter((i) => i.tier === 'lower')
+
+    expect(upper).toHaveLength(2)
+    expect(middle).toHaveLength(3)
+    expect(lower).toHaveLength(2)
+
+    expect(upper.map((i) => i.azimuthDeg)).toEqual([-10.25, 10.25])
+    expect(middle.map((i) => i.azimuthDeg)).toEqual([-20.5, 0, 20.5])
+    expect(lower.map((i) => i.azimuthDeg)).toEqual([-10.25, 10.25])
+    expect(videoEditing.every((i) => Math.abs(i.azimuthDeg) <= 20.5)).toBe(true)
+    expect(videoEditing.every((i) => Math.abs(i.elevationDeg) <= 14)).toBe(true)
+
+    const smallWall = computeWallSlots(videoEditing, '5x12', 76, 1.55)
+    expect(smallWall.primarySlots).toHaveLength(7)
+    expect(smallWall.overflowSlots).toHaveLength(0)
+    expect(smallWall.primarySlots.every((s) => [15, 0, -15].includes(s.elevationDeg))).toBe(true)
+    expect(smallWall.primarySlots.filter((s) => s.elevationDeg === 15).map((s) => s.azimuthDeg)).toEqual([
+      -15,
+      15,
+    ])
+    expect(smallWall.primarySlots.filter((s) => s.elevationDeg === 0).map((s) => s.azimuthDeg)).toEqual([
+      -30,
+      0,
+      30,
+    ])
+    expect(smallWall.primarySlots.filter((s) => s.elevationDeg === -15).map((s) => s.azimuthDeg)).toEqual([
+      -15,
+      15,
+    ])
+  })
+
+  it('distributes the 53 photography items symmetrically across 5 tiers (11-10-11-10-11) and symmetric wall rows', () => {
+    const photography = layoutGalleryTiers(filterGalleryItems(GALLERY_DATA, 'photography'))
+    expect(photography.filter((i) => i.tier === 'upper')).toHaveLength(11)
+    expect(photography.filter((i) => i.tier === 'upper-mid')).toHaveLength(10)
+    expect(photography.filter((i) => i.tier === 'middle')).toHaveLength(11)
+    expect(photography.filter((i) => i.tier === 'lower-mid')).toHaveLength(10)
+    expect(photography.filter((i) => i.tier === 'lower')).toHaveLength(11)
+
+    const photoWall = computeWallSlots(photography, '5x12', 360, 1.55)
+    const countsByRow = [0, 1, 2, 3, 4].map(
+      (r) => photoWall.primarySlots.filter((s) => s.row === r).length
+    )
+    expect(countsByRow).toEqual([10, 11, 11, 11, 10])
+    expect(resolveChamberArcDegrees(GALLERY_DATA.length, 360)).toBe(360)
   })
 })

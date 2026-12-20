@@ -1,9 +1,11 @@
 export type MediaKind = 'video' | 'photo'
+export type GalleryCategory = 'photography' | 'video-editing'
 export type TierKind = 'upper' | 'upper-mid' | 'middle' | 'lower-mid' | 'lower'
 
 export interface GalleryItem {
   id: string
   type: MediaKind
+  category: GalleryCategory
   title: string
   author: string
   imageUrl: string
@@ -15,6 +17,8 @@ export interface GalleryItem {
   azimuthDeg: number
   elevationDeg: number
   tier: TierKind
+  tierFactor?: number
+  rowAzimuthDeg?: number
   index: number
   indexInTier: number
   totalInTier: number
@@ -22,7 +26,9 @@ export interface GalleryItem {
 
 export const CEREBRO_RADIUS = 5.5
 
-export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumbnailUrl'>> = [
+export const RAW_GALLERY_DATA: Array<
+  Omit<GalleryItem, 'thumbnailUrl' | 'hqThumbnailUrl' | 'category'> & { category?: GalleryCategory }
+> = [
   // ==========================================
   // ROW 1: UPPER TIER
   // ==========================================
@@ -59,6 +65,7 @@ export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumb
   {
     id: 'qopBymi9FYY',
     type: 'video',
+    category: 'video-editing',
     youtubeId: 'qopBymi9FYY',
     title: 'attack on titan: get ready for this amv',
     author: 'Lil Onionette',
@@ -120,6 +127,7 @@ export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumb
   {
     id: 'q_25b9zlUa0',
     type: 'video',
+    category: 'video-editing',
     youtubeId: 'q_25b9zlUa0',
     title: 'halo 3/reach :: bells and whistles minitage',
     author: 'trongzor',
@@ -200,6 +208,7 @@ export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumb
   {
     id: '5qR27jBSYaE',
     type: 'video',
+    category: 'video-editing',
     youtubeId: '5qR27jBSYaE',
     title: 'halo 3 :: aspirations trailer',
     author: 'trongzor',
@@ -246,6 +255,7 @@ export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumb
   {
     id: '7ZCbvoHtwSY',
     type: 'video',
+    category: 'video-editing',
     youtubeId: '7ZCbvoHtwSY',
     title: 'halo 3 :: h3m1',
     author: 'trongzor',
@@ -292,6 +302,7 @@ export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumb
   {
     id: '_ZMbKpKUmsU',
     type: 'video',
+    category: 'video-editing',
     youtubeId: '_ZMbKpKUmsU',
     title: 'halo 3 :: betatage',
     author: 'trongzor',
@@ -387,6 +398,7 @@ export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumb
   {
     id: 'OPB3AVjlPyg',
     type: 'video',
+    category: 'video-editing',
     youtubeId: 'OPB3AVjlPyg',
     title: 'halo 4 :: highlights',
     author: 'Trong Nguyen',
@@ -448,6 +460,7 @@ export const RAW_GALLERY_DATA: Array<Omit<GalleryItem, 'thumbnailUrl' | 'hqThumb
   {
     id: 'NXck93vKCpQ',
     type: 'video',
+    category: 'video-editing',
     youtubeId: 'NXck93vKCpQ',
     title: 'ffa #5 - round 1, heat 1 (trongavitus pov)',
     author: 'DCHaloLANs',

@@ -6,6 +6,7 @@ import { Tuner } from '@/features/tuner/Tuner'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
 import { useGalleryPageState } from '@/pages/gallery/useGalleryPageState'
+import { GalleryFilterChips } from '@/pages/gallery/GalleryFilterChips'
 
 export const GalleryPage: React.FC = () => {
   const { navigate, queryParams } = useRouter()
@@ -33,6 +34,14 @@ export const GalleryPage: React.FC = () => {
       {/* Minimalist Return Home Link matching other shell pages */}
       <ReturnHomeButton onClick={() => navigate('/?expanded=true')} />
 
+      {/* Category Filter Pills (permanent top-center, fuse into active pill with × clear) */}
+      <GalleryFilterChips
+        activeCategory={state.activeCategory}
+        isHidden={Boolean(state.selectedItem || state.activeItem)}
+        onSelectCategory={state.handleSelectCategory}
+        onClearCategory={state.handleClearCategory}
+      />
+
       {/* 3D Spherical Chamber */}
       <div className="flex-1 w-full h-full">
         <CerebroChamber
@@ -45,6 +54,7 @@ export const GalleryPage: React.FC = () => {
           isGlitching={isGlitching}
           glitchDuration={glitchDuration}
           glitchImageRate={glitchImageRate}
+          filterTransitionKey={state.filterTransitionKey}
           onSelectItem={state.handleSelectItem}
         />
       </div>

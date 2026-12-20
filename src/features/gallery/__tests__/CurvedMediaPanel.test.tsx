@@ -190,6 +190,7 @@ describe('CurvedMediaPanel Component', () => {
     const mockPhoto: GalleryItem = {
       id: 'photo-chipmunk',
       type: 'photo',
+      category: 'photography',
       title: 'zion national park',
       author: 'Trong Nguyen',
       imageUrl: '/images/gallery/chipmunk-zion.jpg',

@@ -34,6 +34,7 @@ export interface MarblesSceneCanvasProps {
   onSelectPovMarble?: (idx: number) => void
   onCyclePovMarble?: (delta: -1 | 1) => void
   onExitPov?: () => void
+  onPinchExitPov?: () => void
   onExitMachinima?: () => void
   onPinchOut?: () => void
   onPinchIn?: () => void
@@ -73,6 +74,7 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
   onSelectPovMarble,
   onCyclePovMarble,
   onExitPov,
+  onPinchExitPov,
   onExitMachinima,
   onPinchOut,
   onPinchIn,
@@ -90,6 +92,7 @@ export const MarblesSceneCanvas: React.FC<MarblesSceneCanvasProps> = ({
     isActive: isPovActive,
     isPaused,
     onExitPov,
+    onPinchExitPov,
   })
 
   useMarblesPinchGesture({

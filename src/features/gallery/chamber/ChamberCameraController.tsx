@@ -18,6 +18,7 @@ interface ChamberCameraControllerProps {
   activeKeysRef: React.MutableRefObject<{ left: boolean; right: boolean; up: boolean; down: boolean }>
   panelDirections: PanelDirectionEntry[]
   selectedTarget: { id: string; azimuthDeg: number; elevationDeg: number } | null
+  cameraResetNonce?: number
   onCenteredItemChange: (id: string | null) => void
   params: GalleryChamberParams
 }
@@ -43,6 +44,7 @@ export const ChamberCameraController: React.FC<ChamberCameraControllerProps> = (
   activeKeysRef,
   panelDirections,
   selectedTarget,
+  cameraResetNonce = 0,
   onCenteredItemChange,
   params,
 }) => {
@@ -56,6 +58,22 @@ export const ChamberCameraController: React.FC<ChamberCameraControllerProps> = (
   const velocityPitch = useRef<number>(0)
   const lastCenteredIdRef = useRef<string | null>(null)
   const prevSelectedIdRef = useRef<string | null>(null)
+  const prevResetNonceRef = useRef<number>(cameraResetNonce)
+
+  // Smoothly reset camera gaze to front center (0, 0) via shortest angular path on filter changes
+  useEffect(() => {
+    if (cameraResetNonce === prevResetNonceRef.current) return
+    prevResetNonceRef.current = cameraResetNonce
+    if (cameraResetNonce <= 0) return
+
+    const twoPi = Math.PI * 2
+    currentYaw.current = ((((currentYaw.current % twoPi) + Math.PI * 3) % twoPi) - Math.PI)
+    targetYaw.current = 0
+    targetPitch.current = 0
+    velocityYaw.current = 0
+    velocityPitch.current = 0
+    lastCenteredIdRef.current = null
+  }, [cameraResetNonce])
 
   // Steer camera yaw/pitch toward newly active panel when cycling Prev/Next inside TheaterOverlay
   useEffect(() => {

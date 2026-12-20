@@ -40,10 +40,17 @@ export function useMarblesPinchGesture({
   isDisabledRef.current = isDisabled
 
   useEffect(() => {
+    activePointersRef.current.clear()
+    pinchBaseDistRef.current = null
+    wheelAccumRef.current = 0
+  }, [isDisabled])
+
+  useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
     const handlePointerDown = (e: PointerEvent) => {
+      if (isDisabledRef.current) return
       activePointersRef.current.set(e.pointerId ?? 0, { x: e.clientX, y: e.clientY })
       if (activePointersRef.current.size >= 2) {
         pinchBaseDistRef.current = getTwoPointerDistance(activePointersRef.current)

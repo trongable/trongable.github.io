@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  GalleryCategory,
   GalleryItem,
   GALLERY_DATA,
+  filterGalleryItems,
   layoutGalleryTiers,
   randomizeGallery,
+  resolveChamberArcDegrees,
 } from '@/features/gallery/data/galleryData'
 import {
   GalleryChamberParams,
@@ -29,26 +32,29 @@ export function useGalleryPageState(queryParams: Record<string, string>) {
     return randomizeGallery(GALLERY_DATA)
   })
 
+  const [activeCategory, setActiveCategory] = useState<GalleryCategory | null>(null)
+  const [filterTransitionKey, setFilterTransitionKey] = useState<number>(0)
   const [selectedItem, setSelectedItem] = useState<GalleryItem | null>(null)
   const [activeItem, setActiveItem] = useState<GalleryItem | null>(null)
   const [galleryParams, handleGalleryParamChange, handleResetGalleryParams] =
     useTunerParamState<GalleryChamberParams>(DEFAULT_GALLERY_CHAMBER_PARAMS)
 
-  const galleryItems = useMemo(
-    () =>
-      layoutGalleryTiers(
-        baseGalleryItems,
-        galleryParams.arcDegrees,
-        galleryParams.sphereRadius,
-        galleryParams.rowSeparation
-      ),
-    [
-      baseGalleryItems,
-      galleryParams.arcDegrees,
+  const galleryItems = useMemo(() => {
+    const filtered = filterGalleryItems(baseGalleryItems, activeCategory)
+    const effectiveArc = resolveChamberArcDegrees(filtered.length, galleryParams.arcDegrees)
+    return layoutGalleryTiers(
+      filtered,
+      effectiveArc,
       galleryParams.sphereRadius,
-      galleryParams.rowSeparation,
-    ]
-  )
+      galleryParams.rowSeparation
+    )
+  }, [
+    baseGalleryItems,
+    activeCategory,
+    galleryParams.arcDegrees,
+    galleryParams.sphereRadius,
+    galleryParams.rowSeparation,
+  ])
   const transitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -99,14 +105,28 @@ export function useGalleryPageState(queryParams: Record<string, string>) {
     setSelectedItem(null)
   }, [])
 
+  const handleSelectCategory = useCallback((category: GalleryCategory) => {
+    setActiveCategory((prev) => (prev === category ? null : category))
+    setFilterTransitionKey((prev) => prev + 1)
+  }, [])
+
+  const handleClearCategory = useCallback(() => {
+    setActiveCategory(null)
+    setFilterTransitionKey((prev) => prev + 1)
+  }, [])
+
   return {
     galleryItems,
     galleryParams,
+    activeCategory,
+    filterTransitionKey,
     selectedItem,
     activeItem,
     handleSelectItem,
     handleSelectTheaterItem,
     handleCloseTheater,
+    handleSelectCategory,
+    handleClearCategory,
     handleGalleryParamChange,
     handleResetGalleryParams,
   }

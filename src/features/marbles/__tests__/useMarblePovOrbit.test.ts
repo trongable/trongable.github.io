@@ -35,4 +35,39 @@ describe('useMarblePovOrbit', () => {
     })
     expect(latestOrbit!.current.isWheelPanning).toBe(false)
   })
+
+  it('calls onPinchExitPov on 2-finger touch pinch-in and ctrl+wheel pinch-in without exiting on pinch-out', () => {
+    const onExitPov = vi.fn()
+    const onPinchExitPov = vi.fn()
+
+    const Harness: React.FC = () => {
+      const ref = React.useRef<HTMLDivElement>(null)
+      useMarblePovOrbit({ containerRef: ref, isActive: true, onExitPov, onPinchExitPov })
+      return React.createElement('div', { ref, 'data-testid': 'pov-orbit-surface' })
+    }
+
+    const { getByTestId } = render(React.createElement(Harness))
+    const surface = getByTestId('pov-orbit-surface')
+
+    // 2-finger pinch-out should not exit
+    fireEvent.pointerDown(surface, { pointerId: 1, clientX: 100, clientY: 200 })
+    fireEvent.pointerDown(surface, { pointerId: 2, clientX: 200, clientY: 200 })
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 320, clientY: 200 })
+    expect(onPinchExitPov).not.toHaveBeenCalled()
+
+    // 2-finger pinch-in should exit
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 180, clientY: 200 })
+    expect(onPinchExitPov).toHaveBeenCalledTimes(1)
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    fireEvent.pointerUp(window, { pointerId: 2 })
+
+    // ctrl+wheel pinch-out should not exit
+    fireEvent.wheel(surface, { ctrlKey: true, deltaY: -60 })
+    expect(onPinchExitPov).toHaveBeenCalledTimes(1)
+
+    // ctrl+wheel pinch-in should exit
+    fireEvent.wheel(surface, { ctrlKey: true, deltaY: 60 })
+    expect(onPinchExitPov).toHaveBeenCalledTimes(2)
+    expect(onExitPov).not.toHaveBeenCalled()
+  })
 })

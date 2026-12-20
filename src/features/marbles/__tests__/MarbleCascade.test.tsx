@@ -250,4 +250,37 @@ describe('MarbleCascade Component', () => {
     unmount()
     texDisposeSpies.forEach((spy) => expect(spy).toHaveBeenCalledTimes(1))
   })
+
+  it('disables accelerometer tilt and shake listeners while mayhemMode is active', () => {
+    const addSpy = vi.spyOn(window, 'addEventListener')
+    const removeSpy = vi.spyOn(window, 'removeEventListener')
+
+    const { rerender, unmount } = render(
+      <MarbleCascade
+        theme={TEST_THEME}
+        specs={sampleSpecs}
+        isPaused={false}
+        isGlitching={false}
+        mayhemMode={false}
+      />
+    )
+
+    expect(addSpy).toHaveBeenCalledWith('deviceorientation', expect.any(Function))
+    expect(addSpy).toHaveBeenCalledWith('devicemotion', expect.any(Function))
+    removeSpy.mockClear()
+
+    rerender(
+      <MarbleCascade
+        theme={TEST_THEME}
+        specs={sampleSpecs}
+        isPaused={false}
+        isGlitching={false}
+        mayhemMode={true}
+      />
+    )
+
+    expect(removeSpy).toHaveBeenCalledWith('deviceorientation', expect.any(Function))
+    expect(removeSpy).toHaveBeenCalledWith('devicemotion', expect.any(Function))
+    unmount()
+  })
 })
