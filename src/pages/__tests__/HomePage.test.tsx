@@ -611,10 +611,11 @@ describe('HomePage Component', () => {
     const srNav = screen.getByRole('navigation', { name: 'Direct Destinations' })
     const aboutBtn = screen.getByRole('button', { name: 'about' })
     const marblesBtn = screen.getByRole('button', { name: 'marbles' })
-    const moreBtn = screen.getByRole('button', { name: 'more' })
+    const galleryBtn = screen.getByRole('button', { name: 'gallery' })
     const angelBtn = screen.getByRole('button', { name: 'angel' })
 
     expect(srNav).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'more' })).not.toBeInTheDocument()
 
     fireEvent.click(aboutBtn)
     expect(window.location.hash).toBe('#/about')
@@ -622,8 +623,8 @@ describe('HomePage Component', () => {
     fireEvent.click(marblesBtn)
     expect(window.location.hash).toBe('#/marbles')
 
-    fireEvent.click(moreBtn)
-    expect(window.location.hash).toBe('#/more')
+    fireEvent.click(galleryBtn)
+    expect(window.location.hash).toBe('#/gallery')
 
     fireEvent.click(angelBtn)
     expect(window.location.hash).toBe('#/angel')

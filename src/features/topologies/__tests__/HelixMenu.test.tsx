@@ -29,7 +29,7 @@ describe('HelixMenu Component', () => {
 
       // Then: navigation labels are rendered
       expect(screen.getByText('about')).toBeInTheDocument()
-      expect(screen.getByText('more')).toBeInTheDocument()
+      expect(screen.getByText('gallery')).toBeInTheDocument()
       expect(screen.getByText('dchc')).toBeInTheDocument()
     })
 
@@ -144,8 +144,8 @@ describe('HelixMenu Component', () => {
       )
 
       // When: hovering over a badge
-      const moreText = screen.getByText('more')
-      const hoverTarget = moreText.parentElement?.querySelector('mesh') || moreText
+      const galleryText = screen.getByText('gallery')
+      const hoverTarget = galleryText.parentElement?.querySelector('mesh') || galleryText
       fireEvent.mouseEnter(hoverTarget)
 
       // And stepping frames with hover active
@@ -154,7 +154,7 @@ describe('HelixMenu Component', () => {
       })
 
       // Then: speed is reduced gracefully
-      expect(moreText).toBeInTheDocument()
+      expect(galleryText).toBeInTheDocument()
 
       // When: hover leaves
       fireEvent.mouseLeave(hoverTarget)
@@ -162,7 +162,7 @@ describe('HelixMenu Component', () => {
         runFrames(10, 0.016)
       })
 
-      expect(moreText).toBeInTheDocument()
+      expect(galleryText).toBeInTheDocument()
     })
   })
 })

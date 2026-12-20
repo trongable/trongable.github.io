@@ -18,7 +18,6 @@ export const MENU_ITEMS: MenuItemConfig[] = [
   { label: 'about', path: '/about' },
   { label: 'marbles', path: '/marbles', kind: 'marble' },
   { label: 'gallery', path: '/gallery' },
-  { label: 'more', path: '/more' },
   { label: 'angel', path: '/angel', imageUrl: '/images/angel.png' },
   {
     label: 'dchc',

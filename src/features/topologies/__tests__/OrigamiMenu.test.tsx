@@ -148,8 +148,8 @@ describe('OrigamiMenu Component', () => {
       )
 
       // When: hovering over a badge
-      const moreText = screen.getByText('more')
-      const hoverTarget = moreText.parentElement?.querySelector('mesh') || moreText
+      const galleryText = screen.getByText('gallery')
+      const hoverTarget = galleryText.parentElement?.querySelector('mesh') || galleryText
       fireEvent.mouseEnter(hoverTarget)
 
       // And stepping frames with hover active
@@ -158,7 +158,7 @@ describe('OrigamiMenu Component', () => {
       })
 
       // Then: tumble slows down gracefully
-      expect(moreText).toBeInTheDocument()
+      expect(galleryText).toBeInTheDocument()
 
       // When: hover leaves
       fireEvent.mouseLeave(hoverTarget)
@@ -166,7 +166,7 @@ describe('OrigamiMenu Component', () => {
         runFrames(10, 0.016)
       })
 
-      expect(moreText).toBeInTheDocument()
+      expect(galleryText).toBeInTheDocument()
     })
   })
 })

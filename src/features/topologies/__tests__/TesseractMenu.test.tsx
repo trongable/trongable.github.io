@@ -167,8 +167,8 @@ describe('TesseractMenu Component', () => {
       )
 
       // When: hovering over a badge
-      const moreText = screen.getByText('more')
-      const hoverTarget = moreText.parentElement?.querySelector('mesh') || moreText
+      const galleryText = screen.getByText('gallery')
+      const hoverTarget = galleryText.parentElement?.querySelector('mesh') || galleryText
       fireEvent.mouseEnter(hoverTarget)
 
       // And stepping frames with hover active
@@ -177,7 +177,7 @@ describe('TesseractMenu Component', () => {
       })
 
       // Then: hover state is active
-      expect(moreText).toBeInTheDocument()
+      expect(galleryText).toBeInTheDocument()
 
       // When: hover leaves
       fireEvent.mouseLeave(hoverTarget)
@@ -185,7 +185,7 @@ describe('TesseractMenu Component', () => {
         runFrames(10, 0.016)
       })
 
-      expect(moreText).toBeInTheDocument()
+      expect(galleryText).toBeInTheDocument()
     })
 
     it('should pass vertex index and cell tags to badges when showDistance is true', () => {
@@ -204,11 +204,10 @@ describe('TesseractMenu Component', () => {
 
       // Then: distance badges render with respective 4D vertex tags
       const distanceBadges = screen.getAllByTestId('distance-badge')
-      expect(distanceBadges.length).toBe(6)
+      expect(distanceBadges.length).toBe(5)
 
       const badgeTexts = distanceBadges.map((badge) => badge.textContent)
       expect(badgeTexts.some((txt) => txt?.includes('[V13 outer]'))).toBe(true)
-      expect(badgeTexts.some((txt) => txt?.includes('[V3 inner]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V7 inner]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V10 outer]'))).toBe(true)
       expect(badgeTexts.some((txt) => txt?.includes('[V0 inner]'))).toBe(true)
