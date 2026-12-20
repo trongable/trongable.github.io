@@ -6,18 +6,18 @@ import {
 } from '@/features/gallery/data/galleryTunerConfig'
 
 export const CHAMBER_FOV_DEG = 46
+export const DEFAULT_SLOTS_PER_TIER = 15
 
 /**
- * Narrows the horizontal wrap arc for small filtered subsets (< 16 items) so
- * panels remain comfortably framed in front of the camera instead of spreading
- * out of view around a full 360° sphere.
+ * Preserves the configured horizontal wrap arc for all views (including small
+ * filtered subsets) so panels keep the default chamber spacing and leave
+ * unoccupied space blank instead of bunching together.
  */
 export function resolveChamberArcDegrees(
-  itemCount: number,
+  _itemCount: number,
   configuredArcDegrees: number
 ): number {
-  if (itemCount <= 0 || itemCount >= 16) return configuredArcDegrees
-  return Math.min(configuredArcDegrees, Math.max(60, Math.ceil(itemCount / 4) * 38))
+  return configuredArcDegrees
 }
 
 /**
@@ -51,21 +51,22 @@ function computeTierElevationDeg(tierFactor: number, rowSeparation: number): num
 }
 
 /**
- * Computes panel azimuth in degrees for a slot within a tier.
- * When arcDegrees >= 360, distributes panels evenly around a closed 360° ring
- * so the first and last panels never overlap at the ±180° seam.
+ * Computes panel azimuth in degrees for a slot within a tier using the default
+ * reference slot capacity (`15` slots per tier -> `24°` at `360°`). Partial rows
+ * stay centered around `0°` at the exact default angular step, leaving the rest
+ * of the arc blank.
  */
 export function computePanelAzimuthDeg(
   indexInTier: number,
   totalInTier: number,
-  arcDegrees: number
+  arcDegrees: number,
+  referenceSlotsPerTier: number = DEFAULT_SLOTS_PER_TIER
 ): number {
   if (totalInTier <= 1) return 0
-  if (arcDegrees >= 360) {
-    return -180 + ((indexInTier + 0.5) / totalInTier) * 360
-  }
-  const stepRatio = Math.max(0, Math.min(1, indexInTier / (totalInTier - 1)))
-  return -arcDegrees / 2 + stepRatio * arcDegrees
+  const slotCapacity = Math.max(totalInTier, referenceSlotsPerTier)
+  const slotStepDeg =
+    arcDegrees >= 360 ? 360 / slotCapacity : arcDegrees / (slotCapacity - 1)
+  return (indexInTier - (totalInTier - 1) / 2) * slotStepDeg
 }
 
 /**
@@ -113,70 +114,23 @@ interface TierSpec {
   name: TierKind
   factor: number
   count: number
-  azimuthStepDeg?: number
 }
 
-const COMPACT_VIDEO_AZIMUTH_STEP_DEG = 20.5
-
 /**
- * Builds doubly-symmetric tier specifications (top-bottom mirror counts and
- * centered horizontal rows) for any gallery size:
- * - n = 7  -> 2-3-2 diamond (tight, fully framed inside 16:9 viewport)
- * - n = 53 -> 11-10-11-10-11 (5-tier symmetric photography chamber)
- * - n = 60 -> 15-15-15-15 (4-tier symmetric default chamber)
+ * Builds tier specifications using the default 4-tier vertical spacing
+ * (`+1.5, +0.5, -0.5, -1.5`) for every gallery view:
+ * - n <= 15 (e.g. video editing 7) -> fills inner two rows first (`0-4-3-0`)
+ *   so everything sits comfortably in front of `(0°, 0°)` at default spacing.
+ * - n > 15  (e.g. photography 53 -> 13-14-13-13, default 60 -> 15-15-15-15)
+ *   -> distributes symmetrically across all 4 default tiers.
  */
 function buildSymmetricTiers(n: number): TierSpec[] {
-  if (n === 7) {
+  if (n > 0 && n <= DEFAULT_SLOTS_PER_TIER) {
+    const upperMidCount = Math.ceil(n / 2)
+    const lowerMidCount = n - upperMidCount
     return [
-      { name: 'upper', factor: 0.82, count: 2, azimuthStepDeg: COMPACT_VIDEO_AZIMUTH_STEP_DEG },
-      { name: 'middle', factor: 0, count: 3, azimuthStepDeg: COMPACT_VIDEO_AZIMUTH_STEP_DEG },
-      { name: 'lower', factor: -0.82, count: 2, azimuthStepDeg: COMPACT_VIDEO_AZIMUTH_STEP_DEG },
-    ]
-  }
-
-  if (n === 53) {
-    return [
-      { name: 'upper', factor: 1.8, count: 11 },
-      { name: 'upper-mid', factor: 0.9, count: 10 },
-      { name: 'middle', factor: 0, count: 11 },
-      { name: 'lower-mid', factor: -0.9, count: 10 },
-      { name: 'lower', factor: -1.8, count: 11 },
-    ]
-  }
-
-  if (n > 0 && n <= 9) {
-    const outer = Math.floor(n / 3)
-    const mid = n - outer * 2
-    return [
-      { name: 'upper', factor: 0.82, count: outer, azimuthStepDeg: COMPACT_VIDEO_AZIMUTH_STEP_DEG },
-      { name: 'middle', factor: 0, count: mid, azimuthStepDeg: COMPACT_VIDEO_AZIMUTH_STEP_DEG },
-      { name: 'lower', factor: -0.82, count: outer, azimuthStepDeg: COMPACT_VIDEO_AZIMUTH_STEP_DEG },
-    ]
-  }
-
-  if (n > 9 && n % 2 === 1) {
-    const base = Math.floor(n / 5)
-    const rem = n % 5
-    const counts = [base, base, base, base, base]
-    // Distribute remainder symmetrically outward from center
-    const order = [2, 1, 3, 0, 4]
-    if (rem === 2) {
-      counts[1]++
-      counts[3]++
-    } else if (rem === 4) {
-      counts[0]++
-      counts[1]++
-      counts[3]++
-      counts[4]++
-    } else {
-      for (let i = 0; i < rem; i++) counts[order[i]]++
-    }
-    return [
-      { name: 'upper', factor: 1.8, count: counts[0] },
-      { name: 'upper-mid', factor: 0.9, count: counts[1] },
-      { name: 'middle', factor: 0, count: counts[2] },
-      { name: 'lower-mid', factor: -0.9, count: counts[3] },
-      { name: 'lower', factor: -1.8, count: counts[4] },
+      { name: 'upper-mid', factor: 0.5, count: upperMidCount },
+      { name: 'lower-mid', factor: -0.5, count: lowerMidCount },
     ]
   }
 
@@ -196,8 +150,9 @@ function buildSymmetricTiers(n: number): TierSpec[] {
 }
 
 /**
- * Distributes any number of gallery items symmetrically across spherical tiers
- * so every view (default 60, photography 53, video editing 7) frames evenly around (0°, 0°).
+ * Distributes gallery items across the default 4-tier spherical grid so every
+ * view (default 60, photography 53, video editing 7) preserves the exact same
+ * vertical and horizontal spacing around `(0°, 0°)`, leaving unoccupied space blank.
  */
 export function layoutGalleryTiers(
   items: GalleryItem[],
@@ -222,21 +177,14 @@ export function layoutGalleryTiers(
     const indexInTier = remaining
     const totalInTier = chosen.count
     const elevationDeg = Math.round(computeTierElevationDeg(chosen.factor, rowSeparation) * 100) / 100
-    const rowAzimuthDeg =
-      typeof chosen.azimuthStepDeg === 'number'
-        ? (indexInTier - (totalInTier - 1) / 2) * chosen.azimuthStepDeg
-        : undefined
-    const azimuthDeg =
-      typeof rowAzimuthDeg === 'number'
-        ? rowAzimuthDeg
-        : computePanelAzimuthDeg(indexInTier, totalInTier, arcDegrees)
+    const azimuthDeg = computePanelAzimuthDeg(indexInTier, totalInTier, arcDegrees)
 
     return {
       ...item,
       index: idx + 1,
       tier: chosen.name,
       tierFactor: chosen.factor,
-      rowAzimuthDeg,
+      rowAzimuthDeg: undefined,
       indexInTier,
       totalInTier,
       azimuthDeg,

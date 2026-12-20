@@ -235,48 +235,78 @@ describe('galleryData module', () => {
     expect(photography.filter((i) => i.type === 'video')).toHaveLength(22)
   })
 
-  it('frames the 7 video-editing items in a tight doubly-symmetric 2-3-2 diamond around (0, 0)', () => {
+  it('preserves default 24-degree spacing for partial rows at 360 and scales proportionally below 360', () => {
+    expect(resolveChamberArcDegrees(7, 360)).toBe(360)
+    expect(resolveChamberArcDegrees(53, 360)).toBe(360)
+
+    const partial4 = Array.from({ length: 4 }, (_, idx) =>
+      computePanelAzimuthDeg(idx, 4, 360)
+    )
+    expect(partial4).toEqual([-36, -12, 12, 36])
+
+    const partial3 = Array.from({ length: 3 }, (_, idx) =>
+      computePanelAzimuthDeg(idx, 3, 360)
+    )
+    expect(partial3).toEqual([-24, 0, 24])
+
+    const partialNarrow = Array.from({ length: 3 }, (_, idx) =>
+      computePanelAzimuthDeg(idx, 3, 280)
+    )
+    expect(partialNarrow).toEqual([-20, 0, 20])
+  })
+
+  it('places the 7 video-editing items on the inner two default rows (0-4-3-0) at default spacing', () => {
     const videoEditing = layoutGalleryTiers(filterGalleryItems(GALLERY_DATA, 'video-editing'))
     const upper = videoEditing.filter((i) => i.tier === 'upper')
-    const middle = videoEditing.filter((i) => i.tier === 'middle')
+    const upperMid = videoEditing.filter((i) => i.tier === 'upper-mid')
+    const lowerMid = videoEditing.filter((i) => i.tier === 'lower-mid')
     const lower = videoEditing.filter((i) => i.tier === 'lower')
 
-    expect(upper).toHaveLength(2)
-    expect(middle).toHaveLength(3)
-    expect(lower).toHaveLength(2)
+    expect(upper).toHaveLength(0)
+    expect(upperMid).toHaveLength(4)
+    expect(lowerMid).toHaveLength(3)
+    expect(lower).toHaveLength(0)
 
-    expect(upper.map((i) => i.azimuthDeg)).toEqual([-10.25, 10.25])
-    expect(middle.map((i) => i.azimuthDeg)).toEqual([-20.5, 0, 20.5])
-    expect(lower.map((i) => i.azimuthDeg)).toEqual([-10.25, 10.25])
-    expect(videoEditing.every((i) => Math.abs(i.azimuthDeg) <= 20.5)).toBe(true)
-    expect(videoEditing.every((i) => Math.abs(i.elevationDeg) <= 14)).toBe(true)
+    expect(upperMid.map((i) => i.azimuthDeg)).toEqual([-36, -12, 12, 36])
+    expect(lowerMid.map((i) => i.azimuthDeg)).toEqual([-24, 0, 24])
 
-    const smallWall = computeWallSlots(videoEditing, '5x12', 76, 1.55)
+    const defaultUpperMidElev = GALLERY_DATA.find((i) => i.tier === 'upper-mid')!.elevationDeg
+    const defaultLowerMidElev = GALLERY_DATA.find((i) => i.tier === 'lower-mid')!.elevationDeg
+    expect(upperMid.every((i) => i.elevationDeg === defaultUpperMidElev)).toBe(true)
+    expect(lowerMid.every((i) => i.elevationDeg === defaultLowerMidElev)).toBe(true)
+    expect(videoEditing.every((i) => Math.abs(i.azimuthDeg) <= 36)).toBe(true)
+
+    const smallWall = computeWallSlots(videoEditing, '5x12', 360, 1.55)
     expect(smallWall.primarySlots).toHaveLength(7)
     expect(smallWall.overflowSlots).toHaveLength(0)
     expect(smallWall.primarySlots.every((s) => [15, 0, -15].includes(s.elevationDeg))).toBe(true)
-    expect(smallWall.primarySlots.filter((s) => s.elevationDeg === 15).map((s) => s.azimuthDeg)).toEqual([
-      -15,
-      15,
-    ])
-    expect(smallWall.primarySlots.filter((s) => s.elevationDeg === 0).map((s) => s.azimuthDeg)).toEqual([
-      -30,
-      0,
-      30,
-    ])
-    expect(smallWall.primarySlots.filter((s) => s.elevationDeg === -15).map((s) => s.azimuthDeg)).toEqual([
-      -15,
-      15,
-    ])
   })
 
-  it('distributes the 53 photography items symmetrically across 5 tiers (11-10-11-10-11) and symmetric wall rows', () => {
+  it('distributes the 53 photography items across the default 4 tiers (13-14-13-13) with default spacing', () => {
     const photography = layoutGalleryTiers(filterGalleryItems(GALLERY_DATA, 'photography'))
-    expect(photography.filter((i) => i.tier === 'upper')).toHaveLength(11)
-    expect(photography.filter((i) => i.tier === 'upper-mid')).toHaveLength(10)
-    expect(photography.filter((i) => i.tier === 'middle')).toHaveLength(11)
-    expect(photography.filter((i) => i.tier === 'lower-mid')).toHaveLength(10)
-    expect(photography.filter((i) => i.tier === 'lower')).toHaveLength(11)
+    const upper = photography.filter((i) => i.tier === 'upper')
+    const upperMid = photography.filter((i) => i.tier === 'upper-mid')
+    const lowerMid = photography.filter((i) => i.tier === 'lower-mid')
+    const lower = photography.filter((i) => i.tier === 'lower')
+
+    expect(upper).toHaveLength(13)
+    expect(upperMid).toHaveLength(14)
+    expect(lowerMid).toHaveLength(13)
+    expect(lower).toHaveLength(13)
+
+    // Identical vertical tier elevations to the default 60-item view
+    for (const tier of ['upper', 'upper-mid', 'lower-mid', 'lower'] as const) {
+      const defaultElev = GALLERY_DATA.find((i) => i.tier === tier)!.elevationDeg
+      const filteredTier = photography.filter((i) => i.tier === tier)
+      expect(filteredTier.every((i) => i.elevationDeg === defaultElev)).toBe(true)
+    }
+
+    // Exact 24-degree horizontal step, leaving blank space behind the camera (±168° unoccupied on 13-item rows)
+    for (let i = 1; i < upper.length; i++) {
+      expect(upper[i].azimuthDeg - upper[i - 1].azimuthDeg).toBeCloseTo(24, 4)
+    }
+    expect(upper[0].azimuthDeg).toBeCloseTo(-144, 4)
+    expect(upper[upper.length - 1].azimuthDeg).toBeCloseTo(144, 4)
 
     const photoWall = computeWallSlots(photography, '5x12', 360, 1.55)
     const countsByRow = [0, 1, 2, 3, 4].map(
