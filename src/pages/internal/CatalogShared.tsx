@@ -53,19 +53,15 @@ export function CatalogPillSelector<T extends string>({
 export const CatalogSection: React.FC<{
   id: string
   title: string
-  subtitle?: string
   children: React.ReactNode
-}> = ({ id, title, subtitle, children }) => (
+}> = ({ id, title, children }) => (
   <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-10 space-y-4">
-    <div>
-      <h2
-        id={`${id}-heading`}
-        className="font-mono text-xs uppercase tracking-wider text-neutral-400"
-      >
-        {title}
-      </h2>
-      {subtitle && <p className="text-[11px] text-neutral-500 mt-1">{subtitle}</p>}
-    </div>
+    <h2
+      id={`${id}-heading`}
+      className="font-mono text-xs uppercase tracking-wider text-neutral-400"
+    >
+      {title}
+    </h2>
     {children}
   </section>
 )

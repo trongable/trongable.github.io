@@ -17,12 +17,14 @@ const SURFACE_TOKENS = [
   { name: 'danger / close', hex: '#ff0055', usage: 'error boundary, close hover' },
 ] as const
 
-export const CatalogFoundationsSection: React.FC = () => {
+export const CatalogThemesSection: React.FC = () => {
   const { currentTheme, setTheme, setCustomColor, isThemeLocked, setIsThemeLocked } = useTheme()
   const [hexInput, setHexInput] = useState(currentTheme.primary)
 
   const contrast = getContrastRatio(currentTheme.highlight, '#1c1b22')
-  const pickerHex = isValidHex(hexInput) ? normalizeHex(hexInput) ?? currentTheme.primary : currentTheme.primary
+  const pickerHex = isValidHex(hexInput)
+    ? normalizeHex(hexInput) ?? currentTheme.primary
+    : currentTheme.primary
 
   const handleHexChange = (val: string) => {
     setHexInput(val)
@@ -38,11 +40,7 @@ export const CatalogFoundationsSection: React.FC = () => {
   })
 
   return (
-    <CatalogSection
-      id="section-foundations"
-      title="1. Foundations"
-      subtitle="Theme presets, custom hex contrast engine, surface tokens, and typography scale."
-    >
+    <CatalogSection id="section-themes" title="1. Themes">
       <CatalogCard>
         <div className="space-y-3">
           <CatalogSubLabel>Theme Palettes</CatalogSubLabel>
@@ -138,36 +136,6 @@ export const CatalogFoundationsSection: React.FC = () => {
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-
-        <div className="pt-3 border-t border-neutral-800 space-y-3">
-          <CatalogSubLabel>Typography</CatalogSubLabel>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="rounded border border-neutral-800 bg-[#141417] p-3 space-y-1">
-              <span className="font-mono text-[10px] text-neutral-500 block">font-serif (Newsreader)</span>
-              <p className="font-serif italic text-2xl text-[var(--theme-primary)] lowercase">
-                welcome
-              </p>
-              <p className="font-serif italic text-base text-[var(--theme-highlight)] lowercase">
-                zion national park
-              </p>
-            </div>
-            <div className="rounded border border-neutral-800 bg-[#141417] p-3 space-y-1 font-mono">
-              <span className="text-[10px] text-neutral-500 block">font-mono (JetBrains Mono)</span>
-              <p className="text-xs tracking-widest lowercase text-[var(--theme-primary)]">
-                ← home · sound · gallery
-              </p>
-              <p className="text-[11px] font-bold tracking-wider uppercase text-neutral-200">
-                SYSTEM TUNER
-              </p>
-              <p className="text-[10px] text-neutral-400">0123456789 · d: 6.02 · +25°</p>
-            </div>
-            <div className="rounded border border-neutral-800 bg-[#141417] p-3 space-y-1 font-sans">
-              <span className="font-mono text-[10px] text-neutral-500 block">font-sans (fallback)</span>
-              <p className="text-sm text-neutral-200">UI Catalog Heading</p>
-              <p className="text-xs text-neutral-400">Clean sans body copy for internal docs.</p>
-            </div>
           </div>
         </div>
       </CatalogCard>

@@ -43,18 +43,10 @@ export const CatalogEffectsSection: React.FC<CatalogEffectsSectionProps> = ({
   const { play: playKnob } = useWrappedButtonSounds('hi75-knob')
 
   const [sampleText, setSampleText] = useState('ui catalog')
-  const [glitchTextKey, setGlitchTextKey] = useState(0)
-  const [shearActive, setShearActive] = useState(false)
-  const [scanlineKey, setScanlineKey] = useState(0)
-
   const dprLabel = Array.isArray(targetDpr) ? `[${targetDpr[0]}, ${targetDpr[1]}]` : `${targetDpr}`
 
   return (
-    <CatalogSection
-      id="section-effects"
-      title="4. Effects, Power & Audio"
-      subtitle="Glitch VFX overlay, glyph scrambling, CSS keyframe classes, dynamic DPR power governor, and button-sounds sprites."
-    >
+    <CatalogSection id="section-effects" title="4. Effects">
       <CatalogCard className="space-y-5 font-mono text-xs">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded border border-neutral-800 bg-[#141417] p-4 space-y-3">
@@ -95,54 +87,6 @@ export const CatalogEffectsSection: React.FC<CatalogEffectsSectionProps> = ({
             >
               Trigger GpuGlitchOverlay
             </button>
-          </div>
-        </div>
-
-        <div className="pt-4 border-t border-neutral-800 space-y-3">
-          <CatalogSubLabel>CSS Glitch & Motion Classes (respects prefers-reduced-motion)</CatalogSubLabel>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="rounded border border-neutral-800 bg-[#141417] p-3 flex flex-col justify-between gap-2">
-              <span
-                key={glitchTextKey}
-                className={`text-sm text-[var(--theme-primary)] ${glitchTextKey > 0 ? 'glitch-active' : ''}`}
-              >
-                .glitch-active
-              </span>
-              <button
-                type="button"
-                onClick={() => setGlitchTextKey((k) => k + 1)}
-                className="self-start rounded border border-neutral-700 px-2 py-1 text-[10px] text-neutral-300 hover:border-neutral-500 cursor-pointer"
-              >
-                Play slice
-              </button>
-            </div>
-            <div className="rounded border border-neutral-800 bg-[#141417] p-3 flex flex-col justify-between gap-2">
-              <span
-                className={`text-sm text-[var(--theme-highlight)] inline-block ${
-                  shearActive ? 'glitch-shear-active' : ''
-                }`}
-              >
-                .glitch-shear-active
-              </span>
-              <button
-                type="button"
-                onClick={() => setShearActive((a) => !a)}
-                className="self-start rounded border border-neutral-700 px-2 py-1 text-[10px] text-neutral-300 hover:border-neutral-500 cursor-pointer"
-              >
-                {shearActive ? 'Stop shear' : 'Toggle shear'}
-              </button>
-            </div>
-            <div className="relative overflow-hidden rounded border border-neutral-800 bg-[#141417] p-3 flex flex-col justify-between gap-2">
-              {scanlineKey > 0 && <div key={scanlineKey} className="glitch-scanline" />}
-              <span className="text-sm text-neutral-300">.glitch-scanline</span>
-              <button
-                type="button"
-                onClick={() => setScanlineKey((k) => k + 1)}
-                className="self-start rounded border border-neutral-700 px-2 py-1 text-[10px] text-neutral-300 hover:border-neutral-500 cursor-pointer"
-              >
-                Play scanline
-              </button>
-            </div>
           </div>
         </div>
 

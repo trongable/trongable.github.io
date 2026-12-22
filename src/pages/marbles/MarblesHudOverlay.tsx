@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { CyberButton } from '@/components/CyberButton'
 import { useTuner } from '@/features/tuner/TunerContext'
 
 const BULLET_TIME_EXIT_MS = 340
@@ -57,9 +58,6 @@ export const MarblesHudOverlay: React.FC<MarblesHudOverlayProps> = ({
       : 'bottom-16 sm:bottom-[68px]'
     : 'bottom-5 sm:bottom-6'
 
-  const navButtonClass =
-    'flex items-center justify-center px-3 py-1.5 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer backdrop-blur-md'
-
   return (
     <>
       {renderBulletTime && (
@@ -77,11 +75,11 @@ export const MarblesHudOverlay: React.FC<MarblesHudOverlayProps> = ({
               <div
                 data-testid="marbles-bullet-time-badge"
                 data-state={isBulletTimeExiting ? 'exiting' : 'entering'}
-                className={`w-fit px-4 py-2 rounded-lg border border-[var(--theme-primary)]/40 bg-[#0c0b10]/95 backdrop-blur-md font-mono text-xs text-[var(--theme-highlight)] tracking-widest lowercase text-center shadow-2xl whitespace-nowrap ${
-                  isBulletTimeExiting ? 'bullet-title-exit' : 'bullet-title-enter'
+                className={`origin-top w-fit px-4 py-2 rounded-lg border border-[var(--theme-primary)]/40 bg-[#0c0b10]/95 backdrop-blur-md font-mono text-xs text-[var(--theme-highlight)] tracking-widest lowercase text-center shadow-2xl whitespace-nowrap ${
+                  isBulletTimeExiting ? 'terminal-exit' : 'terminal-enter'
                 }`}
               >
-                <span className={isBulletTimeExiting ? undefined : 'terminal-content-enter'}>
+                <span className={isBulletTimeExiting ? 'terminal-content-exit' : 'terminal-content-enter'}>
                   bullet time
                 </span>
               </div>
@@ -95,32 +93,35 @@ export const MarblesHudOverlay: React.FC<MarblesHudOverlayProps> = ({
           data-testid="marbles-pov-hud"
           className={`pointer-events-none fixed inset-x-4 sm:inset-x-6 ${bottomOffsetClass} z-40 flex items-center justify-between font-mono text-[11px] sm:text-xs tracking-wider sm:tracking-widest lowercase text-[var(--theme-primary)] whitespace-nowrap transition-[bottom] duration-200 motion-reduce:transition-none`}
         >
-          <button
-            type="button"
+          <CyberButton
+            variant="hud"
+            size="sm"
             onClick={() => onCyclePovMarble(-1)}
             aria-label="Previous marble POV"
-            className={`pointer-events-auto ${navButtonClass}`}
+            className="pointer-events-auto"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          </CyberButton>
 
-          <button
-            type="button"
+          <CyberButton
+            variant="hud"
+            size="sm"
             onClick={onEnterMachinima}
             aria-label="Enter machinima mode"
-            className="pointer-events-auto px-3 py-1.5 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer backdrop-blur-md"
+            className="pointer-events-auto"
           >
             machinima
-          </button>
+          </CyberButton>
 
-          <button
-            type="button"
+          <CyberButton
+            variant="hud"
+            size="sm"
             onClick={() => onCyclePovMarble(1)}
             aria-label="Next marble POV"
-            className={`pointer-events-auto ${navButtonClass}`}
+            className="pointer-events-auto"
           >
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          </CyberButton>
         </div>
       )}
     </>

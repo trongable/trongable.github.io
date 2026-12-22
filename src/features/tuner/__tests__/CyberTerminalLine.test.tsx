@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { CyberTerminalLine } from '@/features/tuner/CyberTerminalLine'
 import { Tuner } from '@/features/tuner/Tuner'
 import { TunerProvider, useTuner } from '@/features/tuner/TunerContext'
@@ -13,6 +13,10 @@ function TunerStatusDisplay() {
 describe('CyberTerminalLine Component', () => {
   beforeEach(() => {
     localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('is initially hidden until keyboard input occurs', () => {
@@ -42,11 +46,13 @@ describe('CyberTerminalLine Component', () => {
 
     const terminal = screen.getByTestId('cyber-terminal-line')
     expect(terminal).toBeInTheDocument()
-    expect(terminal).toHaveClass('terminal-enter')
+    expect(terminal).toHaveClass('terminal-enter', 'origin-bottom')
+    expect(terminal).toHaveAttribute('data-state', 'entering')
     expect(terminal).toHaveTextContent('test')
   })
 
-  it('handles backspace and escape keys correctly', () => {
+  it('handles backspace and escape keys with unified exit animation', () => {
+    vi.useFakeTimers()
     render(
       <TunerProvider>
         <CyberTerminalLine />
@@ -61,7 +67,42 @@ describe('CyberTerminalLine Component', () => {
     expect(screen.getByTestId('cyber-terminal-line')).toHaveTextContent('a')
 
     fireEvent.keyDown(window, { key: 'Escape' })
+    const exiting = screen.getByTestId('cyber-terminal-line')
+    expect(exiting).toHaveClass('terminal-exit', 'origin-bottom')
+    expect(exiting).toHaveAttribute('data-state', 'exiting')
+
+    act(() => {
+      vi.advanceTimersByTime(340)
+    })
     expect(screen.queryByTestId('cyber-terminal-line')).not.toBeInTheDocument()
+  })
+
+  it('cancels exit animation when typing resumes during the exit window', () => {
+    vi.useFakeTimers()
+    render(
+      <TunerProvider>
+        <CyberTerminalLine />
+      </TunerProvider>
+    )
+
+    fireEvent.keyDown(window, { key: 'a' })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByTestId('cyber-terminal-line')).toHaveAttribute('data-state', 'exiting')
+
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    fireEvent.keyDown(window, { key: 'z' })
+
+    const reopened = screen.getByTestId('cyber-terminal-line')
+    expect(reopened).toHaveAttribute('data-state', 'entering')
+    expect(reopened).toHaveClass('terminal-enter')
+    expect(reopened).toHaveTextContent('z')
+
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(screen.getByTestId('cyber-terminal-line')).toBeInTheDocument()
   })
 
   it('executes "tuner enable" and "tuner disable" on Enter', () => {
@@ -128,7 +169,8 @@ describe('CyberTerminalLine Component', () => {
     expect(window.location.hash).toBe('#/ui-catalog')
   })
 
-  it('shifts open Tuner upward on Y-axis above terminal line without changing z-index and restores on Escape', () => {
+  it('shifts open Tuner upward on Y-axis above terminal line without changing z-index and restores immediately on Escape exit', () => {
+    vi.useFakeTimers()
     render(
       <RouterProvider>
         <TunerProvider>
@@ -148,9 +190,14 @@ describe('CyberTerminalLine Component', () => {
     expect(tuner).toHaveClass('bottom-16', 'delay-[320ms]', 'z-[60]')
     expect(tuner).not.toHaveClass('bottom-5')
 
-    // Dismissing terminal with Escape restores Tuner back to bottom-5
+    // Dismissing terminal with Escape immediately restores Tuner back to bottom-5 while terminal exits
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(screen.queryByTestId('cyber-terminal-line')).not.toBeInTheDocument()
+    expect(screen.getByTestId('cyber-terminal-line')).toHaveClass('terminal-exit')
     expect(tuner).toHaveClass('bottom-5', 'delay-0', 'z-[60]')
+
+    act(() => {
+      vi.advanceTimersByTime(340)
+    })
+    expect(screen.queryByTestId('cyber-terminal-line')).not.toBeInTheDocument()
   })
 })

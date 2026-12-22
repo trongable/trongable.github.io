@@ -2,6 +2,7 @@ import React, { useEffect, useCallback, useRef, useState } from 'react'
 import { GalleryItem, GALLERY_DATA } from '@/features/gallery/data/galleryData'
 import { useTuner } from '@/features/tuner/TunerContext'
 import { useSound } from '@/context/SoundContext'
+import { CyberButton } from '@/components/CyberButton'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import {
   SNAP_BACK_EASING,
@@ -146,15 +147,17 @@ export const GalleryTheaterOverlay: React.FC<GalleryTheaterOverlayProps> = ({
         className={`absolute inset-x-0 top-0 p-3 md:p-6 flex items-center justify-between text-xs font-mono tracking-widest text-[var(--theme-primary)] z-20 transition-opacity duration-200 ${chromeVisibleClass}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <button
+        <CyberButton
+          variant="hud"
+          size="md"
           onClick={handleInitiateClose}
-          className="flex items-center gap-2 px-3.5 py-1.5 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
+          className="gap-2"
           aria-label="Return to chamber"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>return</span>
           <span className="hidden md:inline text-[var(--theme-primary)]/50 ml-1">[esc]</span>
-        </button>
+        </CyberButton>
       </div>
 
       {/* Outgoing Slide Ghost during Swipe / Touchpad / Prev-Next Animation */}
@@ -246,23 +249,27 @@ export const GalleryTheaterOverlay: React.FC<GalleryTheaterOverlayProps> = ({
             data-testid="theater-nav-controls"
             className={`flex items-center justify-center sm:justify-end gap-2 sm:col-start-3 sm:justify-self-end transition-[transform,opacity] duration-200 ${chromeVisibleClass} ${navLiftClass}`}
           >
-            <button
+            <CyberButton
+              variant="hud"
+              size="sm"
               onClick={handlePrev}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
+              className="gap-1.5"
               aria-label={isVideo ? 'Previous video' : 'Previous item'}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="text-[11px]">prev</span>
-            </button>
+            </CyberButton>
 
-            <button
+            <CyberButton
+              variant="hud"
+              size="sm"
               onClick={handleNext}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[var(--theme-primary)]/30 bg-[#14131a]/80 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-highlight)] text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
+              className="gap-1.5"
               aria-label={isVideo ? 'Next video' : 'Next item'}
             >
               <span className="text-[11px]">next</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </CyberButton>
           </div>
         </div>
       </div>

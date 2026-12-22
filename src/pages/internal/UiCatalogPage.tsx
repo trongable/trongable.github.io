@@ -4,27 +4,30 @@ import { useTheme } from '@/context/ThemeContext'
 import { usePowerManager } from '@/hooks/usePowerManager'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
-import { CatalogFoundationsSection } from '@/pages/internal/CatalogFoundationsSection'
-import { CatalogTunerSection } from '@/pages/internal/CatalogTunerSection'
-import { CatalogShellSection } from '@/pages/internal/CatalogShellSection'
+import { CatalogThemesSection } from '@/pages/internal/CatalogThemesSection'
+import { CatalogTypographySection } from '@/pages/internal/CatalogTypographySection'
+import { CatalogComponentsSection } from '@/pages/internal/CatalogComponentsSection'
 import { CatalogEffectsSection } from '@/pages/internal/CatalogEffectsSection'
-import { CatalogHomeSection } from '@/pages/internal/CatalogHomeSection'
-import { CatalogGallerySection } from '@/pages/internal/CatalogGallerySection'
-import { CatalogMarblesSection } from '@/pages/internal/CatalogMarblesSection'
-import { CatalogAboutSection } from '@/pages/internal/CatalogAboutSection'
-import { CatalogAngelSection } from '@/pages/internal/CatalogAngelSection'
+import { CatalogAnimationsSection } from '@/pages/internal/CatalogAnimationsSection'
+import { CatalogGeometrySection } from '@/pages/internal/CatalogGeometrySection'
 
 const JUMP_LINKS = [
-  { href: '#section-foundations', label: '1 Foundations' },
-  { href: '#section-tuner', label: '2 Primitives' },
-  { href: '#section-shell', label: '3 Shell' },
-  { href: '#section-effects', label: '4 Effects' },
-  { href: '#section-home', label: '5 Home' },
-  { href: '#section-gallery', label: '6 Gallery' },
-  { href: '#section-marbles', label: '7 Marbles' },
-  { href: '#section-about', label: '8 About' },
-  { href: '#section-angel', label: '9 Angel' },
+  { id: 'section-themes', label: '1 Themes' },
+  { id: 'section-typography', label: '2 Typography' },
+  { id: 'section-components', label: '3 Components' },
+  { id: 'section-effects', label: '4 Effects' },
+  { id: 'section-animations', label: '5 Animations' },
+  { id: 'section-geometry', label: '6 Geometry' },
 ] as const
+
+const jumpToSection = (id: string) => {
+  const el = document.getElementById(id)
+  if (!el) return
+  const reducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  el.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+}
 
 /**
  * Internal UI Catalog page (`/ui-catalog`), accessible exclusively via the
@@ -80,33 +83,24 @@ export const UiCatalogPage: React.FC = () => {
           <div>
             <p className="font-mono text-[11px] text-neutral-500 mb-1">internal / ui-catalog</p>
             <h1 className="text-xl font-medium text-neutral-100">UI Catalog</h1>
-            <p className="text-xs text-neutral-400 mt-1">
-              Complete reference of design tokens, Tuner primitives, global shell chrome, effects,
-              and route-specific UI across every page.
-            </p>
           </div>
           <nav aria-label="Catalog sections" className="flex flex-wrap gap-1.5 font-mono text-[11px]">
             {JUMP_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="rounded border border-neutral-800 bg-[#19191d] px-2.5 py-1 text-neutral-400 hover:border-neutral-600 hover:text-neutral-100 transition-colors"
+              <button
+                key={link.id}
+                type="button"
+                onClick={() => jumpToSection(link.id)}
+                className="rounded border border-neutral-800 bg-[#19191d] px-2.5 py-1 text-neutral-400 hover:border-neutral-600 hover:text-neutral-100 transition-colors cursor-pointer"
               >
                 {link.label}
-              </a>
+              </button>
             ))}
           </nav>
         </header>
 
-        <CatalogFoundationsSection />
-        <CatalogTunerSection
-          powerMode={powerMode}
-          onPowerModeChange={setPowerMode}
-          targetFps={targetFps}
-          targetDpr={targetDpr}
-          onTriggerGlitch={triggerGlitchPreview}
-        />
-        <CatalogShellSection />
+        <CatalogThemesSection />
+        <CatalogTypographySection />
+        <CatalogComponentsSection />
         <CatalogEffectsSection
           imageProbability={imageProbability}
           onImageProbabilityChange={setImageProbability}
@@ -117,7 +111,8 @@ export const UiCatalogPage: React.FC = () => {
           targetDpr={targetDpr}
           isSleeping={isSleeping}
         />
-        <CatalogHomeSection
+        <CatalogAnimationsSection />
+        <CatalogGeometrySection
           currentTheme={currentTheme}
           isGlitching={isGlitchPreviewActive}
           targetFps={targetFps}
@@ -125,10 +120,6 @@ export const UiCatalogPage: React.FC = () => {
           isSleeping={isSleeping}
           onNavigate={navigate}
         />
-        <CatalogGallerySection />
-        <CatalogMarblesSection />
-        <CatalogAboutSection />
-        <CatalogAngelSection />
       </div>
     </main>
   )

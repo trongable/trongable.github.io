@@ -36,10 +36,10 @@ flowchart TD
     end
 
     subgraph CatalogTree["/ui-catalog UiCatalogPage Components"]
-        UiCatalog --> CatalogTokens["Theme Palettes & Tokens"]
-        UiCatalog --> CatalogControls["TunerControls (Slider, Checkbox, StyleGrid)"]
-        UiCatalog --> CatalogFx["scrambleGlyphs & GpuGlitchOverlay"]
-        UiCatalog --> Catalog3D["SceneContainer + GeometryDispatcher + MenuItemBadge"]
+        UiCatalog --> CatalogThemes["Themes & Typography"]
+        UiCatalog --> CatalogControls["Core Components (CyberButton, Controls, Shell, HUDs)"]
+        UiCatalog --> CatalogFx["Effects & Animations"]
+        UiCatalog --> Catalog3D["Geometry & Angel Container"]
     end
 ```
 

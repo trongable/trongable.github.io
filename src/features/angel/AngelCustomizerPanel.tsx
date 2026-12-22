@@ -8,6 +8,7 @@ import {
 } from '@/features/angel/angelCatalog'
 import type { CameraFocusPreset } from '@/features/angel/AngelStudioCanvas'
 import { BodyCustomizerTab, ColorRow } from '@/features/angel/CustomizerControls'
+import { CyberButton } from '@/components/CyberButton'
 import { TunerStyleGrid } from '@/features/tuner/TunerControls'
 
 const CATEGORIES: { id: AngelCategory; label: string }[] = [
@@ -180,31 +181,25 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
       <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--theme-primary)]/20">
         <div className="flex items-center gap-1">
           {(['full', 'face', 'feet'] as CameraFocusPreset[]).map((preset) => (
-            <button
+            <CyberButton
               key={preset}
-              type="button"
+              variant={focusPreset === preset ? 'solid' : 'outline'}
+              size="xs"
               onClick={() => onFocusChange(preset)}
-              className={`px-2 py-0.5 rounded text-[10px] lowercase cursor-pointer transition-colors ${
-                focusPreset === preset
-                  ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                  : 'border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100'
-              }`}
+              className={focusPreset === preset ? '!py-0.5' : '!py-0.5 opacity-70 hover:opacity-100'}
             >
               {preset}
-            </button>
+            </CyberButton>
           ))}
         </div>
-        <button
-          type="button"
+        <CyberButton
+          variant={isTurntableActive ? 'solid' : 'outline'}
+          size="xs"
           onClick={onToggleTurntable}
-          className={`px-2 py-0.5 rounded text-[10px] lowercase cursor-pointer transition-colors ${
-            isTurntableActive
-              ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-              : 'border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100'
-          }`}
+          className={isTurntableActive ? '!py-0.5' : '!py-0.5 opacity-70 hover:opacity-100'}
         >
           {isTurntableActive ? 'spin on' : 'spin off'}
-        </button>
+        </CyberButton>
       </div>
 
       {/* Category Tabs */}
@@ -247,34 +242,18 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
 
       {/* Bottom Action Bar */}
       <div className="grid grid-cols-4 gap-1.5 px-3 py-2.5 border-t border-[var(--theme-primary)]/20">
-        <button
-          type="button"
-          onClick={onRandomize}
-          className="py-1.5 rounded border border-[var(--theme-primary)]/35 hover:bg-[var(--theme-primary)]/15 text-[10px] lowercase cursor-pointer transition-colors"
-        >
+        <CyberButton variant="outline" size="xs" onClick={onRandomize} className="!py-1.5">
           random
-        </button>
-        <button
-          type="button"
-          onClick={onReset}
-          className="py-1.5 rounded border border-[var(--theme-primary)]/35 hover:bg-[var(--theme-primary)]/15 text-[10px] lowercase cursor-pointer transition-colors"
-        >
+        </CyberButton>
+        <CyberButton variant="outline" size="xs" onClick={onReset} className="!py-1.5">
           reset
-        </button>
-        <button
-          type="button"
-          onClick={onCopyLink}
-          className="py-1.5 rounded border border-[var(--theme-primary)]/35 hover:bg-[var(--theme-primary)]/15 text-[10px] lowercase cursor-pointer transition-colors"
-        >
+        </CyberButton>
+        <CyberButton variant="outline" size="xs" onClick={onCopyLink} className="!py-1.5">
           {copiedLink ? 'copied!' : 'share'}
-        </button>
-        <button
-          type="button"
-          onClick={onSavePng}
-          className="py-1.5 rounded bg-[var(--theme-primary)] text-[#1c1b22] font-semibold hover:opacity-90 text-[10px] lowercase cursor-pointer transition-opacity"
-        >
+        </CyberButton>
+        <CyberButton variant="solid" size="xs" onClick={onSavePng} className="!py-1.5">
           save png
-        </button>
+        </CyberButton>
       </div>
     </aside>
   )

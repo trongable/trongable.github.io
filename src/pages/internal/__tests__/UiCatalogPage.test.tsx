@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { UiCatalogPage } from '../UiCatalogPage'
 import { RouterProvider } from '@/routes/Router'
@@ -24,6 +24,10 @@ describe('UiCatalogPage', () => {
     window.location.hash = '#/ui-catalog'
   })
 
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   const renderPage = () =>
     render(
       <RouterProvider>
@@ -39,20 +43,43 @@ describe('UiCatalogPage', () => {
       </RouterProvider>
     )
 
-  it('renders all 9 catalog sections and the single return home button', () => {
+  it('renders all 6 streamlined catalog sections without subtitles or per-page tuner tabs', () => {
     renderPage()
 
     expect(screen.getByTestId('ui-catalog-page')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Return home' })).toBeInTheDocument()
-    expect(screen.getByText('1. Foundations')).toBeInTheDocument()
-    expect(screen.getByText('2. Primitives & Tuner Shell')).toBeInTheDocument()
-    expect(screen.getByText('3. Global Shell & Terminal')).toBeInTheDocument()
-    expect(screen.getByText('4. Effects, Power & Audio')).toBeInTheDocument()
-    expect(screen.getByText('5. Home (/)')).toBeInTheDocument()
-    expect(screen.getByText('6. Gallery (/gallery)')).toBeInTheDocument()
-    expect(screen.getByText('7. Marbles (/marbles)')).toBeInTheDocument()
-    expect(screen.getByText('8. About (/about)')).toBeInTheDocument()
-    expect(screen.getByText('9. Angel Builder (/angel)')).toBeInTheDocument()
+    expect(screen.getByText('1. Themes')).toBeInTheDocument()
+    expect(screen.getByText('2. Typography')).toBeInTheDocument()
+    expect(screen.getByText('3. Core Components')).toBeInTheDocument()
+    expect(screen.getByText('4. Effects')).toBeInTheDocument()
+    expect(screen.getByText('5. Animations')).toBeInTheDocument()
+    expect(screen.getByText('6. Geometry & Angel Container')).toBeInTheDocument()
+
+    expect(screen.queryByText(/Complete reference of design tokens/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('TunerGalleryTab')).not.toBeInTheDocument()
+    expect(screen.queryByText('TunerMarblesTab')).not.toBeInTheDocument()
+    expect(screen.queryByText('TunerAboutTab')).not.toBeInTheDocument()
+    expect(screen.queryByText('TunerVfxTab')).not.toBeInTheDocument()
+    expect(screen.queryByText('TopologyParamControls')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('angel-customizer-panel')).not.toBeInTheDocument()
+  })
+
+  it('scrolls to sections via top jump pills without changing the hash route', () => {
+    const originalScrollIntoView = Element.prototype.scrollIntoView
+    const scrollIntoViewMock = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoViewMock
+
+    try {
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: '4 Effects' }))
+
+      expect(scrollIntoViewMock).toHaveBeenCalledTimes(1)
+      expect(window.location.hash).toBe('#/ui-catalog')
+      expect(screen.getByTestId('ui-catalog-page')).toBeInTheDocument()
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView
+    }
   })
 
   it('toggles theme lock and displays power manager readout', () => {
@@ -68,7 +95,7 @@ describe('UiCatalogPage', () => {
     expect(powerReadout).toHaveTextContent('fps: native')
   })
 
-  it('switches topology mode and navigates back home', () => {
+  it('switches topology mode, angel container, and navigates back home', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'trefoil' }))
@@ -79,7 +106,7 @@ describe('UiCatalogPage', () => {
     expect(window.location.hash).toBe('#/?expanded=true')
   })
 
-  it('fuses gallery filter chips and opens/closes the live theater overlay', () => {
+  it('fuses gallery filter chips, opens live theater overlay, and toggles marbles bullet time', () => {
     renderPage()
 
     const chipsContainer = screen.getByTestId('gallery-filter-chips')
@@ -93,18 +120,11 @@ describe('UiCatalogPage', () => {
 
     fireEvent.click(screen.getByTestId('catalog-launch-theater'))
     expect(screen.getByTestId('video-theater-overlay')).toBeInTheDocument()
-  })
-
-  it('toggles marbles bullet time overlay and angel customizer tabs', () => {
-    renderPage()
 
     expect(screen.getByTestId('marbles-bullet-time-badge')).toHaveAttribute('data-state', 'entering')
+    expect(screen.getByTestId('marbles-bullet-time-badge')).toHaveClass('terminal-enter', 'origin-top')
     fireEvent.click(screen.getByTestId('catalog-toggle-bullet-time'))
     expect(screen.getByTestId('marbles-bullet-time-badge')).toHaveAttribute('data-state', 'exiting')
-
-    fireEvent.click(screen.getByTestId('tab-stage'))
-    expect(screen.getByTestId('stage-crystal')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('tab-hair'))
-    expect(screen.getByTestId('item-hair-long-bob')).toBeInTheDocument()
+    expect(screen.getByTestId('marbles-bullet-time-badge')).toHaveClass('terminal-exit', 'origin-top')
   })
 })
