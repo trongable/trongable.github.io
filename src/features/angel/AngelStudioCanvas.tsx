@@ -112,6 +112,91 @@ const StudioCameraRig: React.FC<StudioCameraRigProps> = ({
   return null
 }
 
+const StudioLightRig: React.FC<{
+  controlsRef: React.RefObject<OrbitControlsImpl | null>
+}> = ({ controlsRef }) => {
+  const { camera } = useThree()
+  const keyLightRef = useRef<THREE.DirectionalLight>(null)
+  const rimLightRef = useRef<THREE.DirectionalLight>(null)
+  const keyTargetRef = useRef(new THREE.Object3D())
+  const dirRef = useRef(new THREE.Vector3())
+  const rightRef = useRef(new THREE.Vector3())
+
+  useFrame(() => {
+    const keyLight = keyLightRef.current
+    const rimLight = rimLightRef.current
+    if (!keyLight && !rimLight) return
+
+    const target = controlsRef.current?.target
+    const tx = target ? target.x : 0
+    const ty = target ? target.y : 0
+    const tz = target ? target.z : 0
+
+    let dx = camera.position.x - tx
+    let dz = camera.position.z - tz
+    const len = Math.hypot(dx, dz)
+    if (len > 1e-4) {
+      dx /= len
+      dz /= len
+    } else {
+      dx = 0
+      dz = 1
+    }
+
+    dirRef.current.set(dx, 0, dz)
+    // World up (0, 1, 0) × dirXZ = (dz, 0, -dx) -> viewer's right
+    rightRef.current.set(dz, 0, -dx)
+
+    if (keyLight) {
+      keyLight.position.set(
+        tx + dirRef.current.x * 3.2 + rightRef.current.x * 2.5,
+        ty + 4.0,
+        tz + dirRef.current.z * 3.2 + rightRef.current.z * 2.5
+      )
+      keyTargetRef.current.position.set(tx, ty, tz)
+      keyTargetRef.current.updateMatrixWorld()
+      keyLight.target = keyTargetRef.current
+    }
+
+    if (rimLight) {
+      rimLight.position.set(
+        tx - dirRef.current.x * 2.0 - rightRef.current.x * 2.5,
+        ty + 1.5,
+        tz - dirRef.current.z * 2.0 - rightRef.current.z * 2.5
+      )
+    }
+  })
+
+  return (
+    <>
+      <primitive object={keyTargetRef.current} />
+      <hemisphereLight args={['#fff8f0', '#2a2736', 1.1]} />
+      <directionalLight
+        ref={keyLightRef}
+        position={[2.5, 4.0, 3.2]}
+        intensity={1.6}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-radius={4}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.045}
+        shadow-camera-left={-1.3}
+        shadow-camera-right={1.3}
+        shadow-camera-top={1.3}
+        shadow-camera-bottom={-1.3}
+        shadow-camera-near={0.5}
+        shadow-camera-far={10}
+      />
+      <directionalLight
+        ref={rimLightRef}
+        position={[-2.5, 1.5, -2.0]}
+        intensity={0.65}
+        color="#d4adf0"
+      />
+    </>
+  )
+}
+
 export interface AngelStudioCanvasProps {
   config: AngelAvatarConfig
   primaryColorHex: string
@@ -174,23 +259,8 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
           isTransitioningRef={isTransitioningRef}
         />
 
-        {/* Soft 3-point toy studio lighting */}
-        <hemisphereLight args={['#fff8f0', '#2a2736', 1.1]} />
-        <directionalLight
-          position={[2.5, 4.0, 3.2]}
-          intensity={1.6}
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-bias={-0.0005}
-          shadow-normalBias={0.04}
-          shadow-camera-left={-1.5}
-          shadow-camera-right={1.5}
-          shadow-camera-top={1.5}
-          shadow-camera-bottom={-1.5}
-          shadow-camera-near={0.5}
-          shadow-camera-far={10}
-        />
-        <directionalLight position={[-2.5, 1.5, -2.0]} intensity={0.65} color="#d4adf0" />
+        {/* Camera-linked 3-point toy studio lighting so shadows shift on orbit */}
+        <StudioLightRig controlsRef={controlsRef} />
 
         <Suspense fallback={null}>
           <AngelAvatarRig

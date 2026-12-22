@@ -182,27 +182,27 @@ export const MOUTH_STYLES: { id: MouthStyle; label: string }[] = [
 export const WARDROBE_ITEMS: WardrobeItem[] = [
   // Hair
   { id: 'none', label: 'bald', category: 'hair', modelUrl: null, defaultColor: '#1f1d24', supportsColor: false },
-  { id: 'short-crop', label: 'short crop', category: 'hair', modelUrl: '/models/angel/hair/short-crop.glb?v=5', defaultColor: '#1f1d24', supportsColor: true },
-  { id: 'long-bob', label: 'long bob', category: 'hair', modelUrl: '/models/angel/hair/long-bob.glb?v=5', defaultColor: '#4a3228', supportsColor: true },
+  { id: 'short-crop', label: 'short crop', category: 'hair', modelUrl: '/models/angel/hair/short-crop.glb?v=7', defaultColor: '#1f1d24', supportsColor: true },
+  { id: 'long-bob', label: 'long bob', category: 'hair', modelUrl: '/models/angel/hair/long-bob.glb?v=7', defaultColor: '#4a3228', supportsColor: true },
 
   // Accessories
-  { id: 'round-glasses', label: 'round glasses', category: 'accessories', modelUrl: '/models/angel/accessories/round-glasses.glb?v=5', defaultColor: '#a89386', supportsColor: true },
-  { id: 'halo', label: 'halo', category: 'accessories', modelUrl: '/models/angel/accessories/halo.glb?v=5', defaultColor: '#f2d85a', supportsColor: true },
+  { id: 'round-glasses', label: 'round glasses', category: 'accessories', modelUrl: '/models/angel/accessories/round-glasses.glb?v=7', defaultColor: '#a89386', supportsColor: true },
+  { id: 'halo', label: 'halo', category: 'accessories', modelUrl: '/models/angel/accessories/halo.glb?v=7', defaultColor: '#f2d85a', supportsColor: true },
 
   // Tops
   { id: 'none', label: 'none', category: 'tops', modelUrl: null, defaultColor: '#f5b58a', supportsColor: false },
-  { id: 'oversized-hoodie', label: 'hoodie', category: 'tops', modelUrl: '/models/angel/tops/oversized-hoodie.glb?v=5', defaultColor: '#f5b58a', supportsColor: true },
-  { id: 'graphic-tee', label: 'tee', category: 'tops', modelUrl: '/models/angel/tops/graphic-tee.glb?v=5', defaultColor: '#f4f4f6', supportsColor: true },
+  { id: 'oversized-hoodie', label: 'hoodie', category: 'tops', modelUrl: '/models/angel/tops/oversized-hoodie.glb?v=7', defaultColor: '#f5b58a', supportsColor: true },
+  { id: 'graphic-tee', label: 'tee', category: 'tops', modelUrl: '/models/angel/tops/graphic-tee.glb?v=7', defaultColor: '#f4f4f6', supportsColor: true },
 
   // Bottoms
   { id: 'none', label: 'none', category: 'bottoms', modelUrl: null, defaultColor: '#424a68', supportsColor: false },
-  { id: 'athletic-shorts', label: 'shorts', category: 'bottoms', modelUrl: '/models/angel/bottoms/athletic-shorts.glb?v=5', defaultColor: '#424a68', supportsColor: true },
-  { id: 'cargo-pants', label: 'cargo pants', category: 'bottoms', modelUrl: '/models/angel/bottoms/cargo-pants.glb?v=5', defaultColor: '#3f4d3f', supportsColor: true },
+  { id: 'athletic-shorts', label: 'shorts', category: 'bottoms', modelUrl: '/models/angel/bottoms/athletic-shorts.glb?v=7', defaultColor: '#424a68', supportsColor: true },
+  { id: 'cargo-pants', label: 'cargo pants', category: 'bottoms', modelUrl: '/models/angel/bottoms/cargo-pants.glb?v=7', defaultColor: '#3f4d3f', supportsColor: true },
 
   // Footwear
   { id: 'none', label: 'barefoot', category: 'footwear', modelUrl: null, defaultColor: '#f4f4f6', supportsColor: false },
-  { id: 'sneakers', label: 'sneakers', category: 'footwear', modelUrl: '/models/angel/footwear/sneakers.glb?v=5', defaultColor: '#f4f4f6', supportsColor: true },
-  { id: 'slides', label: 'slides', category: 'footwear', modelUrl: '/models/angel/footwear/slides.glb?v=5', defaultColor: '#222128', supportsColor: true },
+  { id: 'sneakers', label: 'sneakers', category: 'footwear', modelUrl: '/models/angel/footwear/sneakers.glb?v=7', defaultColor: '#f4f4f6', supportsColor: true },
+  { id: 'slides', label: 'slides', category: 'footwear', modelUrl: '/models/angel/footwear/slides.glb?v=7', defaultColor: '#222128', supportsColor: true },
 ]
 
 export const DEFAULT_ANGEL_CONFIG: AngelAvatarConfig = {

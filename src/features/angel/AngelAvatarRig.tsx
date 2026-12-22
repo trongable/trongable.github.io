@@ -22,10 +22,12 @@ const GlbSlot: React.FC<GlbSlotProps> = ({ url, colorHex }) => {
   const clonedScene = useMemo(() => cloneGltfSceneWithMaterials(gltf.scene), [gltf.scene])
 
   useEffect(() => {
-    if (!colorHex) return
     clonedScene.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        if (!colorHex) return
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
         mats.forEach((mat) => {
           if (mat && 'color' in mat && mat.color instanceof THREE.Color) {
@@ -56,8 +58,8 @@ export interface AngelAvatarRigProps {
  * dynamic CanvasTexture face overlay, and optional Angel 3D stage enclosure.
  */
 const WING_OFFSETS_BY_TOP: Record<string, readonly [number, number, number]> = {
-  'oversized-hoodie': [0, -0.015, -0.056],
-  'graphic-tee': [0, 0, -0.032],
+  'oversized-hoodie': [0, -0.015, -0.028],
+  'graphic-tee': [0, 0, -0.016],
 }
 
 export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
@@ -69,7 +71,7 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
 }) => {
   const spinGroupRef = useRef<THREE.Group>(null)
 
-  const baseGltf = useGLTF('/models/angel/base-angel.glb?v=5')
+  const baseGltf = useGLTF('/models/angel/base-angel.glb?v=8')
 
   const baseScene = useMemo(() => cloneGltfSceneWithMaterials(baseGltf.scene), [baseGltf.scene])
 
@@ -106,9 +108,13 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
         if (!mat) return
         const matName = mat.name || ''
         if (matName.includes('mat_skin') && mat instanceof THREE.MeshStandardMaterial) {
+          mesh.castShadow = true
+          mesh.receiveShadow = true
           mat.color.set(config.skinTone)
           mat.roughness = 0.44
         } else if (matName.includes('mat_wings') && mat instanceof THREE.MeshStandardMaterial) {
+          mesh.castShadow = true
+          mesh.receiveShadow = true
           mesh.visible = config.wingsEnabled
           mat.color.set(config.wingColor)
           mat.roughness = 0.36
@@ -120,7 +126,7 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
           }
         } else if (matName.includes('mat_face_overlay') && mat instanceof THREE.MeshStandardMaterial) {
           mesh.castShadow = false
-          mesh.receiveShadow = false
+          mesh.receiveShadow = true
           mat.map = faceTexture
           mat.transparent = true
           mat.alphaTest = 0.02

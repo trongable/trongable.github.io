@@ -116,7 +116,7 @@ describe('AngelAvatarRig', () => {
     expect(mockDisposals.every((spy) => spy.mock.calls.length >= 1)).toBe(true)
   })
 
-  it('dynamically offsets AngelWings backward when wearing a hoodie or tee', () => {
+  it('enables shadows and dynamically offsets AngelWings backward when wearing a hoodie or tee', () => {
     const { rerender, unmount } = render(
       <AngelAvatarRig
         config={{ ...DEFAULT_ANGEL_CONFIG, topId: 'oversized-hoodie' }}
@@ -126,7 +126,9 @@ describe('AngelAvatarRig', () => {
       />
     )
     const getWings = () => lastBaseScene?.getObjectByName('AngelWings')
-    expect(getWings()?.position.toArray()).toEqual([0, -0.015, -0.056])
+    expect(getWings()?.position.toArray()).toEqual([0, -0.015, -0.028])
+    expect(getWings()?.castShadow).toBe(true)
+    expect(getWings()?.receiveShadow).toBe(true)
 
     rerender(
       <AngelAvatarRig
@@ -136,7 +138,7 @@ describe('AngelAvatarRig', () => {
         isTurntableActive={false}
       />
     )
-    expect(getWings()?.position.toArray()).toEqual([0, 0, -0.032])
+    expect(getWings()?.position.toArray()).toEqual([0, 0, -0.016])
 
     rerender(
       <AngelAvatarRig

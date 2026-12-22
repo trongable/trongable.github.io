@@ -395,7 +395,7 @@ def build_base_angel():
 
     remesh = body.modifiers.new(name="VoxelUnion", type="REMESH")
     remesh.mode = "VOXEL"
-    remesh.voxel_size = 0.0028
+    remesh.voxel_size = 0.0024
     remesh.use_smooth_shade = True
     bpy.ops.object.modifier_apply(modifier=remesh.name)
 
@@ -405,7 +405,7 @@ def build_base_angel():
     bpy.ops.object.modifier_apply(modifier=smooth.name)
 
     csmooth = body.modifiers.new(name="CorrectiveSmooth", type="CORRECTIVE_SMOOTH")
-    csmooth.factor = 0.6
+    csmooth.factor = 0.60
     csmooth.iterations = 12
     csmooth.smooth_type = "LENGTH_WEIGHTED"
     bpy.ops.object.modifier_apply(modifier=csmooth.name)
@@ -543,10 +543,32 @@ def export_glb(objs, filepath):
 
 # --- Starter Capsule Wardrobe (fitted cleanly to v3 rounder head & sloped torso) ---
 
+def lift_front_hairline(obj, center_z=0.812, side_drop=0.052):
+    """Smoothly lifts front-facing crown vertices above the eyebrow line (in world coords)."""
+    ox, oy, oz = obj.location.x, obj.location.y, obj.location.z
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for v in bm.verts:
+        wx, wy, wz = v.co.x + ox, v.co.y + oy, v.co.z + oz
+        if wy < -0.015:
+            nx = min(1.0, abs(wx) / 0.185)
+            min_z = center_z - side_drop * (nx * nx)
+            if wz < min_z:
+                front_t = min(1.0, (-0.015 - wy) / 0.085)
+                v.co.z = (wz + (min_z - wz) * front_t) - oz
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return obj
+
+
 def build_hair_short_crop():
+    crown = add_ellipsoid("Crown", (0.0, 0.008, 0.828), (0.194, 0.190, 0.192), segs=48, rings=32)
+    lift_front_hairline(crown, center_z=0.812, side_drop=0.052)
     parts = [
-        add_ellipsoid("Crown", (0.0, 0.008, 0.828), (0.194, 0.190, 0.192), segs=28, rings=18),
-        add_ellipsoid("BackCap", (0.0, 0.068, 0.770), (0.186, 0.132, 0.162), segs=24, rings=16),
+        crown,
+        add_ellipsoid("BackCap", (0.0, 0.068, 0.770), (0.186, 0.132, 0.162), segs=36, rings=24),
     ]
     for i in range(7):
         ang = -0.75 + i * 0.25
@@ -555,11 +577,11 @@ def build_hair_short_crop():
         parts.append(
             add_ellipsoid(
                 f"Bang_{i}",
-                (bx, by, 0.896),
-                (0.042, 0.024, 0.050),
+                (bx, by, 0.908),
+                (0.042, 0.024, 0.034),
                 rot=(0.25, 0.0, ang * 0.7),
-                segs=16,
-                rings=10,
+                segs=20,
+                rings=12,
             )
         )
     hair = join_objects(parts, "HairShortCrop")
@@ -569,9 +591,11 @@ def build_hair_short_crop():
 
 
 def build_hair_long_bob():
+    crown = add_ellipsoid("Crown", (0.0, 0.008, 0.828), (0.196, 0.192, 0.194), segs=48, rings=32)
+    lift_front_hairline(crown, center_z=0.812, side_drop=0.052)
     parts = [
-        add_ellipsoid("Crown", (0.0, 0.008, 0.828), (0.196, 0.192, 0.194), segs=28, rings=18),
-        add_ellipsoid("BackCurtain", (0.0, 0.086, 0.705), (0.194, 0.118, 0.182), segs=24, rings=16),
+        crown,
+        add_ellipsoid("BackCurtain", (0.0, 0.086, 0.705), (0.194, 0.118, 0.182), segs=36, rings=24),
     ]
     for sx in (-1.0, 1.0):
         side = create_loft_tube(
@@ -581,7 +605,7 @@ def build_hair_long_bob():
                 (sx * 0.192, -0.032, 0.725, 0.050, 0.054, 0.0),
                 (sx * 0.196, -0.035, 0.615, 0.054, 0.056, 0.0),
             ],
-            segs=16,
+            segs=24,
         )
         parts.append(side)
     hair = join_objects(parts, "HairLongBob")
@@ -688,8 +712,8 @@ def build_acc_round_glasses():
         bpy.ops.mesh.primitive_torus_add(
             major_radius=0.042,
             minor_radius=0.0024,
-            major_segments=32,
-            minor_segments=12,
+            major_segments=48,
+            minor_segments=16,
             location=(sx * 0.056, -0.178, 0.725),
             rotation=(math.pi / 2, 0.0, 0.0),
         )
@@ -714,8 +738,8 @@ def build_acc_halo():
     bpy.ops.mesh.primitive_torus_add(
         major_radius=0.126,
         minor_radius=0.012,
-        major_segments=40,
-        minor_segments=14,
+        major_segments=64,
+        minor_segments=24,
         location=(0.0, 0.010, 1.055),
         rotation=(-0.14, 0.0, 0.0),
     )
@@ -790,7 +814,7 @@ def build_top_graphic_tee():
         )
         parts.append(sleeve)
     tee = join_objects(parts, "GraphicTee")
-    apply_subsurf_smooth(tee, levels=1)
+    apply_subsurf_smooth(tee, levels=2)
     tee.data.materials.append(make_material("mat_top", (0.94, 0.94, 0.96, 1.0), 0.60))
     return [tee]
 
@@ -819,7 +843,7 @@ def build_bottom_athletic_shorts():
             )
         )
     shorts = join_objects(parts, "AthleticShorts")
-    apply_subsurf_smooth(shorts, levels=1)
+    apply_subsurf_smooth(shorts, levels=2)
     shorts.data.materials.append(make_material("mat_bottom", (0.28, 0.30, 0.42, 1.0), 0.65))
     return [shorts]
 
@@ -849,7 +873,7 @@ def build_bottom_cargo_pants():
             )
         )
     pants_body = join_objects(body_parts, "CargoPantsBody")
-    apply_subsurf_smooth(pants_body, levels=1)
+    apply_subsurf_smooth(pants_body, levels=2)
 
     pocket_parts = []
     for sx in (-1.0, 1.0):
@@ -895,7 +919,7 @@ def build_footwear_sneakers():
             )
         )
     shoes = join_objects(parts, "Sneakers")
-    apply_subsurf_smooth(shoes, levels=1)
+    apply_subsurf_smooth(shoes, levels=2)
     shoes.data.materials.append(make_material("mat_footwear", (0.94, 0.94, 0.95, 1.0), 0.45))
     return [shoes]
 
