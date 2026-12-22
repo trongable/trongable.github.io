@@ -41,40 +41,64 @@ function renderPanel(initial: AngelAvatarConfig = DEFAULT_ANGEL_CONFIG) {
 }
 
 describe('AngelCustomizerPanel', () => {
-  it('handles body controls: skin tone, eyes, mouth, blush, freckles, and wings', () => {
-    const { onChange } = renderPanel()
+  it('renders section titles and handles body controls with realistic eye & white-first wing colors', () => {
+    const { onChange, onFocusChange } = renderPanel()
+
+    expect(screen.getByLabelText('view')).toBeInTheDocument()
+    expect(screen.getByText('customize')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /mint vinyl/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /lilac vinyl/i })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('tab-stage')).not.toBeInTheDocument()
+
+    // Eye color uses realistic human colors, not neon palette
+    expect(screen.queryByRole('button', { name: 'Select color #e2f872' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Select color #eb6b34' })).not.toBeInTheDocument()
+
+    // Wing color starts with white (#faf8f5)
+    const wingLabel = screen.getByText('wing color')
+    const wingSwatches = wingLabel.closest('div')?.parentElement?.querySelectorAll('button')
+    expect(wingSwatches?.[0]).toHaveAttribute('aria-label', 'Select color #faf8f5')
 
     fireEvent.click(screen.getByRole('button', { name: 'Skin tone porcelain' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ skinTone: '#f7dfd0' }))
+    expect(onFocusChange).toHaveBeenLastCalledWith('full')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skin tone deep umber' }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ skinTone: '#4b2b1b' }))
 
     fireEvent.change(screen.getByLabelText('Custom skin tone'), { target: { value: '#abcdef' } })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ skinTone: '#abcdef' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'starlight' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ eyeStyle: 'starlight' }))
+    expect(onFocusChange).toHaveBeenLastCalledWith('face')
 
     fireEvent.click(screen.getByRole('button', { name: 'soft pout' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ mouthStyle: 'pout' }))
+    expect(onFocusChange).toHaveBeenLastCalledWith('face')
 
     fireEvent.change(screen.getByLabelText('Cheek blush intensity'), { target: { value: '0.25' } })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ blushIntensity: 0.25 }))
+    expect(onFocusChange).toHaveBeenLastCalledWith('face')
 
     fireEvent.click(screen.getByRole('button', { name: /freckles:/i }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ freckles: true }))
+    expect(onFocusChange).toHaveBeenLastCalledWith('face')
 
     fireEvent.click(screen.getByRole('button', { name: /wings:/i }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ wingsEnabled: false }))
+    expect(onFocusChange).toHaveBeenLastCalledWith('wings')
 
-    // Eye color and wing color swatches / custom picker
-    const swatchBtns = screen.getAllByRole('button', { name: /Select color #d4adf0/i })
-    fireEvent.click(swatchBtns[0])
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ eyeColor: '#d4adf0' }))
+    // Realistic eye color swatch and custom wing color picker
+    fireEvent.click(screen.getByRole('button', { name: 'Select color #4a789c' }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ eyeColor: '#4a789c' }))
 
     fireEvent.change(screen.getByLabelText('Custom wing color'), { target: { value: '#123456' } })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ wingColor: '#123456' }))
+    expect(onFocusChange).toHaveBeenLastCalledWith('wings')
   })
 
-  it('switches across wardrobe and stage tabs and updates selections & colors', () => {
+  it('switches across all 6 wardrobe tabs (no stage tab) and auto-focuses matching regions', () => {
     const dressedConfig: AngelAvatarConfig = {
       ...DEFAULT_ANGEL_CONFIG,
       hairId: 'short-crop',
@@ -83,46 +107,49 @@ describe('AngelCustomizerPanel', () => {
       bottomId: 'cargo-pants',
       footwearId: 'sneakers',
     }
-    const { onChange } = renderPanel(dressedConfig)
+    const { onChange, onFocusChange } = renderPanel(dressedConfig)
+
+    expect(screen.queryByTestId('tab-stage')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('tab-hair'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('face')
     fireEvent.click(screen.getByTestId('item-hair-long-bob'))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ hairId: 'long-bob' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Select color #e2f872' }))
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ hairColor: '#e2f872' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select color #e6be78' }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ hairColor: '#e6be78' }))
 
     fireEvent.click(screen.getByTestId('tab-accessories'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('face')
     fireEvent.click(screen.getByTestId('item-accessories-round-glasses'))
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ accessoryIds: ['halo', 'round-glasses'] })
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Select color #83d4d4' }))
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessoryColor: '#83d4d4' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select color #e4e8f0' }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessoryColor: '#e4e8f0' }))
 
     fireEvent.click(screen.getByTestId('tab-tops'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('torso')
     fireEvent.click(screen.getByTestId('item-tops-graphic-tee'))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ topId: 'graphic-tee' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Select color #eb6b34' }))
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ topColor: '#eb6b34' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select color #9ecbf2' }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ topColor: '#9ecbf2' }))
 
     fireEvent.click(screen.getByTestId('tab-bottoms'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('bottoms')
     fireEvent.click(screen.getByTestId('item-bottoms-athletic-shorts'))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ bottomId: 'athletic-shorts' }))
     fireEvent.click(screen.getByRole('button', { name: 'Select color #424a68' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ bottomColor: '#424a68' }))
 
     fireEvent.click(screen.getByTestId('tab-footwear'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('feet')
     fireEvent.click(screen.getByTestId('item-footwear-slides'))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ footwearId: 'slides' }))
     fireEvent.click(screen.getByRole('button', { name: 'Select color #f4f4f6' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ footwearColor: '#f4f4f6' }))
-
-    fireEvent.click(screen.getByTestId('tab-stage'))
-    fireEvent.click(screen.getByTestId('stage-capsule'))
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ containerStyle: 'capsule' }))
   })
 
-  it('triggers focus presets, turntable spin, and bottom studio actions', () => {
+  it('triggers full body view icon button, turntable spin, and bottom studio actions', () => {
     const {
       onFocusChange,
       onToggleTurntable,
@@ -132,11 +159,11 @@ describe('AngelCustomizerPanel', () => {
       onSavePng,
     } = renderPanel()
 
-    fireEvent.click(screen.getByRole('button', { name: 'face' }))
-    expect(onFocusChange).toHaveBeenCalledWith('face')
+    expect(screen.queryByRole('button', { name: 'face' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'feet' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'feet' }))
-    expect(onFocusChange).toHaveBeenCalledWith('feet')
+    fireEvent.click(screen.getByRole('button', { name: 'Full body view' }))
+    expect(onFocusChange).toHaveBeenCalledWith('full')
 
     fireEvent.click(screen.getByRole('button', { name: /spin off/i }))
     expect(onToggleTurntable).toHaveBeenCalledTimes(1)

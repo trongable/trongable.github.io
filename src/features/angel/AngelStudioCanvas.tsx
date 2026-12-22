@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useRef } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
@@ -8,31 +8,106 @@ import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
 import type { AngelAvatarConfig } from '@/features/angel/angelCatalog'
 import { AngelAvatarRig } from '@/features/angel/AngelAvatarRig'
 
-export type CameraFocusPreset = 'full' | 'face' | 'feet'
+export type CameraFocusPreset = 'full' | 'face' | 'torso' | 'bottoms' | 'feet' | 'wings'
+
+const CAMERA_PRESETS: Record<
+  CameraFocusPreset,
+  { pos: readonly [number, number, number]; target: readonly [number, number, number] }
+> = {
+  full: { pos: [0.55, 0.25, 2.35], target: [0, 0.0, 0] },
+  face: { pos: [0, 0.44, 1.45], target: [0, 0.4, 0] },
+  torso: { pos: [0.35, 0.16, 1.45], target: [0, 0.06, 0] },
+  bottoms: { pos: [0.35, -0.22, 1.5], target: [0, -0.32, 0] },
+  feet: { pos: [0.35, -0.36, 1.35], target: [0, -0.58, 0] },
+  wings: { pos: [1.25, 0.25, -1.45], target: [0, 0.08, 0] },
+}
+
+const PORTRAIT_SCALE_CAP = 1.65
+const PORTRAIT_TARGET_ASPECT = 1.05
+const MIN_PORTRAIT_ASPECT = 0.45
+const SETTLE_EPSILON = 0.005
 
 interface StudioCameraRigProps {
   focusPreset: CameraFocusPreset
+  focusSeq: number
   controlsRef: React.RefObject<OrbitControlsImpl | null>
+  isTransitioningRef: React.MutableRefObject<boolean>
 }
 
-const StudioCameraRig: React.FC<StudioCameraRigProps> = ({ focusPreset, controlsRef }) => {
-  const { camera, invalidate } = useThree()
+const StudioCameraRig: React.FC<StudioCameraRigProps> = ({
+  focusPreset,
+  focusSeq,
+  controlsRef,
+  isTransitioningRef,
+}) => {
+  const { camera, size, invalidate } = useThree()
+  const desiredPosRef = useRef(new THREE.Vector3())
+  const desiredTargetRef = useRef(new THREE.Vector3())
+  const offsetRef = useRef(new THREE.Vector3())
+  const hasInitializedRef = useRef(false)
+
+  const aspect = size && size.height > 0 ? size.width / size.height : 1
 
   useEffect(() => {
-    const controls = controlsRef.current
-    if (focusPreset === 'face') {
-      camera.position.set(0, 0.42, 1.35)
-      controls?.target.set(0, 0.36, 0)
-    } else if (focusPreset === 'feet') {
-      camera.position.set(0.35, -0.35, 1.35)
-      controls?.target.set(0, -0.58, 0)
-    } else {
-      camera.position.set(0.55, 0.25, 2.35)
-      controls?.target.set(0, 0.0, 0)
+    const preset = CAMERA_PRESETS[focusPreset] ?? CAMERA_PRESETS.full
+    const portraitScale =
+      aspect < 1
+        ? Math.min(PORTRAIT_SCALE_CAP, PORTRAIT_TARGET_ASPECT / Math.max(aspect, MIN_PORTRAIT_ASPECT))
+        : 1
+
+    desiredTargetRef.current.set(preset.target[0], preset.target[1], preset.target[2])
+    offsetRef.current
+      .set(
+        preset.pos[0] - preset.target[0],
+        preset.pos[1] - preset.target[1],
+        preset.pos[2] - preset.target[2]
+      )
+      .multiplyScalar(portraitScale)
+    desiredPosRef.current.copy(desiredTargetRef.current).add(offsetRef.current)
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+
+    if (!hasInitializedRef.current || reducedMotion) {
+      hasInitializedRef.current = true
+      isTransitioningRef.current = false
+      camera.position.copy(desiredPosRef.current)
+      controlsRef.current?.target.copy(desiredTargetRef.current)
+      controlsRef.current?.update()
+      invalidate()
+      return
     }
-    controls?.update()
+
+    isTransitioningRef.current = true
     invalidate()
-  }, [focusPreset, camera, controlsRef, invalidate])
+  }, [focusPreset, focusSeq, aspect, camera, controlsRef, isTransitioningRef, invalidate])
+
+  useFrame((_, delta) => {
+    if (!isTransitioningRef.current) return
+    const controls = controlsRef.current
+    const alpha = 1 - Math.exp(-8 * Math.min(delta, 0.1))
+
+    camera.position.lerp(desiredPosRef.current, alpha)
+    if (controls) {
+      controls.target.lerp(desiredTargetRef.current, alpha)
+      controls.update()
+    }
+
+    const posDist = camera.position.distanceTo(desiredPosRef.current)
+    const targetDist = controls ? controls.target.distanceTo(desiredTargetRef.current) : 0
+
+    if (posDist < SETTLE_EPSILON && targetDist < SETTLE_EPSILON) {
+      camera.position.copy(desiredPosRef.current)
+      if (controls) {
+        controls.target.copy(desiredTargetRef.current)
+        controls.update()
+      }
+      isTransitioningRef.current = false
+    } else {
+      invalidate()
+    }
+  })
 
   return null
 }
@@ -42,6 +117,7 @@ export interface AngelStudioCanvasProps {
   primaryColorHex: string
   highlightColorHex: string
   focusPreset: CameraFocusPreset
+  focusSeq?: number
   isTurntableActive: boolean
   isPaused?: boolean
   isSleeping?: boolean
@@ -55,6 +131,7 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
   primaryColorHex,
   highlightColorHex,
   focusPreset,
+  focusSeq = 0,
   isTurntableActive,
   isPaused = false,
   isSleeping = false,
@@ -63,6 +140,7 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
   canvasRef,
 }) => {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
+  const isTransitioningRef = useRef(false)
   const frameloopMode = resolveCanvasFrameloop(isSleeping, isPaused, targetFps)
 
   return (
@@ -89,7 +167,12 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
       >
         <color attach="background" args={['#1c1b22']} />
         <FrameGovernor targetFps={targetFps} isSleeping={isSleeping} isPaused={isPaused} />
-        <StudioCameraRig focusPreset={focusPreset} controlsRef={controlsRef} />
+        <StudioCameraRig
+          focusPreset={focusPreset}
+          focusSeq={focusSeq}
+          controlsRef={controlsRef}
+          isTransitioningRef={isTransitioningRef}
+        />
 
         {/* Soft 3-point toy studio lighting */}
         <hemisphereLight args={['#fff8f0', '#2a2736', 1.1]} />
@@ -125,9 +208,12 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
           enableDamping={true}
           dampingFactor={0.08}
           minDistance={0.9}
-          maxDistance={4.2}
+          maxDistance={4.8}
           minPolarAngle={Math.PI * 0.15}
           maxPolarAngle={Math.PI * 0.78}
+          onStart={() => {
+            isTransitioningRef.current = false
+          }}
         />
       </Canvas>
     </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import ArrowLeft from '~icons/lucide/arrow-left'
+import ArrowRight from '~icons/lucide/arrow-right'
 import { CyberButton } from '@/components/CyberButton'
 import { useTuner } from '@/features/tuner/TunerContext'
 

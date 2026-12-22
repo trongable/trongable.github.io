@@ -7,6 +7,7 @@ import { AngelAvatarRig } from '@/features/angel/AngelAvatarRig'
 import { DEFAULT_ANGEL_CONFIG } from '@/features/angel/angelCatalog'
 
 const mockDisposals: ReturnType<typeof vi.fn>[] = []
+let lastBaseScene: THREE.Group | null = null
 
 function attachDisposableCloneSpy(mat: THREE.MeshStandardMaterial) {
   const origClone = mat.clone.bind(mat)
@@ -33,8 +34,15 @@ function makeMockScene(url: string) {
 
     const skinMesh = new THREE.Mesh(new THREE.BufferGeometry(), skinMat)
     const wingMesh = new THREE.Mesh(new THREE.BufferGeometry(), wingMat)
+    wingMesh.name = 'AngelWings'
     const faceMesh = new THREE.Mesh(new THREE.BufferGeometry(), faceMat)
     group.add(skinMesh, wingMesh, faceMesh)
+    const origGroupClone = group.clone.bind(group)
+    group.clone = (recursive?: boolean) => {
+      const cloned = origGroupClone(recursive)
+      lastBaseScene = cloned
+      return cloned
+    }
   } else {
     const partMat = new THREE.MeshStandardMaterial({ color: '#ffffff' })
     attachDisposableCloneSpy(partMat)
@@ -51,6 +59,7 @@ describe('AngelAvatarRig', () => {
 
   afterEach(() => {
     mockDisposals.length = 0
+    lastBaseScene = null
   })
 
   it('mounts base + modular wardrobe GLBs, spins when active, and disposes cloned materials on unmount', () => {
@@ -105,5 +114,39 @@ describe('AngelAvatarRig', () => {
     expect(mockDisposals.length).toBeGreaterThan(0)
     unmount()
     expect(mockDisposals.every((spy) => spy.mock.calls.length >= 1)).toBe(true)
+  })
+
+  it('dynamically offsets AngelWings backward when wearing a hoodie or tee', () => {
+    const { rerender, unmount } = render(
+      <AngelAvatarRig
+        config={{ ...DEFAULT_ANGEL_CONFIG, topId: 'oversized-hoodie' }}
+        primaryColorHex="#e2f872"
+        highlightColorHex="#f5ff9e"
+        isTurntableActive={false}
+      />
+    )
+    const getWings = () => lastBaseScene?.getObjectByName('AngelWings')
+    expect(getWings()?.position.toArray()).toEqual([0, -0.015, -0.056])
+
+    rerender(
+      <AngelAvatarRig
+        config={{ ...DEFAULT_ANGEL_CONFIG, topId: 'graphic-tee' }}
+        primaryColorHex="#e2f872"
+        highlightColorHex="#f5ff9e"
+        isTurntableActive={false}
+      />
+    )
+    expect(getWings()?.position.toArray()).toEqual([0, 0, -0.032])
+
+    rerender(
+      <AngelAvatarRig
+        config={{ ...DEFAULT_ANGEL_CONFIG, topId: 'none' }}
+        primaryColorHex="#e2f872"
+        highlightColorHex="#f5ff9e"
+        isTurntableActive={false}
+      />
+    )
+    expect(getWings()?.position.toArray()).toEqual([0, 0, 0])
+    unmount()
   })
 })

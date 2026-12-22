@@ -1,45 +1,69 @@
 import React, { useState } from 'react'
-import { ANGEL_CONTAINER_STYLES } from '@/features/angel/angelContainerMeta'
+import CameraIcon from '~icons/lucide/camera'
+import GlassesIcon from '~icons/lucide/glasses'
+import PersonStandingIcon from '~icons/lucide/person-standing'
+import ScissorsIcon from '~icons/lucide/scissors'
+import ShirtIcon from '~icons/lucide/shirt'
+import FaceIcon from '~icons/material-symbols/face'
+import PantsIcon from '~icons/ph/pants'
+import SneakerIcon from '~icons/ph/sneaker'
 import {
+  ACCESSORY_COLOR_PRESETS,
   AngelAvatarConfig,
   AngelCategory,
+  BOTTOM_COLOR_PRESETS,
+  ColorPreset,
+  FOOTWEAR_COLOR_PRESETS,
+  HAIR_COLOR_PRESETS,
+  TOP_COLOR_PRESETS,
   getItemsByCategory,
   toggleAccessory,
 } from '@/features/angel/angelCatalog'
 import type { CameraFocusPreset } from '@/features/angel/AngelStudioCanvas'
 import { BodyCustomizerTab, ColorRow } from '@/features/angel/CustomizerControls'
 import { CyberButton } from '@/components/CyberButton'
-import { TunerStyleGrid } from '@/features/tuner/TunerControls'
 
-const CATEGORIES: { id: AngelCategory; label: string }[] = [
-  { id: 'body', label: 'body' },
-  { id: 'hair', label: 'hair' },
-  { id: 'accessories', label: 'acc' },
-  { id: 'tops', label: 'tops' },
-  { id: 'bottoms', label: 'bottoms' },
-  { id: 'footwear', label: 'shoes' },
-  { id: 'stage', label: 'stage' },
+type CustomizeTabCategory = Exclude<AngelCategory, 'stage'>
+
+const CATEGORIES: {
+  id: CustomizeTabCategory
+  label: string
+  Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>
+}[] = [
+  { id: 'body', label: 'body', Icon: FaceIcon },
+  { id: 'hair', label: 'hair', Icon: ScissorsIcon },
+  { id: 'accessories', label: 'acc', Icon: GlassesIcon },
+  { id: 'tops', label: 'tops', Icon: ShirtIcon },
+  { id: 'bottoms', label: 'bottoms', Icon: PantsIcon },
+  { id: 'footwear', label: 'shoes', Icon: SneakerIcon },
 ]
+
+const TAB_FOCUS_MAP: Record<CustomizeTabCategory, CameraFocusPreset> = {
+  body: 'full',
+  hair: 'face',
+  accessories: 'face',
+  tops: 'torso',
+  bottoms: 'bottoms',
+  footwear: 'feet',
+}
 
 type WardrobeSlotCategory = 'hair' | 'tops' | 'bottoms' | 'footwear'
 
 const SLOT_CONFIG_KEYS: Record<
   WardrobeSlotCategory,
-  { idKey: 'hairId' | 'topId' | 'bottomId' | 'footwearId'; colorKey: 'hairColor' | 'topColor' | 'bottomColor' | 'footwearColor' }
+  {
+    idKey: 'hairId' | 'topId' | 'bottomId' | 'footwearId'
+    colorKey: 'hairColor' | 'topColor' | 'bottomColor' | 'footwearColor'
+    palette: readonly ColorPreset[]
+  }
 > = {
-  hair: { idKey: 'hairId', colorKey: 'hairColor' },
-  tops: { idKey: 'topId', colorKey: 'topColor' },
-  bottoms: { idKey: 'bottomId', colorKey: 'bottomColor' },
-  footwear: { idKey: 'footwearId', colorKey: 'footwearColor' },
+  hair: { idKey: 'hairId', colorKey: 'hairColor', palette: HAIR_COLOR_PRESETS },
+  tops: { idKey: 'topId', colorKey: 'topColor', palette: TOP_COLOR_PRESETS },
+  bottoms: { idKey: 'bottomId', colorKey: 'bottomColor', palette: BOTTOM_COLOR_PRESETS },
+  footwear: { idKey: 'footwearId', colorKey: 'footwearColor', palette: FOOTWEAR_COLOR_PRESETS },
 }
 
-const OPTION_GRID_BUTTON_CLASS =
-  'px-2.5 py-2 rounded text-[11px] lowercase text-left cursor-pointer transition-colors'
-const OPTION_GRID_ACTIVE_CLASS = 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-const OPTION_GRID_INACTIVE_CLASS =
-  'border border-[var(--theme-primary)]/25 opacity-80 hover:opacity-100 hover:border-[var(--theme-primary)]'
-
-function isWardrobeSlot(tab: AngelCategory): tab is WardrobeSlotCategory {
+function isWardrobeSlot(tab: CustomizeTabCategory): tab is WardrobeSlotCategory {
   return tab === 'hair' || tab === 'tops' || tab === 'bottoms' || tab === 'footwear'
 }
 
@@ -47,31 +71,43 @@ const WardrobeSlotTab: React.FC<{
   slot: WardrobeSlotCategory
   config: AngelAvatarConfig
   onUpdate: <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => void
-}> = ({ slot, config, onUpdate }) => {
-  const { idKey, colorKey } = SLOT_CONFIG_KEYS[slot]
+  onFocusRegion: (preset: CameraFocusPreset) => void
+}> = ({ slot, config, onUpdate, onFocusRegion }) => {
+  const { idKey, colorKey, palette } = SLOT_CONFIG_KEYS[slot]
   const selectedId = config[idKey]
-  const options = getItemsByCategory(slot).map((item) => ({
-    id: item.id,
-    label: item.label,
-    testId: `item-${slot}-${item.id}`,
-  }))
+  const items = getItemsByCategory(slot)
 
   return (
     <>
-      <TunerStyleGrid
-        options={options}
-        activeValue={selectedId}
-        onSelect={(id) => onUpdate(idKey, id)}
-        gridClassName="grid grid-cols-2 gap-1.5"
-        buttonClassName={OPTION_GRID_BUTTON_CLASS}
-        activeClassName={OPTION_GRID_ACTIVE_CLASS}
-        inactiveClassName={OPTION_GRID_INACTIVE_CLASS}
-      />
+      <div className="grid grid-cols-2 gap-1.5">
+        {items.map((item) => {
+          const isActive = selectedId === item.id
+          return (
+            <CyberButton
+              key={item.id}
+              variant={isActive ? 'solid' : 'outline'}
+              size="sm"
+              data-testid={`item-${slot}-${item.id}`}
+              onClick={() => {
+                onUpdate(idKey, item.id)
+                onFocusRegion(TAB_FOCUS_MAP[slot])
+              }}
+              className="!justify-start truncate"
+            >
+              {item.label}
+            </CyberButton>
+          )
+        })}
+      </div>
       {selectedId !== 'none' && (
         <ColorRow
           label={`${slot} color`}
           value={config[colorKey]}
-          onChange={(hex) => onUpdate(colorKey, hex)}
+          palette={palette}
+          onChange={(hex) => {
+            onUpdate(colorKey, hex)
+            onFocusRegion(TAB_FOCUS_MAP[slot])
+          }}
         />
       )}
     </>
@@ -81,23 +117,26 @@ const WardrobeSlotTab: React.FC<{
 const AccessoriesTab: React.FC<{
   config: AngelAvatarConfig
   onUpdate: <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => void
-}> = ({ config, onUpdate }) => (
+  onFocusRegion: (preset: CameraFocusPreset) => void
+}> = ({ config, onUpdate, onFocusRegion }) => (
   <>
     <div className="grid grid-cols-2 gap-1.5">
       {getItemsByCategory('accessories').map((item) => {
         const isSelected = config.accessoryIds.includes(item.id)
         return (
-          <button
+          <CyberButton
             key={item.id}
-            type="button"
+            variant={isSelected ? 'solid' : 'outline'}
+            size="sm"
             data-testid={`item-accessories-${item.id}`}
-            onClick={() => updateAccessoryList(config, item.id, onUpdate)}
-            className={`${OPTION_GRID_BUTTON_CLASS} ${
-              isSelected ? OPTION_GRID_ACTIVE_CLASS : OPTION_GRID_INACTIVE_CLASS
-            }`}
+            onClick={() => {
+              updateAccessoryList(config, item.id, onUpdate)
+              onFocusRegion('face')
+            }}
+            className="!justify-start truncate"
           >
             {item.label}
-          </button>
+          </CyberButton>
         )
       })}
     </div>
@@ -105,7 +144,11 @@ const AccessoriesTab: React.FC<{
       <ColorRow
         label="accessory color"
         value={config.accessoryColor}
-        onChange={(hex) => onUpdate('accessoryColor', hex)}
+        palette={ACCESSORY_COLOR_PRESETS}
+        onChange={(hex) => {
+          onUpdate('accessoryColor', hex)
+          onFocusRegion('face')
+        }}
       />
     )}
   </>
@@ -118,26 +161,6 @@ function updateAccessoryList(
 ) {
   onUpdate('accessoryIds', toggleAccessory(config.accessoryIds, itemId))
 }
-
-const StageTab: React.FC<{
-  config: AngelAvatarConfig
-  onUpdate: <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => void
-}> = ({ config, onUpdate }) => (
-  <TunerStyleGrid
-    options={ANGEL_CONTAINER_STYLES.map((st) => ({
-      id: st.id,
-      label: st.label,
-      title: st.description,
-      testId: `stage-${st.id}`,
-    }))}
-    activeValue={config.containerStyle}
-    onSelect={(id) => onUpdate('containerStyle', id)}
-    gridClassName="grid grid-cols-2 gap-1.5"
-    buttonClassName={OPTION_GRID_BUTTON_CLASS}
-    activeClassName={OPTION_GRID_ACTIVE_CLASS}
-    inactiveClassName={OPTION_GRID_INACTIVE_CLASS}
-  />
-)
 
 export interface AngelCustomizerPanelProps {
   config: AngelAvatarConfig
@@ -166,7 +189,7 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
   isTurntableActive,
   onToggleTurntable,
 }) => {
-  const [activeTab, setActiveTab] = useState<AngelCategory>('body')
+  const [activeTab, setActiveTab] = useState<CustomizeTabCategory>('body')
 
   const update = <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => {
     onChange({ ...config, [key]: val })
@@ -175,83 +198,109 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
   return (
     <aside
       data-testid="angel-customizer-panel"
-      className="fixed bottom-0 inset-x-0 md:inset-x-auto md:right-6 md:top-14 md:bottom-6 md:w-80 z-30 flex flex-col bg-[#131217]/90 backdrop-blur-md border-t md:border border-[var(--theme-primary)]/30 md:rounded-xl text-[var(--theme-primary)] font-mono text-xs select-none max-h-[46dvh] md:max-h-none"
+      className="relative w-full h-[46dvh] shrink-0 md:fixed md:inset-x-auto md:right-6 md:top-14 md:bottom-6 md:w-80 md:h-auto z-30 flex flex-col bg-[#131217]/90 backdrop-blur-md border-t md:border border-[var(--theme-primary)]/30 md:rounded-xl text-[var(--theme-primary)] font-mono text-xs select-none"
     >
-      {/* Top Studio Controls */}
+      {/* Top View Controls */}
       <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--theme-primary)]/20">
-        <div className="flex items-center gap-1">
-          {(['full', 'face', 'feet'] as CameraFocusPreset[]).map((preset) => (
-            <CyberButton
-              key={preset}
-              variant={focusPreset === preset ? 'solid' : 'outline'}
-              size="xs"
-              onClick={() => onFocusChange(preset)}
-              className={focusPreset === preset ? '!py-0.5' : '!py-0.5 opacity-70 hover:opacity-100'}
-            >
-              {preset}
-            </CyberButton>
-          ))}
-        </div>
-        <CyberButton
-          variant={isTurntableActive ? 'solid' : 'outline'}
-          size="xs"
-          onClick={onToggleTurntable}
-          className={isTurntableActive ? '!py-0.5' : '!py-0.5 opacity-70 hover:opacity-100'}
+        <span
+          aria-label="view"
+          className="inline-flex items-center gap-1.5 font-bold tracking-wider uppercase text-[11px]"
         >
-          {isTurntableActive ? 'spin on' : 'spin off'}
-        </CyberButton>
+          <CameraIcon className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>view</span>
+        </span>
+        <div className="flex items-center gap-1.5">
+          <CyberButton
+            variant={focusPreset === 'full' ? 'solid' : 'outline'}
+            size="sm"
+            onClick={() => onFocusChange('full')}
+            aria-label="Full body view"
+            title="Full body view"
+            className="!w-8 !px-0"
+          >
+            <PersonStandingIcon className="w-3.5 h-3.5" aria-hidden="true" />
+          </CyberButton>
+          <CyberButton
+            variant={isTurntableActive ? 'solid' : 'outline'}
+            size="sm"
+            onClick={onToggleTurntable}
+          >
+            {isTurntableActive ? 'spin on' : 'spin off'}
+          </CyberButton>
+        </div>
       </div>
 
       {/* Category Tabs */}
-      <div
-        role="tablist"
-        aria-label="Angel Builder Categories"
-        className="flex overflow-x-auto gap-1 px-3 py-2 border-b border-[var(--theme-primary)]/20 no-scrollbar"
-      >
-        {CATEGORIES.map((cat) => {
-          const active = activeTab === cat.id
-          return (
-            <button
-              key={cat.id}
-              role="tab"
-              aria-selected={active}
-              data-testid={`tab-${cat.id}`}
-              type="button"
-              onClick={() => setActiveTab(cat.id)}
-              className={`px-2.5 py-1 rounded text-[10px] tracking-wider lowercase shrink-0 cursor-pointer transition-colors ${
-                active
-                  ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-                  : 'border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100 hover:border-[var(--theme-primary)]'
-              }`}
-            >
-              {cat.label}
-            </button>
-          )
-        })}
+      <div className="px-3.5 py-2.5 border-b border-[var(--theme-primary)]/20 space-y-2">
+        <span className="block font-bold tracking-wider uppercase text-[11px]">customize</span>
+        <div
+          role="tablist"
+          aria-label="Angel Builder Categories"
+          className="flex flex-wrap justify-center gap-1.5"
+        >
+          {CATEGORIES.map((cat) => {
+            const active = activeTab === cat.id
+            const Icon = cat.Icon
+            return (
+              <CyberButton
+                key={cat.id}
+                variant={active ? 'solid' : 'outline'}
+                size="sm"
+                role="tab"
+                aria-selected={active}
+                data-testid={`tab-${cat.id}`}
+                onClick={() => {
+                  setActiveTab(cat.id)
+                  onFocusChange(TAB_FOCUS_MAP[cat.id])
+                }}
+                className="gap-1.5 tracking-wider shrink-0"
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{cat.label}</span>
+              </CyberButton>
+            )
+          })}
+        </div>
       </div>
 
       {/* Tab Content */}
       <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
-        {activeTab === 'body' && <BodyCustomizerTab config={config} onUpdate={update} />}
-        {isWardrobeSlot(activeTab) && (
-          <WardrobeSlotTab slot={activeTab} config={config} onUpdate={update} />
+        {activeTab === 'body' && (
+          <BodyCustomizerTab
+            config={config}
+            onUpdate={update}
+            onFocusRegion={onFocusChange}
+          />
         )}
-        {activeTab === 'accessories' && <AccessoriesTab config={config} onUpdate={update} />}
-        {activeTab === 'stage' && <StageTab config={config} onUpdate={update} />}
+        {isWardrobeSlot(activeTab) && (
+          <WardrobeSlotTab
+            slot={activeTab}
+            config={config}
+            onUpdate={update}
+            onFocusRegion={onFocusChange}
+          />
+        )}
+        {activeTab === 'accessories' && (
+          <AccessoriesTab
+            config={config}
+            onUpdate={update}
+            onFocusRegion={onFocusChange}
+          />
+        )}
       </div>
 
       {/* Bottom Action Bar */}
       <div className="grid grid-cols-4 gap-1.5 px-3 py-2.5 border-t border-[var(--theme-primary)]/20">
-        <CyberButton variant="outline" size="xs" onClick={onRandomize} className="!py-1.5">
+        <CyberButton variant="outline" size="sm" onClick={onRandomize} className="!px-2">
           random
         </CyberButton>
-        <CyberButton variant="outline" size="xs" onClick={onReset} className="!py-1.5">
+        <CyberButton variant="outline" size="sm" onClick={onReset} className="!px-2">
           reset
         </CyberButton>
-        <CyberButton variant="outline" size="xs" onClick={onCopyLink} className="!py-1.5">
+        <CyberButton variant="outline" size="sm" onClick={onCopyLink} className="!px-2">
           {copiedLink ? 'copied!' : 'share'}
         </CyberButton>
-        <CyberButton variant="solid" size="xs" onClick={onSavePng} className="!py-1.5">
+        <CyberButton variant="solid" size="sm" onClick={onSavePng} className="!px-2">
           save png
         </CyberButton>
       </div>

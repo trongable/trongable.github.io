@@ -91,13 +91,21 @@ describe('AngelPage Component', () => {
       fireEvent.click(screen.getByTestId('tab-hair'))
       fireEvent.click(screen.getByTestId('item-hair-short-crop'))
       expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-hair')).toBe('short-crop')
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-focus')).toBe('face')
 
       fireEvent.click(screen.getByTestId('tab-tops'))
       fireEvent.click(screen.getByTestId('item-tops-oversized-hoodie'))
       expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-top')).toBe('oversized-hoodie')
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-focus')).toBe('torso')
 
-      fireEvent.click(screen.getByRole('button', { name: 'face' }))
-      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-focus')).toBe('face')
+      fireEvent.click(screen.getByTestId('tab-bottoms'))
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-focus')).toBe('bottoms')
+
+      fireEvent.click(screen.getByTestId('tab-footwear'))
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-focus')).toBe('feet')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Full body view' }))
+      expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-focus')).toBe('full')
 
       fireEvent.click(screen.getByRole('button', { name: /spin off/i }))
       expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-spin')).toBe('true')

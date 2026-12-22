@@ -13,13 +13,13 @@ const VARIANT_CLASSES: Record<CyberButtonVariant, string> = {
   outline:
     'border border-[var(--theme-primary)]/35 hover:bg-[var(--theme-primary)]/15 hover:border-[var(--theme-primary)] text-[var(--theme-primary)] transition-colors',
   solid:
-    'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold hover:opacity-90 transition-opacity',
+    'border border-transparent bg-[var(--theme-primary)] text-[#1c1b22] font-semibold hover:opacity-90 transition-opacity',
 }
 
 const SIZE_CLASSES: Record<CyberButtonSize, string> = {
-  xs: 'px-2 py-1 text-[10px] lowercase',
-  sm: 'px-3 py-1.5 text-xs lowercase',
-  md: 'px-3.5 py-1.5 text-xs lowercase',
+  xs: 'h-7 px-2 text-[10px] leading-none lowercase',
+  sm: 'h-8 px-2.5 text-[11px] leading-none lowercase',
+  md: 'h-9 px-3.5 text-xs leading-none lowercase',
 }
 
 /**

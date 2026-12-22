@@ -1,35 +1,48 @@
 import React from 'react'
 import {
+  EYE_COLOR_PRESETS,
   EYE_STYLES,
   MOUTH_STYLES,
   SKIN_TONE_PRESETS,
   SWATCH_PALETTE,
+  WING_COLOR_PRESETS,
 } from '@/features/angel/angelCatalog'
-import type { AngelAvatarConfig } from '@/features/angel/angelCatalog'
-import { TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
+import type { AngelAvatarConfig, ColorPreset } from '@/features/angel/angelCatalog'
+import type { CameraFocusPreset } from '@/features/angel/AngelStudioCanvas'
+import { CyberButton } from '@/components/CyberButton'
+import { TunerSlider } from '@/features/tuner/TunerControls'
 
 interface ColorRowProps {
   label: string
   value: string
   onChange: (hex: string) => void
+  palette?: readonly (string | ColorPreset)[]
 }
 
 /**
  * Palette swatch row with a custom native color input picker.
  */
-export const ColorRow: React.FC<ColorRowProps> = ({ label, value, onChange }) => (
+export const ColorRow: React.FC<ColorRowProps> = ({
+  label,
+  value,
+  onChange,
+  palette = SWATCH_PALETTE,
+}) => (
   <div className="pt-2 border-t border-[var(--theme-primary)]/15">
-    <div className="flex items-center justify-between mb-1.5 text-[10px] font-mono">
-      <span className="opacity-70">{label}</span>
-      <span className="opacity-90">{value}</span>
+    <div className="flex items-center justify-between mb-1.5 font-mono">
+      <span className="text-[11px] font-semibold opacity-90">{label}</span>
+      <span className="text-[10px] opacity-80">{value}</span>
     </div>
     <div className="flex flex-wrap items-center gap-1.5">
-      {SWATCH_PALETTE.map((hex) => {
+      {palette.map((entry) => {
+        const hex = typeof entry === 'string' ? entry : entry.hex
+        const title = typeof entry === 'string' ? undefined : entry.label
         const active = value.toLowerCase() === hex.toLowerCase()
         return (
           <button
             key={hex}
             type="button"
+            title={title}
             onClick={() => onChange(hex)}
             className={`w-5 h-5 rounded-full border transition-transform cursor-pointer ${
               active
@@ -58,15 +71,20 @@ export const ColorRow: React.FC<ColorRowProps> = ({ label, value, onChange }) =>
 interface BodyCustomizerTabProps {
   config: AngelAvatarConfig
   onUpdate: <K extends keyof AngelAvatarConfig>(key: K, val: AngelAvatarConfig[K]) => void
+  onFocusRegion?: (preset: CameraFocusPreset) => void
 }
 
 /**
  * Body tab controls: skin tone, eye style/color, expression, blush, freckles, and wings.
  */
-export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, onUpdate }) => (
+export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({
+  config,
+  onUpdate,
+  onFocusRegion,
+}) => (
   <>
     <div>
-      <span className="block text-[10px] opacity-70 mb-1.5">skin tone</span>
+      <span className="block text-[11px] font-semibold opacity-90 mb-1.5">skin tone</span>
       <div className="flex flex-wrap items-center gap-1.5">
         {SKIN_TONE_PRESETS.map((tone) => {
           const active = config.skinTone.toLowerCase() === tone.hex.toLowerCase()
@@ -74,7 +92,10 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
             <button
               key={tone.id}
               type="button"
-              onClick={() => onUpdate('skinTone', tone.hex)}
+              onClick={() => {
+                onUpdate('skinTone', tone.hex)
+                onFocusRegion?.('full')
+              }}
               title={tone.label}
               aria-label={`Skin tone ${tone.label}`}
               className={`w-6 h-6 rounded-full border cursor-pointer transition-transform ${
@@ -91,7 +112,10 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
           <input
             type="color"
             value={config.skinTone}
-            onChange={(e) => onUpdate('skinTone', e.target.value)}
+            onChange={(e) => {
+              onUpdate('skinTone', e.target.value)
+              onFocusRegion?.('full')
+            }}
             className="absolute inset-0 opacity-0 cursor-pointer"
             aria-label="Custom skin tone"
           />
@@ -100,35 +124,53 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
     </div>
 
     <div className="pt-2 border-t border-[var(--theme-primary)]/15">
-      <span className="block text-[10px] opacity-70 mb-1.5">eyes</span>
-      <TunerStyleGrid
-        options={EYE_STYLES}
-        activeValue={config.eyeStyle}
-        onSelect={(id) => onUpdate('eyeStyle', id)}
-        gridClassName="grid grid-cols-3 gap-1"
-        buttonClassName="px-2 py-1 rounded text-[10px] lowercase cursor-pointer"
-        activeClassName="bg-[var(--theme-primary)] text-[#1c1b22] font-semibold"
-        inactiveClassName="border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100"
-      />
+      <span className="block text-[11px] font-semibold opacity-90 mb-1.5">eyes</span>
+      <div className="grid grid-cols-3 gap-1.5">
+        {EYE_STYLES.map((style) => (
+          <CyberButton
+            key={style.id}
+            variant={config.eyeStyle === style.id ? 'solid' : 'outline'}
+            size="sm"
+            onClick={() => {
+              onUpdate('eyeStyle', style.id)
+              onFocusRegion?.('face')
+            }}
+            className="!px-1.5 truncate"
+          >
+            {style.label}
+          </CyberButton>
+        ))}
+      </div>
     </div>
 
     <ColorRow
       label="eye color"
       value={config.eyeColor}
-      onChange={(hex) => onUpdate('eyeColor', hex)}
+      palette={EYE_COLOR_PRESETS}
+      onChange={(hex) => {
+        onUpdate('eyeColor', hex)
+        onFocusRegion?.('face')
+      }}
     />
 
     <div className="pt-2 border-t border-[var(--theme-primary)]/15">
-      <span className="block text-[10px] opacity-70 mb-1.5">expression</span>
-      <TunerStyleGrid
-        options={MOUTH_STYLES}
-        activeValue={config.mouthStyle}
-        onSelect={(id) => onUpdate('mouthStyle', id)}
-        gridClassName="grid grid-cols-3 gap-1"
-        buttonClassName="px-2 py-1 rounded text-[10px] lowercase cursor-pointer"
-        activeClassName="bg-[var(--theme-primary)] text-[#1c1b22] font-semibold"
-        inactiveClassName="border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100"
-      />
+      <span className="block text-[11px] font-semibold opacity-90 mb-1.5">expression</span>
+      <div className="grid grid-cols-3 gap-1.5">
+        {MOUTH_STYLES.map((style) => (
+          <CyberButton
+            key={style.id}
+            variant={config.mouthStyle === style.id ? 'solid' : 'outline'}
+            size="sm"
+            onClick={() => {
+              onUpdate('mouthStyle', style.id)
+              onFocusRegion?.('face')
+            }}
+            className="!px-1.5 truncate"
+          >
+            {style.label}
+          </CyberButton>
+        ))}
+      </div>
     </div>
 
     <div className="pt-2 border-t border-[var(--theme-primary)]/15 space-y-2">
@@ -139,24 +181,37 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
         max="1"
         step="0.05"
         value={config.blushIntensity}
-        onChange={(v) => onUpdate('blushIntensity', v)}
+        onChange={(v) => {
+          onUpdate('blushIntensity', v)
+          onFocusRegion?.('face')
+        }}
         ariaLabel="Cheek blush intensity"
-        headerClassName="flex items-center justify-between text-[10px]"
-        labelClassName="opacity-70"
-        valueClassName=""
+        headerClassName="flex items-center justify-between text-[11px]"
+        labelClassName="font-semibold opacity-90"
+        valueClassName="text-[10px] opacity-80"
         inputClassName="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
       />
-      <div className="flex items-center justify-between pt-1">
-        <AngelTogglePill
-          label={`freckles: ${config.freckles ? 'on' : 'off'}`}
-          active={config.freckles}
-          onClick={() => onUpdate('freckles', !config.freckles)}
-        />
-        <AngelTogglePill
-          label={`wings: ${config.wingsEnabled ? 'on' : 'off'}`}
-          active={config.wingsEnabled}
-          onClick={() => onUpdate('wingsEnabled', !config.wingsEnabled)}
-        />
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <CyberButton
+          variant={config.freckles ? 'solid' : 'outline'}
+          size="sm"
+          onClick={() => {
+            onUpdate('freckles', !config.freckles)
+            onFocusRegion?.('face')
+          }}
+        >
+          {`freckles: ${config.freckles ? 'on' : 'off'}`}
+        </CyberButton>
+        <CyberButton
+          variant={config.wingsEnabled ? 'solid' : 'outline'}
+          size="sm"
+          onClick={() => {
+            onUpdate('wingsEnabled', !config.wingsEnabled)
+            onFocusRegion?.('wings')
+          }}
+        >
+          {`wings: ${config.wingsEnabled ? 'on' : 'off'}`}
+        </CyberButton>
       </div>
     </div>
 
@@ -164,26 +219,12 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({ config, on
       <ColorRow
         label="wing color"
         value={config.wingColor}
-        onChange={(hex) => onUpdate('wingColor', hex)}
+        palette={WING_COLOR_PRESETS}
+        onChange={(hex) => {
+          onUpdate('wingColor', hex)
+          onFocusRegion?.('wings')
+        }}
       />
     )}
   </>
-)
-
-const AngelTogglePill: React.FC<{
-  label: string
-  active: boolean
-  onClick: () => void
-}> = ({ label, active, onClick }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`px-2.5 py-1 rounded text-[10px] lowercase cursor-pointer ${
-      active
-        ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-semibold'
-        : 'border border-[var(--theme-primary)]/25 opacity-75 hover:opacity-100'
-    }`}
-  >
-    {label}
-  </button>
 )

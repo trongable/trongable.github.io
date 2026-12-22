@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
-import { Volume2, VolumeX } from 'lucide-react'
+import Volume2 from '~icons/lucide/volume-2'
+import VolumeX from '~icons/lucide/volume-x'
 import { useSound } from '@/context/SoundContext'
 import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
 

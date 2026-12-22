@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
+  ACCESSORY_COLOR_PRESETS,
+  BOTTOM_COLOR_PRESETS,
   DEFAULT_ANGEL_CONFIG,
+  EYE_COLOR_PRESETS,
+  FOOTWEAR_COLOR_PRESETS,
+  HAIR_COLOR_PRESETS,
+  SKIN_TONE_PRESETS,
+  TOP_COLOR_PRESETS,
+  WING_COLOR_PRESETS,
   getItemsByCategory,
   toggleAccessory,
 } from '@/features/angel/angelCatalog'
@@ -64,5 +72,25 @@ describe('angelCatalog', () => {
     const rand = randomizeAngelConfig('pedestal')
     expect(rand.containerStyle).toBe('pedestal')
     expect(rand.skinTone).toMatch(/^#/)
+
+    const ids = SKIN_TONE_PRESETS.map((t) => t.id)
+    expect(ids.length).toBeGreaterThanOrEqual(8)
+    expect(ids).not.toContain('pastel-mint')
+    expect(ids).not.toContain('pastel-lilac')
+
+    const eyeHexes = EYE_COLOR_PRESETS.map((c) => c.hex)
+    expect(eyeHexes).toContain(DEFAULT_ANGEL_CONFIG.eyeColor)
+    expect(eyeHexes).not.toContain('#e2f872')
+    expect(eyeHexes).not.toContain('#eb6b34')
+
+    expect(WING_COLOR_PRESETS[0].hex).toBe('#faf8f5')
+    expect(HAIR_COLOR_PRESETS.map((c) => c.hex)).toContain(DEFAULT_ANGEL_CONFIG.hairColor)
+    expect(ACCESSORY_COLOR_PRESETS.map((c) => c.hex)).toContain(DEFAULT_ANGEL_CONFIG.accessoryColor)
+    expect(TOP_COLOR_PRESETS.length).toBe(25)
+    expect(TOP_COLOR_PRESETS.map((c) => c.hex)).toContain(DEFAULT_ANGEL_CONFIG.topColor)
+    expect(BOTTOM_COLOR_PRESETS.length).toBe(25)
+    expect(BOTTOM_COLOR_PRESETS.map((c) => c.hex)).toContain(DEFAULT_ANGEL_CONFIG.bottomColor)
+    expect(FOOTWEAR_COLOR_PRESETS.length).toBe(25)
+    expect(FOOTWEAR_COLOR_PRESETS.map((c) => c.hex)).toContain(DEFAULT_ANGEL_CONFIG.footwearColor)
   })
 })

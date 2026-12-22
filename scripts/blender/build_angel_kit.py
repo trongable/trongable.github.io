@@ -506,14 +506,14 @@ def build_angel_wings():
     wing_parts = []
     for sx in (-1.0, 1.0):
         for fi, (ox, oz, sx_len, sz_len, rot_y) in enumerate([
-            (0.044, 0.502, 0.042, 0.016, 0.25),
-            (0.040, 0.484, 0.036, 0.014, 0.12),
-            (0.035, 0.468, 0.028, 0.012, 0.02),
+            (0.056, 0.520, 0.056, 0.021, 0.28),
+            (0.049, 0.496, 0.046, 0.017, 0.14),
+            (0.041, 0.476, 0.035, 0.014, 0.03),
         ]):
             w = add_ellipsoid(
                 f"Wing_{sx}_{fi}",
-                (sx * ox, 0.088, oz),
-                (sx_len, 0.012, sz_len),
+                (sx * ox, 0.098, oz),
+                (sx_len, 0.014, sz_len),
                 rot=(0.12, sx * -rot_y, sx * -0.18),
                 segs=18,
                 rings=12,
@@ -545,18 +545,18 @@ def export_glb(objs, filepath):
 
 def build_hair_short_crop():
     parts = [
-        add_ellipsoid("Crown", (0.0, 0.008, 0.818), (0.178, 0.176, 0.168), segs=28, rings=18),
-        add_ellipsoid("BackCap", (0.0, 0.068, 0.742), (0.166, 0.115, 0.145), segs=24, rings=16),
+        add_ellipsoid("Crown", (0.0, 0.008, 0.828), (0.194, 0.190, 0.192), segs=28, rings=18),
+        add_ellipsoid("BackCap", (0.0, 0.068, 0.770), (0.186, 0.132, 0.162), segs=24, rings=16),
     ]
     for i in range(7):
         ang = -0.75 + i * 0.25
-        bx = math.sin(ang) * 0.142
-        by = -math.cos(ang) * 0.150
+        bx = math.sin(ang) * 0.156
+        by = -math.cos(ang) * 0.168
         parts.append(
             add_ellipsoid(
                 f"Bang_{i}",
-                (bx, by, 0.862),
-                (0.036, 0.020, 0.044),
+                (bx, by, 0.896),
+                (0.042, 0.024, 0.050),
                 rot=(0.25, 0.0, ang * 0.7),
                 segs=16,
                 rings=10,
@@ -570,16 +570,16 @@ def build_hair_short_crop():
 
 def build_hair_long_bob():
     parts = [
-        add_ellipsoid("Crown", (0.0, 0.008, 0.818), (0.180, 0.178, 0.172), segs=28, rings=18),
-        add_ellipsoid("BackCurtain", (0.0, 0.082, 0.675), (0.176, 0.102, 0.168), segs=24, rings=16),
+        add_ellipsoid("Crown", (0.0, 0.008, 0.828), (0.196, 0.192, 0.194), segs=28, rings=18),
+        add_ellipsoid("BackCurtain", (0.0, 0.086, 0.705), (0.194, 0.118, 0.182), segs=24, rings=16),
     ]
     for sx in (-1.0, 1.0):
         side = create_loft_tube(
             f"SideLock_{sx}",
             [
-                (sx * 0.162, -0.025, 0.805, 0.040, 0.044, 0.0),
-                (sx * 0.174, -0.032, 0.695, 0.044, 0.048, 0.0),
-                (sx * 0.180, -0.035, 0.595, 0.048, 0.050, 0.0),
+                (sx * 0.182, -0.026, 0.835, 0.046, 0.050, 0.0),
+                (sx * 0.192, -0.032, 0.725, 0.050, 0.054, 0.0),
+                (sx * 0.196, -0.035, 0.615, 0.054, 0.056, 0.0),
             ],
             segs=16,
         )
@@ -590,39 +590,122 @@ def build_hair_long_bob():
     return [hair]
 
 
+def create_beveled_box(name, loc, size, rot=(0.0, 0.0, 0.0), bevel_width=0.003, segments=1):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    sx, sy, sz = size
+    for v in bm.verts:
+        v.co.x *= sx
+        v.co.y *= sy
+        v.co.z *= sz
+    bmesh.ops.bevel(
+        bm,
+        geom=list(bm.edges),
+        offset=bevel_width,
+        segments=segments,
+        affect="EDGES",
+        clamp_overlap=True,
+    )
+    for f in bm.faces:
+        f.smooth = False
+    mesh = bpy.data.meshes.new(name + "_mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    obj.rotation_euler = rot
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    obj.select_set(False)
+    return obj
+
+
+def create_slide_strap(
+    name,
+    sx,
+    y_center=-0.075,
+    y_depth=0.044,
+    z_base=0.010,
+    z_peak=0.044,
+    x_inner=0.016,
+    x_outer=0.102,
+    thickness=0.009,
+    arc_segs=20,
+):
+    """Builds a snug superellipse arch strap wrapping over the instep down into both sole edges."""
+    bm = bmesh.new()
+    mid_x = (x_inner + x_outer) * 0.5
+    half_w = (x_outer - x_inner) * 0.5
+    arch_h = z_peak - z_base
+
+    sections = []
+    for i in range(arc_segs + 1):
+        t = i / arc_segs
+        ang = math.pi * (1.0 - t)  # inner (pi) -> top (pi/2) -> outer (0)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Mild superellipse flattening hugs the broad rounded top of the foot without gaping
+        sc = math.copysign(abs(ca) ** 0.78, ca)
+        ss = sa ** 0.78
+        # Tuck front/back width slightly at sole anchors so corners stay inside the oval sole
+        depth_scale = 0.65 + 0.35 * ss
+        y0 = y_center - y_depth * 0.5 * depth_scale + 0.008 * (1.0 - ss)
+        y1 = y_center + y_depth * 0.5 * depth_scale + 0.008 * (1.0 - ss)
+        ix = sx * (mid_x + sc * half_w)
+        iz = z_base + ss * arch_h
+        ox = sx * (mid_x + sc * (half_w + thickness))
+        oz = z_base + ss * (arch_h + thickness)
+        sections.append([
+            bm.verts.new((ix, y0, iz)),
+            bm.verts.new((ix, y1, iz)),
+            bm.verts.new((ox, y1, oz)),
+            bm.verts.new((ox, y0, oz)),
+        ])
+
+    for i in range(arc_segs):
+        a, b = sections[i], sections[i + 1]
+        for k in range(4):
+            nk = (k + 1) % 4
+            f = bm.faces.new((a[k], a[nk], b[nk], b[k]))
+            f.smooth = True
+
+    bm.faces.new((sections[0][3], sections[0][2], sections[0][1], sections[0][0])).smooth = True
+    bm.faces.new((sections[-1][0], sections[-1][1], sections[-1][2], sections[-1][3])).smooth = True
+
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    mesh = bpy.data.meshes.new(name + "_mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
 def build_acc_round_glasses():
     parts = []
     for sx in (-1.0, 1.0):
         bpy.ops.mesh.primitive_torus_add(
             major_radius=0.042,
-            minor_radius=0.0048,
-            major_segments=28,
-            minor_segments=10,
-            location=(sx * 0.064, -0.174, 0.696),
-            rotation=(math.pi / 2, 0.0, sx * -0.12),
+            minor_radius=0.0024,
+            major_segments=32,
+            minor_segments=12,
+            location=(sx * 0.056, -0.178, 0.725),
+            rotation=(math.pi / 2, 0.0, 0.0),
         )
         parts.append(bpy.context.active_object)
-        temple = create_loft_tube(
-            f"Temple_{sx}",
-            [
-                (sx * 0.104, -0.168, 0.700, 0.004, 0.004, 0.0),
-                (sx * 0.166, 0.015, 0.702, 0.004, 0.004, 0.0),
-            ],
-            segs=8,
-        )
-        parts.append(temple)
     bridge = create_loft_tube(
         "Bridge",
         [
-            (-0.020, -0.178, 0.700, 0.004, 0.004, 0.0),
-            (0.020, -0.178, 0.700, 0.004, 0.004, 0.0),
+            (-0.016, -0.178, 0.729, 0.0032, 0.0032, 0.0),
+            (0.016, -0.178, 0.729, 0.0032, 0.0032, 0.0),
         ],
-        segs=8,
+        segs=10,
     )
     parts.append(bridge)
     glasses = join_objects(parts, "RoundGlasses")
     glasses.data.materials.append(
-        make_material("mat_accessory", (0.12, 0.12, 0.14, 1.0), 0.22, metallic=0.85)
+        make_material("mat_accessory", (0.66, 0.58, 0.53, 1.0), 0.30, metallic=0.15)
     )
     return [glasses]
 
@@ -641,7 +724,7 @@ def build_acc_halo():
     for poly in halo.data.polygons:
         poly.use_smooth = True
     halo.data.materials.append(
-        make_material("mat_accessory", (0.95, 0.85, 0.35, 1.0), 0.18, metallic=0.9)
+        make_material("mat_accessory", (0.95, 0.85, 0.35, 1.0), 0.32, metallic=0.0)
     )
     return [halo]
 
@@ -650,33 +733,34 @@ def build_top_oversized_hoodie():
     torso = create_loft_tube(
         "HoodieTorso",
         [
-            (0.0, -0.010, 0.305, 0.128, 0.122, 0.0),
-            (0.0, -0.012, 0.365, 0.128, 0.122, 0.0),
-            (0.0, -0.006, 0.455, 0.116, 0.106, 0.0),
-            (0.0, 0.002, 0.525, 0.106, 0.094, 0.0),
-            (0.0, 0.006, 0.562, 0.082, 0.078, 0.0),
+            (0.0, -0.011, 0.315, 0.136, 0.130, 0.0),
+            (0.0, -0.012, 0.385, 0.138, 0.132, 0.0),
+            (0.0, -0.005, 0.480, 0.128, 0.118, 0.0),
+            (0.0, 0.002, 0.558, 0.128, 0.116, 0.0),
+            (0.0, 0.004, 0.585, 0.108, 0.098, 0.0),
+            (0.0, 0.006, 0.602, 0.088, 0.084, 0.0),
         ],
         segs=24,
     )
     parts = [
         torso,
-        add_ellipsoid("HoodBack", (0.0, 0.078, 0.545), (0.090, 0.056, 0.044), rot=(-0.35, 0.0, 0.0)),
+        add_ellipsoid("HoodBack", (0.0, 0.084, 0.585), (0.096, 0.060, 0.048), rot=(-0.35, 0.0, 0.0)),
     ]
     for sx in (-1.0, 1.0):
         sleeve = create_loft_tube(
             f"Sleeve_{sx}",
             [
-                (sx * 0.072, 0.002, 0.512, 0.048, 0.048, 0.0),
-                (sx * 0.105, -0.004, 0.465, 0.050, 0.050, 0.0),
-                (sx * 0.135, -0.010, 0.415, 0.044, 0.044, 0.0),
-                (sx * 0.162, -0.018, 0.348, 0.038, 0.036, 0.0),
+                (sx * 0.068, 0.004, 0.562, 0.066, 0.066, 0.0),
+                (sx * 0.112, -0.002, 0.514, 0.060, 0.060, 0.0),
+                (sx * 0.144, -0.008, 0.452, 0.052, 0.052, 0.0),
+                (sx * 0.178, -0.020, 0.358, 0.042, 0.040, 0.0),
             ],
             segs=16,
         )
         parts.append(sleeve)
     hoodie = join_objects(parts, "OversizedHoodie")
     apply_subsurf_smooth(hoodie, levels=1)
-    hoodie.data.materials.append(make_material("mat_top", (0.92, 0.42, 0.18, 1.0), 0.65))
+    hoodie.data.materials.append(make_material("mat_top", (0.96, 0.71, 0.54, 1.0), 0.65))
     return [hoodie]
 
 
@@ -684,11 +768,12 @@ def build_top_graphic_tee():
     torso = create_loft_tube(
         "TeeTorso",
         [
-            (0.0, -0.010, 0.315, 0.122, 0.116, 0.0),
-            (0.0, -0.012, 0.365, 0.122, 0.116, 0.0),
-            (0.0, -0.006, 0.455, 0.112, 0.100, 0.0),
-            (0.0, 0.002, 0.525, 0.102, 0.090, 0.0),
-            (0.0, 0.006, 0.558, 0.078, 0.074, 0.0),
+            (0.0, -0.011, 0.325, 0.130, 0.124, 0.0),
+            (0.0, -0.012, 0.385, 0.132, 0.126, 0.0),
+            (0.0, -0.005, 0.480, 0.124, 0.112, 0.0),
+            (0.0, 0.002, 0.558, 0.124, 0.112, 0.0),
+            (0.0, 0.005, 0.585, 0.106, 0.096, 0.0),
+            (0.0, 0.006, 0.600, 0.086, 0.082, 0.0),
         ],
         segs=24,
     )
@@ -697,8 +782,9 @@ def build_top_graphic_tee():
         sleeve = create_loft_tube(
             f"ShortSleeve_{sx}",
             [
-                (sx * 0.072, 0.002, 0.512, 0.046, 0.046, 0.0),
-                (sx * 0.122, -0.006, 0.440, 0.044, 0.044, 0.0),
+                (sx * 0.068, 0.004, 0.558, 0.062, 0.062, 0.0),
+                (sx * 0.112, -0.004, 0.510, 0.058, 0.058, 0.0),
+                (sx * 0.144, -0.008, 0.460, 0.052, 0.052, 0.0),
             ],
             segs=16,
         )
@@ -713,9 +799,9 @@ def build_bottom_athletic_shorts():
     waist = create_loft_tube(
         "ShortsWaist",
         [
-            (0.0, 0.004, 0.248, 0.120, 0.112, 0.0),
-            (0.0, -0.006, 0.295, 0.126, 0.118, 0.0),
-            (0.0, -0.012, 0.338, 0.126, 0.118, 0.0),
+            (0.0, -0.002, 0.265, 0.138, 0.132, 0.0),
+            (0.0, -0.008, 0.318, 0.142, 0.136, 0.0),
+            (0.0, -0.011, 0.375, 0.138, 0.132, 0.0),
         ],
         segs=24,
     )
@@ -725,8 +811,9 @@ def build_bottom_athletic_shorts():
             create_loft_tube(
                 f"ShortLeg_{sx}",
                 [
-                    (sx * 0.052, 0.000, 0.280, 0.066, 0.066, 0.0),
-                    (sx * 0.054, -0.002, 0.190, 0.062, 0.062, 0.0),
+                    (sx * 0.050, -0.022, 0.335, 0.078, 0.078, 0.0),
+                    (sx * 0.053, -0.014, 0.270, 0.074, 0.074, 0.0),
+                    (sx * 0.055, -0.008, 0.205, 0.068, 0.068, 0.0),
                 ],
                 segs=18,
             )
@@ -741,32 +828,56 @@ def build_bottom_cargo_pants():
     waist = create_loft_tube(
         "PantsWaist",
         [
-            (0.0, 0.004, 0.248, 0.120, 0.112, 0.0),
-            (0.0, -0.006, 0.295, 0.126, 0.118, 0.0),
-            (0.0, -0.012, 0.338, 0.126, 0.118, 0.0),
+            (0.0, -0.002, 0.265, 0.138, 0.132, 0.0),
+            (0.0, -0.008, 0.318, 0.142, 0.136, 0.0),
+            (0.0, -0.011, 0.375, 0.138, 0.132, 0.0),
         ],
         segs=24,
     )
-    parts = [waist]
+    body_parts = [waist]
     for sx in (-1.0, 1.0):
-        parts.append(
+        body_parts.append(
             create_loft_tube(
                 f"PantLeg_{sx}",
                 [
-                    (sx * 0.052, 0.000, 0.280, 0.066, 0.066, 0.0),
-                    (sx * 0.054, -0.002, 0.165, 0.060, 0.060, 0.0),
-                    (sx * 0.056, -0.002, 0.062, 0.054, 0.054, 0.0),
+                    (sx * 0.050, -0.022, 0.335, 0.078, 0.078, 0.0),
+                    (sx * 0.053, -0.014, 0.265, 0.074, 0.074, 0.0),
+                    (sx * 0.056, -0.008, 0.186, 0.066, 0.066, 0.0),
+                    (sx * 0.059, -0.004, 0.058, 0.058, 0.058, 0.0),
                 ],
                 segs=18,
             )
         )
-        parts.append(
-            add_ellipsoid(f"CargoPocket_{sx}", (sx * 0.110, -0.002, 0.175), (0.018, 0.030, 0.036))
+    pants_body = join_objects(body_parts, "CargoPantsBody")
+    apply_subsurf_smooth(pants_body, levels=1)
+
+    pocket_parts = []
+    for sx in (-1.0, 1.0):
+        pocket_parts.append(
+            create_beveled_box(
+                f"CargoPocket_{sx}",
+                (sx * 0.118, -0.009, 0.184),
+                (0.022, 0.046, 0.056),
+                rot=(0.0, sx * -0.04, 0.0),
+                bevel_width=0.003,
+                segments=1,
+            )
         )
-    pants = join_objects(parts, "CargoPants")
-    apply_subsurf_smooth(pants, levels=1)
-    pants.data.materials.append(make_material("mat_bottom", (0.24, 0.28, 0.24, 1.0), 0.70))
-    return [pants]
+        pocket_parts.append(
+            create_beveled_box(
+                f"CargoFlap_{sx}",
+                (sx * 0.121, -0.009, 0.210),
+                (0.024, 0.048, 0.015),
+                rot=(0.0, sx * -0.04, 0.0),
+                bevel_width=0.002,
+                segments=1,
+            )
+        )
+    mat = make_material("mat_bottom", (0.62, 0.76, 0.67, 1.0), 0.70)
+    pants_body.data.materials.append(mat)
+    for p in pocket_parts:
+        p.data.materials.append(mat)
+    return [pants_body] + pocket_parts
 
 
 def build_footwear_sneakers():
@@ -776,11 +887,11 @@ def build_footwear_sneakers():
             create_loft_tube(
                 f"Sneaker_{sx}",
                 [
-                    (sx * 0.056, -0.034, 0.000, 0.056, 0.074, sx * -0.05),
-                    (sx * 0.056, -0.034, 0.036, 0.058, 0.078, sx * -0.05),
-                    (sx * 0.056, -0.010, 0.062, 0.050, 0.054, sx * -0.05),
+                    (sx * 0.059, -0.040, 0.000, 0.064, 0.090, 0.0),
+                    (sx * 0.059, -0.040, 0.036, 0.066, 0.092, 0.0),
+                    (sx * 0.059, -0.024, 0.068, 0.054, 0.066, 0.0),
                 ],
-                segs=20,
+                segs=24,
             )
         )
     shoes = join_objects(parts, "Sneakers")
@@ -790,29 +901,39 @@ def build_footwear_sneakers():
 
 
 def build_footwear_slides():
-    parts = []
+    sole_parts = []
+    strap_parts = []
     for sx in (-1.0, 1.0):
-        parts.append(
+        sole_parts.append(
             create_loft_tube(
                 f"SlideSole_{sx}",
                 [
-                    (sx * 0.056, -0.032, 0.000, 0.054, 0.072, sx * -0.05),
-                    (sx * 0.056, -0.032, 0.016, 0.056, 0.074, sx * -0.05),
+                    (sx * 0.059, -0.031, 0.000, 0.062, 0.0792, 0.0),
+                    (sx * 0.059, -0.031, 0.018, 0.064, 0.081, 0.0),
                 ],
-                segs=20,
+                segs=24,
             )
         )
-        parts.append(
-            add_ellipsoid(
+        strap_parts.append(
+            create_slide_strap(
                 f"SlideStrap_{sx}",
-                (sx * 0.056, -0.038, 0.036),
-                (0.052, 0.030, 0.022),
-                rot=(0.0, 0.0, sx * -0.05),
+                sx,
+                y_center=-0.075,
+                y_depth=0.044,
+                z_base=0.010,
+                z_peak=0.044,
+                x_inner=0.016,
+                x_outer=0.102,
+                thickness=0.009,
+                arc_segs=20,
             )
         )
-    slides = join_objects(parts, "Slides")
-    apply_subsurf_smooth(slides, levels=1)
-    slides.data.materials.append(make_material("mat_footwear", (0.14, 0.14, 0.16, 1.0), 0.40))
+    soles = join_objects(sole_parts, "SlideSoles")
+    apply_subsurf_smooth(soles, levels=1)
+    straps = join_objects(strap_parts, "SlideStraps")
+    apply_subsurf_smooth(straps, levels=1)
+    slides = join_objects([soles, straps], "Slides")
+    slides.data.materials.append(make_material("mat_footwear", (0.16, 0.16, 0.19, 1.0), 0.40))
     return [slides]
 
 

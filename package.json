@@ -39,14 +39,18 @@
     "@react-three/fiber": "^9.8.2",
     "button-sounds": "^1.0.2",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.73.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.7.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "^1.2.168",
+    "@iconify-json/material-symbols": "^1.2.103",
+    "@iconify-json/ph": "^1.2.2",
     "@playwright/test": "^1.65.1",
+    "@svgr/core": "^8.1.0",
+    "@svgr/plugin-jsx": "^8.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
@@ -60,6 +64,7 @@
     "oxlint": "^1.94.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
+    "unplugin-icons": "^24.0.1",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"
   }

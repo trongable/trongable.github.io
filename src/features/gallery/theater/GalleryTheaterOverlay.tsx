@@ -3,7 +3,8 @@ import { GalleryItem, GALLERY_DATA } from '@/features/gallery/data/galleryData'
 import { useTuner } from '@/features/tuner/TunerContext'
 import { useSound } from '@/context/SoundContext'
 import { CyberButton } from '@/components/CyberButton'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import ArrowLeft from '~icons/lucide/arrow-left'
+import ArrowRight from '~icons/lucide/arrow-right'
 import {
   SNAP_BACK_EASING,
   computePeekingOffsetX,

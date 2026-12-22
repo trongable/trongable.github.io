@@ -55,6 +55,11 @@ export interface AngelAvatarRigProps {
  * Renders the bald Angel base `.glb` + modular wardrobe `.glb` slots,
  * dynamic CanvasTexture face overlay, and optional Angel 3D stage enclosure.
  */
+const WING_OFFSETS_BY_TOP: Record<string, readonly [number, number, number]> = {
+  'oversized-hoodie': [0, -0.015, -0.056],
+  'graphic-tee': [0, 0, -0.032],
+}
+
 export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
   config,
   primaryColorHex,
@@ -64,7 +69,7 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
 }) => {
   const spinGroupRef = useRef<THREE.Group>(null)
 
-  const baseGltf = useGLTF('/models/angel/base-angel.glb?v=3')
+  const baseGltf = useGLTF('/models/angel/base-angel.glb?v=5')
 
   const baseScene = useMemo(() => cloneGltfSceneWithMaterials(baseGltf.scene), [baseGltf.scene])
 
@@ -107,6 +112,12 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
           mesh.visible = config.wingsEnabled
           mat.color.set(config.wingColor)
           mat.roughness = 0.36
+          const wingOffset = WING_OFFSETS_BY_TOP[config.topId]
+          if (wingOffset) {
+            mesh.position.set(wingOffset[0], wingOffset[1], wingOffset[2])
+          } else {
+            mesh.position.set(0, 0, 0)
+          }
         } else if (matName.includes('mat_face_overlay') && mat instanceof THREE.MeshStandardMaterial) {
           mesh.castShadow = false
           mesh.receiveShadow = false
@@ -121,7 +132,7 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
         }
       })
     })
-  }, [baseScene, config.skinTone, config.wingsEnabled, config.wingColor, faceTexture])
+  }, [baseScene, config.skinTone, config.wingsEnabled, config.wingColor, config.topId, faceTexture])
 
   useEffect(() => {
     return () => disposeSceneMaterials(baseScene)

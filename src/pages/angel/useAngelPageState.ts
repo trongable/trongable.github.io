@@ -23,6 +23,7 @@ export function useAngelPageState(queryParams: Record<string, string>) {
     readInitialAngelConfig(queryParams?.a)
   )
   const [focusPreset, setFocusPreset] = useState<CameraFocusPreset>('full')
+  const [focusSeq, setFocusSeq] = useState(0)
   const [isTurntableActive, setIsTurntableActive] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
 
@@ -73,6 +74,11 @@ export function useAngelPageState(queryParams: Record<string, string>) {
     setConfig((prev) => randomizeAngelConfig(prev.containerStyle))
   }, [])
 
+  const handleFocusChange = useCallback((preset: CameraFocusPreset) => {
+    setFocusPreset(preset)
+    setFocusSeq((n) => n + 1)
+  }, [])
+
   const handleToggleTurntable = useCallback(() => {
     setIsTurntableActive((prev) => !prev)
   }, [])
@@ -82,7 +88,9 @@ export function useAngelPageState(queryParams: Record<string, string>) {
     config,
     setConfig,
     focusPreset,
+    focusSeq,
     setFocusPreset,
+    handleFocusChange,
     isTurntableActive,
     copiedLink,
     handleCopyLink,
