@@ -5,14 +5,15 @@ import type { MarbleSpec } from '@/features/marbles/data/marblesData'
 import type { MarblesSceneParams } from '@/features/marbles/data/marblesTunerConfig'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { FloorCursorState, MeshFloor } from '@/features/marbles/scene/MeshFloor'
-import { MarbleCascade, MarblePovTelemetry } from '@/features/marbles/scene/MarbleCascade'
+import { MarbleCascade } from '@/features/marbles/scene/MarbleCascade'
+import type { MutablePovTelemetry as MarblePovTelemetry } from '@/features/marbles/math/marbleGlitchMath'
 import { SkateparkArena } from '@/features/marbles/scene/SkateparkArena'
 import { MARBLE_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import { generateSkateparkLayout } from '@/features/marbles/math/marbleSkatepark'
 import { MarblesCameraRig } from '@/features/marbles/scene/MarblesCameraRig'
 import type { MarblePovOrbitState } from '@/features/marbles/math/marblePovMath'
 import { useSkateparkWarmup } from '@/features/marbles/hooks/useSkateparkWarmup'
-import { computeResponsiveLaneHalfWidth } from '@/features/marbles/scene/marblesViewportMath'
+import { computeResponsiveLaneHalfWidth } from '@/features/marbles/math/marblesViewportMath'
 
 export interface MarblesSceneContentProps {
   theme: ThemeColor

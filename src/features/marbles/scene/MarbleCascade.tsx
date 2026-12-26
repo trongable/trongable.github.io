@@ -23,7 +23,7 @@ import type { FloorCursorState } from '@/features/marbles/scene/MeshFloor'
 import { useMarbleTiltSensor } from '@/features/marbles/hooks/useMarbleTiltSensor'
 import { useMarbleSlotInteraction } from '@/features/marbles/hooks/useMarbleSlotInteraction'
 import { useMarbleCascadeGlitch } from '@/features/marbles/hooks/useMarbleCascadeGlitch'
-import { writePovTelemetry } from '@/features/marbles/math/marbleGlitchMath'
+import { MutablePovTelemetry, writePovTelemetry } from '@/features/marbles/math/marbleGlitchMath'
 import { POV_BULLET_TIME_SCALE } from '@/features/marbles/math/marblePovMath'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { useWrappedButtonSounds } from '@/hooks/useWrappedButtonSounds'
@@ -36,16 +36,7 @@ import {
 } from '@/features/marbles/loaders/marbleUploadQueue'
 import { MARBLE_DEFAULT_CHROMATIC_STRENGTH } from '@/features/marbles/shaders/ornamentMarbleShader'
 
-export interface MarblePovTelemetry {
-  index: number | null
-  x: number
-  y: number
-  z: number
-  vx: number
-  vy: number
-  vz: number
-  radius: number
-}
+export type MarblePovTelemetry = MutablePovTelemetry
 
 export interface MarbleCascadeProps {
   theme: ThemeColor
@@ -91,7 +82,7 @@ export const MarbleCascade: React.FC<MarbleCascadeProps> = React.memo(({
   onTriggerMayhem,
 }) => {
   const { gl, invalidate } = useThree()
-  const maxAnisotropy = getClampedMaxAnisotropy(gl)
+  const maxAnisotropy = useMemo(() => getClampedMaxAnisotropy(gl), [gl])
 
   const sharedSphereGeo = useMemo(() => new THREE.SphereGeometry(1, 36, 26), [])
   const uploadQueue = useMemo(() => new MarbleTextureUploadQueue(), [])

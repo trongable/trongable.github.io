@@ -14,8 +14,8 @@ import {
   WING_COLOR_PRESETS,
   findWardrobeItem,
   getItemsByCategory,
-} from '@/features/angel/angelCatalog'
-import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+} from '@/features/angel/data/angelCatalog'
+import type { AngelContainerStyle } from '@/features/angel/data/angelContainerMeta'
 import { safeGetStorageItem, safeSetStorageItem } from '@/utils/storageUtils'
 
 export function randomizeAngelConfig(
@@ -119,4 +119,14 @@ export function readInitialAngelConfig(queryParamA?: string): AngelAvatarConfig 
 
 export function persistAngelConfig(config: AngelAvatarConfig): void {
   safeSetStorageItem(ANGEL_AVATAR_STORAGE_KEY, encodeAngelConfig(config))
+}
+
+export function toggleAccessory(currentIds: string[], targetId: string): string[] {
+  const exists = currentIds.includes(targetId)
+  if (exists) {
+    return currentIds.filter((id) => id !== targetId)
+  }
+  const target = findWardrobeItem('accessories', targetId)
+  const excluded = new Set(target?.excludes ?? [])
+  return [...currentIds.filter((id) => !excluded.has(id)), targetId]
 }

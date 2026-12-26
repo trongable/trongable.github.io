@@ -1,61 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react'
+import { RouteLocation, parseLocation } from '@/routes/routeLocation'
+
+export type { RouteLocation }
+export { parseLocation }
 
 export type RoutePath = '/' | '/about' | '/marbles' | '/more' | '/angel' | '/gallery' | '/ui-catalog'
-
-export interface RouteLocation {
-  currentPath: string
-  search: string
-  queryParams: Record<string, string>
-}
 
 export interface RouterContextType {
   currentPath: string
   search: string
   queryParams: Record<string, string>
   navigate: (path: string) => void
-}
-
-export function parseLocation(): RouteLocation {
-  if (typeof window === 'undefined') {
-    return { currentPath: '/', search: '', queryParams: {} }
-  }
-
-  const hash = window.location.hash
-  let rawPath = ''
-  let hashSearch = ''
-
-  if (hash.startsWith('#/')) {
-    const raw = hash.slice(1) // e.g. '/about' or '/?halo=true'
-    const qIndex = raw.indexOf('?')
-    if (qIndex !== -1) {
-      rawPath = raw.slice(0, qIndex) || '/'
-      hashSearch = raw.slice(qIndex)
-    } else {
-      rawPath = raw || '/'
-    }
-  } else {
-    rawPath = window.location.pathname.replace(/\/$/, '') || '/'
-  }
-
-  // Combine query parameters from window.location.search and hash search
-  const searchParams = new URLSearchParams(window.location.search)
-  if (hashSearch) {
-    const hashParams = new URLSearchParams(hashSearch)
-    hashParams.forEach((val, key) => searchParams.set(key, val))
-  }
-
-  const queryParams: Record<string, string> = {}
-  searchParams.forEach((val, key) => {
-    queryParams[key] = val
-  })
-
-  const fullSearch = searchParams.toString() ? `?${searchParams.toString()}` : ''
-
-  return {
-    currentPath: rawPath === '' ? '/' : rawPath,
-    search: fullSearch,
-    queryParams,
-  }
 }
 
 const RouterContext = createContext<RouterContextType>({

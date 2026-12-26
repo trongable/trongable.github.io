@@ -10,9 +10,11 @@ export function getClampedMaxAnisotropy(gl: THREE.WebGLRenderer | undefined): nu
 export interface Canvas2DTextureOptions {
   colorSpace?: THREE.ColorSpace
   flipY?: boolean
+  generateMipmaps?: boolean
   minFilter?: THREE.MagnificationTextureFilter | THREE.MinificationTextureFilter
   magFilter?: THREE.MagnificationTextureFilter
   anisotropy?: number
+  skipInitialUpload?: boolean
 }
 
 /**
@@ -36,9 +38,10 @@ export function createCanvas2DTexture(
   const texture = new THREE.CanvasTexture(canvas)
   if (options?.colorSpace !== undefined) texture.colorSpace = options.colorSpace
   if (options?.flipY !== undefined) texture.flipY = options.flipY
+  if (options?.generateMipmaps !== undefined) texture.generateMipmaps = options.generateMipmaps
   if (options?.minFilter !== undefined) texture.minFilter = options.minFilter
   if (options?.magFilter !== undefined) texture.magFilter = options.magFilter
   if (options?.anisotropy !== undefined) texture.anisotropy = options.anisotropy
-  texture.needsUpdate = true
+  if (!options?.skipInitialUpload) texture.needsUpdate = true
   return texture
 }

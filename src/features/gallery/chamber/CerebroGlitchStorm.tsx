@@ -1,14 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
-import {
-  GLITCH_MEMORY_IMAGES,
-  computeLoadProgress,
-  generateBlockyShape,
-  generateRandomFrame,
-  pickGlitchImage,
-  pickLoadCurve,
-} from '@/features/effects/glitchGenerators'
+import { GLITCH_MEMORY_IMAGES, pickGlitchImage } from '@/features/effects/glitchGenerators'
+import { startProgressiveGlitchLoop } from '@/features/effects/glitchFrameLoop'
+import { generateBlockyShape } from '@/features/effects/glitchShapeGenerators'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { getClampedMaxAnisotropy } from '@/utils/webglUtils'
 import {
@@ -111,7 +106,7 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
     const staggerMs = Math.min(100, Math.floor(duration * 0.22))
 
     const timers: number[] = []
-    const intervals: number[] = []
+    const cleanups: Array<() => void> = []
 
     clearAllCells()
 
@@ -148,37 +143,27 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
 
       const checkerPattern = createCheckerPattern(ctx, primaryColor)
       const shape = generateBlockyShape()
-      const loadCurve = pickLoadCurve()
-      const frameInterval = 75 + Math.floor(Math.random() * 65)
 
       const startCell = () => {
-        const startTime = Date.now()
-        drawGlitchStormFrame(
-          ctx,
-          shape,
-          generateRandomFrame(0.1, primaryColor),
+        const stopLoop = startProgressiveGlitchLoop({
+          duration,
           primaryColor,
-          cell.scanlinePattern,
-          checkerPattern,
-          chosenImg
-        )
-        texture.needsUpdate = true
-
-        const intervalId = window.setInterval(() => {
-          const elapsed = Date.now() - startTime
-          const progress = computeLoadProgress(elapsed, duration, loadCurve)
-          drawGlitchStormFrame(
-            ctx,
-            shape,
-            generateRandomFrame(progress, primaryColor),
-            primaryColor,
-            cell.scanlinePattern,
-            checkerPattern,
-            chosenImg
-          )
-          texture.needsUpdate = true
-        }, frameInterval)
-        intervals.push(intervalId)
+          minIntervalMs: 75,
+          intervalJitterMs: 65,
+          onFrame: (frame) => {
+            drawGlitchStormFrame(
+              ctx,
+              shape,
+              frame,
+              primaryColor,
+              cell.scanlinePattern,
+              checkerPattern,
+              chosenImg
+            )
+            texture.needsUpdate = true
+          },
+        })
+        cleanups.push(stopLoop)
       }
 
       if (idx === 0) {
@@ -191,7 +176,7 @@ export const CerebroGlitchStorm: React.FC<CerebroGlitchStormProps> = ({
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id))
-      intervals.forEach((id) => window.clearInterval(id))
+      cleanups.forEach((stop) => stop())
     }
   }, [isActive, isPaused, duration, primaryColor, imageProbability, glitchImages, cells, stormRadius])
 

@@ -7,10 +7,10 @@ import { TunerProvider } from '@/features/tuner/TunerContext'
 import {
   ANGEL_AVATAR_STORAGE_KEY,
   DEFAULT_ANGEL_CONFIG,
-} from '@/features/angel/angelCatalog'
-import { encodeAngelConfig } from '@/features/angel/angelConfig'
+} from '@/features/angel/data/angelCatalog'
+import { encodeAngelConfig } from '@/features/angel/data/angelConfig'
 
-vi.mock('@/features/angel/AngelStudioCanvas', () => ({
+vi.mock('@/features/angel/scene/AngelStudioCanvas', () => ({
   AngelStudioCanvas: ({
     config,
     focusPreset,

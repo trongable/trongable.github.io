@@ -55,33 +55,49 @@ const DebugDistanceContext = createContext<DebugDistanceContextValue>({
   toggleCameraElevation: () => {},
 })
 
+function usePersistedSetting<T>(
+  storageKey: string,
+  readInitial: () => T,
+  serialize: (val: T) => string,
+  toggle: (prev: T) => T
+): [T, (val: T) => void, () => void, React.Dispatch<React.SetStateAction<T>>] {
+  const [value, setState] = useState<T>(readInitial)
+
+  const setValue = useCallback(
+    (next: T) => {
+      setState(next)
+      writeStoredSetting(storageKey, serialize(next))
+    },
+    [storageKey, serialize]
+  )
+
+  const toggleValue = useCallback(() => {
+    setState((prev) => {
+      const next = toggle(prev)
+      writeStoredSetting(storageKey, serialize(next))
+      return next
+    })
+  }, [storageKey, serialize, toggle])
+
+  return [value, setValue, toggleValue, setState]
+}
+
+const serializeBoolean = (val: boolean) => String(val)
+const toggleBoolean = (prev: boolean) => !prev
+const serializeIdentity = <T extends string>(val: T) => val
+
 function usePersistedBooleanSetting(
   initial: boolean | undefined,
   queryKeys: string[],
   storageKey: string,
   fallback: boolean
 ): [boolean, (val: boolean) => void, () => void, React.Dispatch<React.SetStateAction<boolean>>] {
-  const [value, setState] = useState<boolean>(() =>
-    readStoredBoolean(initial, queryKeys, storageKey, fallback)
+  return usePersistedSetting(
+    storageKey,
+    () => readStoredBoolean(initial, queryKeys, storageKey, fallback),
+    serializeBoolean,
+    toggleBoolean
   )
-
-  const setValue = useCallback(
-    (next: boolean) => {
-      setState(next)
-      writeStoredSetting(storageKey, String(next))
-    },
-    [storageKey]
-  )
-
-  const toggleValue = useCallback(() => {
-    setState((prev) => {
-      const next = !prev
-      writeStoredSetting(storageKey, String(next))
-      return next
-    })
-  }, [storageKey])
-
-  return [value, setValue, toggleValue, setState]
 }
 
 function usePersistedBinaryEnum<T extends string>(
@@ -91,27 +107,13 @@ function usePersistedBinaryEnum<T extends string>(
   storageKey: string,
   fallback: T
 ): [T, (val: T) => void, () => void, React.Dispatch<React.SetStateAction<T>>] {
-  const [value, setState] = useState<T>(() =>
-    readStoredEnum(initial, pair, queryKeys, storageKey, fallback)
+  const togglePair = useCallback((prev: T) => (prev === pair[0] ? pair[1] : pair[0]), [pair])
+  return usePersistedSetting(
+    storageKey,
+    () => readStoredEnum(initial, pair, queryKeys, storageKey, fallback),
+    serializeIdentity,
+    togglePair
   )
-
-  const setValue = useCallback(
-    (next: T) => {
-      setState(next)
-      writeStoredSetting(storageKey, next)
-    },
-    [storageKey]
-  )
-
-  const toggleValue = useCallback(() => {
-    setState((prev) => {
-      const next = prev === pair[0] ? pair[1] : pair[0]
-      writeStoredSetting(storageKey, next)
-      return next
-    })
-  }, [pair, storageKey])
-
-  return [value, setValue, toggleValue, setState]
 }
 
 const METRIC_PAIR: readonly [DistanceMetric, DistanceMetric] = ['euclid', 'depth']

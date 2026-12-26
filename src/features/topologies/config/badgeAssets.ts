@@ -1,6 +1,5 @@
 export const INITIAL_WIDTHS: Record<string, number> = {
   about: 0.48,
-  more: 0.44,
   dchc: 0.41,
 }
 

@@ -4,8 +4,8 @@ import {
   ANGEL_CONTAINER_STYLES,
   DEFAULT_ANGEL_CONTAINER,
   isValidAngelContainer,
-} from '@/features/angel/angelContainerMeta'
-import type { AngelContainerMeta, AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+} from '@/features/angel/data/angelContainerMeta'
+import type { AngelContainerMeta, AngelContainerStyle } from '@/features/angel/data/angelContainerMeta'
 import { readStoredEnum, safeSetStorageItem } from '@/utils/storageUtils'
 
 export interface AngelContainerContextValue {

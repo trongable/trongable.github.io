@@ -7,6 +7,7 @@ import { useMarblePovOrbit } from '@/features/marbles/hooks/useMarblePovOrbit'
 describe('useMarblePovOrbit', () => {
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('pans targetYaw and targetRawPitch on two-finger touchpad wheel gestures and clears isWheelPanning on idle', () => {

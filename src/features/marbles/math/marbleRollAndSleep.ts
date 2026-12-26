@@ -9,6 +9,7 @@ import type {
 } from '@/features/marbles/math/marblePhysicsTypes'
 import {
   SphereFloorContact,
+  computeGaussianFalloff,
   evaluateSphereFloorContact,
 } from '@/features/marbles/math/marbleFloorSurface'
 
@@ -133,7 +134,6 @@ export function updateSleepLatch(
 ): void {
   const checkWell = Boolean(cfg && (cfg.hasActiveWell || cfg.hasActiveFloorLens))
   const wellRadius = cfg ? Math.max(0.5, cfg.gravityWellRadius) : 2.0
-  const inv2R2 = 1 / (2 * wellRadius * wellRadius)
 
   for (let i = 0; i < bodies.length; i++) {
     const b = bodies[i]
@@ -143,7 +143,7 @@ export function updateSleepLatch(
     if (checkWell && cfg) {
       const dx = b.x - cfg.cursorWorldX
       const dz = b.z - cfg.cursorWorldZ
-      const gaussian = Math.exp(-(dx * dx + dz * dz) * inv2R2)
+      const gaussian = computeGaussianFalloff(dx * dx + dz * dz, wellRadius)
       inActiveWell = gaussian > WELL_INFLUENCE_GAUSSIAN_THRESHOLD
     }
 

@@ -3,8 +3,8 @@ import { render, act } from '@testing-library/react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { stepFrame } from '@/testUtils/r3fTestUtils'
-import { AngelAvatarRig } from '@/features/angel/AngelAvatarRig'
-import { DEFAULT_ANGEL_CONFIG } from '@/features/angel/angelCatalog'
+import { AngelAvatarRig } from '@/features/angel/scene/AngelAvatarRig'
+import { DEFAULT_ANGEL_CONFIG } from '@/features/angel/data/angelCatalog'
 
 const mockDisposals: ReturnType<typeof vi.fn>[] = []
 let lastBaseScene: THREE.Group | null = null

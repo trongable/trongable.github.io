@@ -32,8 +32,6 @@ export const FILTER_PINCH_IN_MS = 420
 export const FILTER_SOUND_SUPPRESS_MS = FILTER_PINCH_IN_MS + 580
 
 export interface CerebroChamberProps {
-  activeVideo?: GalleryItem | null
-  selectedVideo?: GalleryItem | null
   activeItem?: GalleryItem | null
   selectedItem?: GalleryItem | null
   items?: GalleryItem[]
@@ -44,7 +42,6 @@ export interface CerebroChamberProps {
   glitchDuration?: number
   glitchImageRate?: number
   filterTransitionKey?: number
-  onSelectVideo?: (item: GalleryItem) => void
   onSelectItem?: (item: GalleryItem) => void
 }
 
@@ -154,8 +151,6 @@ const ChamberPanelLayer: React.FC<ChamberPanelLayerProps> = ({
 )
 
 export const CerebroChamber: React.FC<CerebroChamberProps> = ({
-  activeVideo,
-  selectedVideo,
   activeItem,
   selectedItem,
   items = GALLERY_DATA,
@@ -166,17 +161,16 @@ export const CerebroChamber: React.FC<CerebroChamberProps> = ({
   glitchDuration = 360,
   glitchImageRate = 1.0,
   filterTransitionKey = 0,
-  onSelectVideo,
   onSelectItem,
 }) => {
   const { currentTheme } = useTheme()
-  const effectiveActive = activeItem ?? activeVideo ?? null
-  const effectiveSelected = selectedItem ?? selectedVideo ?? null
+  const effectiveActive = activeItem ?? null
+  const effectiveSelected = selectedItem ?? null
   const currentSelected = effectiveSelected ?? effectiveActive
   const isDimmed = Boolean(currentSelected)
   const isOverlayActive = Boolean(effectiveActive)
 
-  const handleSelect = onSelectItem ?? onSelectVideo ?? NOOP_SELECT
+  const handleSelect = onSelectItem ?? NOOP_SELECT
   const containerRef = useRef<HTMLDivElement>(null)
   const [isWallMode, setIsWallMode] = useState(false)
   const filterPinchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

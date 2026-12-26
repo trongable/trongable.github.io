@@ -6,9 +6,9 @@ import {
   SKIN_TONE_PRESETS,
   SWATCH_PALETTE,
   WING_COLOR_PRESETS,
-} from '@/features/angel/angelCatalog'
-import type { AngelAvatarConfig, ColorPreset } from '@/features/angel/angelCatalog'
-import type { CameraFocusPreset } from '@/features/angel/AngelStudioCanvas'
+} from '@/features/angel/data/angelCatalog'
+import type { AngelAvatarConfig, ColorPreset } from '@/features/angel/data/angelCatalog'
+import type { CameraFocusPreset } from '@/features/angel/scene/AngelStudioCanvas'
 import { CyberButton } from '@/components/CyberButton'
 import { TunerSlider } from '@/features/tuner/TunerControls'
 
@@ -17,6 +17,13 @@ interface ColorRowProps {
   value: string
   onChange: (hex: string) => void
   palette?: readonly (string | ColorPreset)[]
+  containerClassName?: string
+  showHeaderValue?: boolean
+  swatchSizeClassName?: string
+  inactiveBorderClassName?: string
+  pickerTextClassName?: string
+  formatAriaLabel?: (entry: string | ColorPreset, hex: string) => string
+  customAriaLabel?: string
 }
 
 /**
@@ -27,41 +34,55 @@ export const ColorRow: React.FC<ColorRowProps> = ({
   value,
   onChange,
   palette = SWATCH_PALETTE,
+  containerClassName = 'pt-2 border-t border-[var(--theme-primary)]/15',
+  showHeaderValue = true,
+  swatchSizeClassName = 'w-5 h-5',
+  inactiveBorderClassName = 'border-white/20 hover:scale-105',
+  pickerTextClassName = 'text-[9px] font-mono',
+  formatAriaLabel = (_entry, hex) => `Select color ${hex}`,
+  customAriaLabel,
 }) => (
-  <div className="pt-2 border-t border-[var(--theme-primary)]/15">
-    <div className="flex items-center justify-between mb-1.5 font-mono">
-      <span className="text-[11px] font-semibold opacity-90">{label}</span>
-      <span className="text-[10px] opacity-80">{value}</span>
-    </div>
+  <div className={containerClassName}>
+    {showHeaderValue ? (
+      <div className="flex items-center justify-between mb-1.5 font-mono">
+        <span className="text-[11px] font-semibold opacity-90">{label}</span>
+        <span className="text-[10px] opacity-80">{value}</span>
+      </div>
+    ) : (
+      <span className="block text-[11px] font-semibold opacity-90 mb-1.5">{label}</span>
+    )}
     <div className="flex flex-wrap items-center gap-1.5">
       {palette.map((entry) => {
         const hex = typeof entry === 'string' ? entry : entry.hex
+        const key = typeof entry === 'string' ? hex : entry.id
         const title = typeof entry === 'string' ? undefined : entry.label
         const active = value.toLowerCase() === hex.toLowerCase()
         return (
           <button
-            key={hex}
+            key={key}
             type="button"
             title={title}
             onClick={() => onChange(hex)}
-            className={`w-5 h-5 rounded-full border transition-transform cursor-pointer ${
+            className={`${swatchSizeClassName} rounded-full border transition-transform cursor-pointer ${
               active
                 ? 'border-[var(--theme-highlight)] scale-110 ring-1 ring-[var(--theme-highlight)]'
-                : 'border-white/20 hover:scale-105'
+                : inactiveBorderClassName
             }`}
             style={{ backgroundColor: hex }}
-            aria-label={`Select color ${hex}`}
+            aria-label={formatAriaLabel(entry, hex)}
           />
         )
       })}
-      <label className="relative w-5 h-5 rounded-full border border-[var(--theme-primary)]/40 overflow-hidden cursor-pointer flex items-center justify-center text-[9px] font-mono">
+      <label
+        className={`relative ${swatchSizeClassName} rounded-full border border-[var(--theme-primary)]/40 overflow-hidden cursor-pointer flex items-center justify-center ${pickerTextClassName}`}
+      >
         +
         <input
           type="color"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="absolute inset-0 opacity-0 cursor-pointer"
-          aria-label={`Custom ${label}`}
+          aria-label={customAriaLabel ?? `Custom ${label}`}
         />
       </label>
     </div>
@@ -83,45 +104,24 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({
   onFocusRegion,
 }) => (
   <>
-    <div>
-      <span className="block text-[11px] font-semibold opacity-90 mb-1.5">skin tone</span>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {SKIN_TONE_PRESETS.map((tone) => {
-          const active = config.skinTone.toLowerCase() === tone.hex.toLowerCase()
-          return (
-            <button
-              key={tone.id}
-              type="button"
-              onClick={() => {
-                onUpdate('skinTone', tone.hex)
-                onFocusRegion?.('full')
-              }}
-              title={tone.label}
-              aria-label={`Skin tone ${tone.label}`}
-              className={`w-6 h-6 rounded-full border cursor-pointer transition-transform ${
-                active
-                  ? 'border-[var(--theme-highlight)] scale-110 ring-1 ring-[var(--theme-highlight)]'
-                  : 'border-white/25 hover:scale-105'
-              }`}
-              style={{ backgroundColor: tone.hex }}
-            />
-          )
-        })}
-        <label className="relative w-6 h-6 rounded-full border border-[var(--theme-primary)]/40 overflow-hidden cursor-pointer flex items-center justify-center text-[10px]">
-          +
-          <input
-            type="color"
-            value={config.skinTone}
-            onChange={(e) => {
-              onUpdate('skinTone', e.target.value)
-              onFocusRegion?.('full')
-            }}
-            className="absolute inset-0 opacity-0 cursor-pointer"
-            aria-label="Custom skin tone"
-          />
-        </label>
-      </div>
-    </div>
+    <ColorRow
+      label="skin tone"
+      value={config.skinTone}
+      palette={SKIN_TONE_PRESETS}
+      containerClassName=""
+      showHeaderValue={false}
+      swatchSizeClassName="w-6 h-6"
+      inactiveBorderClassName="border-white/25 hover:scale-105"
+      pickerTextClassName="text-[10px]"
+      formatAriaLabel={(entry, hex) =>
+        `Skin tone ${typeof entry === 'string' ? hex : entry.label}`
+      }
+      customAriaLabel="Custom skin tone"
+      onChange={(hex) => {
+        onUpdate('skinTone', hex)
+        onFocusRegion?.('full')
+      }}
+    />
 
     <div className="pt-2 border-t border-[var(--theme-primary)]/15">
       <span className="block text-[11px] font-semibold opacity-90 mb-1.5">eyes</span>

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { AngelCustomizerPanel } from '@/features/angel/AngelCustomizerPanel'
-import { DEFAULT_ANGEL_CONFIG, AngelAvatarConfig } from '@/features/angel/angelCatalog'
+import { AngelCustomizerPanel } from '@/features/angel/components/AngelCustomizerPanel'
+import { DEFAULT_ANGEL_CONFIG, AngelAvatarConfig } from '@/features/angel/data/angelCatalog'
 
 function renderPanel(initial: AngelAvatarConfig = DEFAULT_ANGEL_CONFIG) {
   const onChange = vi.fn()

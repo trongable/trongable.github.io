@@ -1,4 +1,4 @@
-import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+import type { AngelContainerStyle } from '@/features/angel/data/angelContainerMeta'
 
 export type AngelCategory =
   | 'body'
@@ -241,14 +241,4 @@ export function findWardrobeItem(
   id: string
 ): WardrobeItem | undefined {
   return WARDROBE_ITEMS.find((item) => item.category === category && item.id === id)
-}
-
-export function toggleAccessory(currentIds: string[], targetId: string): string[] {
-  const exists = currentIds.includes(targetId)
-  if (exists) {
-    return currentIds.filter((id) => id !== targetId)
-  }
-  const target = findWardrobeItem('accessories', targetId)
-  const excluded = new Set(target?.excludes ?? [])
-  return [...currentIds.filter((id) => !excluded.has(id)), targetId]
 }

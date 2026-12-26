@@ -8,7 +8,7 @@ import { resolveCanvasFrameloop } from '@/hooks/usePowerManager'
 import { ParticleField } from '@/features/scene/ParticleField'
 import { GravitationalBioText } from '@/features/about/scene/GravitationalBioText'
 import { resolveBioPlaneLayout } from '@/features/about/scene/bioBoundsMath'
-import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
+import type { SkyExcludeRect } from '@/features/effects/glitchShapeGenerators'
 
 export interface AboutSceneCanvasProps {
   theme: ThemeColor

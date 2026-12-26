@@ -4,7 +4,7 @@ import type { CameraElevation } from '@/context/DebugDistanceContext'
 import {
   AngelContainerStyle,
   isValidAngelContainer,
-} from '@/features/angel/angelContainerMeta'
+} from '@/features/angel/data/angelContainerMeta'
 
 import {
   isHomeDistanceParam,

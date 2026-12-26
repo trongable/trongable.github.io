@@ -1,6 +1,6 @@
 import React from 'react'
 import * as THREE from 'three'
-import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+import type { AngelContainerStyle } from '@/features/angel/data/angelContainerMeta'
 
 export interface AngelContainersProps {
   containerStyle: AngelContainerStyle

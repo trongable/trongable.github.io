@@ -1,13 +1,3 @@
-export {
-  buildSkyExcludeClipPath,
-  generateBlockyShape,
-} from '@/features/effects/glitchShapeGenerators'
-export type {
-  GlitchShape,
-  SkyExcludeRect,
-  BlockyShapeOptions,
-} from '@/features/effects/glitchShapeGenerators'
-
 export interface GlitchBlock {
   id: string
   top: string

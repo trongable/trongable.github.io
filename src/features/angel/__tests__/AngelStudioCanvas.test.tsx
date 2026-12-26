@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import React from 'react'
-import { AngelStudioCanvas } from '@/features/angel/AngelStudioCanvas'
-import { DEFAULT_ANGEL_CONFIG } from '@/features/angel/angelCatalog'
+import { AngelStudioCanvas } from '@/features/angel/scene/AngelStudioCanvas'
+import { DEFAULT_ANGEL_CONFIG } from '@/features/angel/data/angelCatalog'
 
-vi.mock('@/features/angel/AngelAvatarRig', () => ({
+vi.mock('@/features/angel/scene/AngelAvatarRig', () => ({
   AngelAvatarRig: () => <div data-testid="mock-angel-rig" />,
 }))
 

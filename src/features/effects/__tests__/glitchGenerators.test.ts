@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildSkyExcludeClipPath,
   computeLoadProgress,
-  generateBlockyShape,
   generateRandomFrame,
   pickGlitchImage,
   pickLoadCurve,
 } from '@/features/effects/glitchGenerators'
+import {
+  buildSkyExcludeClipPath,
+  generateBlockyShape,
+} from '@/features/effects/glitchShapeGenerators'
 
 describe('glitchGenerators', () => {
   it('clamps stepped load curve to 1.0 at full elapsed duration', () => {

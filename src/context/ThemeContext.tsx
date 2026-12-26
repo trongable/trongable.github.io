@@ -70,6 +70,14 @@ const ThemeContext = createContext<ThemeContextValue>({
   setIsThemeLocked: () => {},
 })
 
+function resolvePresetTheme(id: ThemeId | 'green'): ThemeColor | null {
+  const canonical = (id === 'green' ? 'teal' : id) as ThemeId
+  if (canonical !== 'custom' && THEME_PALETTES[canonical]) {
+    return THEME_PALETTES[canonical]
+  }
+  return null
+}
+
 export const ThemeProvider: React.FC<{
   children: React.ReactNode
   initialTheme?: ThemeId | 'green'
@@ -78,14 +86,9 @@ export const ThemeProvider: React.FC<{
   initialTheme,
 }) => {
   const hasExplicitInitialTheme = initialTheme !== undefined
-  const [currentTheme, setCurrentTheme] = useState<ThemeColor>(() => {
-    const resolved = initialTheme ?? 'yellow'
-    const canonical = (resolved === 'green' ? 'teal' : resolved) as ThemeId
-    if (canonical !== 'custom' && THEME_PALETTES[canonical]) {
-      return THEME_PALETTES[canonical]
-    }
-    return DEFAULT_THEME
-  })
+  const [currentTheme, setCurrentTheme] = useState<ThemeColor>(
+    () => resolvePresetTheme(initialTheme ?? 'yellow') ?? DEFAULT_THEME
+  )
   const [isThemeLocked, setIsThemeLocked] = useState(false)
   const isThemeLockedRef = useRef(isThemeLocked)
   isThemeLockedRef.current = isThemeLocked
@@ -93,10 +96,10 @@ export const ThemeProvider: React.FC<{
   const hasExplicitSelectionRef = useRef(hasExplicitInitialTheme)
 
   const setTheme = useCallback((id: ThemeId | 'green') => {
-    const canonical = (id === 'green' ? 'teal' : id) as ThemeId
-    if (canonical !== 'custom' && THEME_PALETTES[canonical]) {
+    const preset = resolvePresetTheme(id)
+    if (preset) {
       hasExplicitSelectionRef.current = true
-      setCurrentTheme(THEME_PALETTES[canonical])
+      setCurrentTheme(preset)
     }
   }, [])
 

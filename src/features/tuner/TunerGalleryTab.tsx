@@ -4,20 +4,22 @@ import {
   GalleryWallGridMode,
   GALLERY_CHAMBER_PARAM_BOUNDS,
 } from '@/features/gallery/data/galleryTunerConfig'
-import { TunerCheckbox, TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
+import {
+  TunerCheckbox,
+  TunerSlider,
+  TunerSliderDescriptor,
+  TunerSliderGroup,
+  TunerStyleGrid,
+} from '@/features/tuner/TunerControls'
 
 const WALL_GRID_OPTIONS: readonly { id: GalleryWallGridMode; label: string }[] = [
   { id: '5x12', label: '5×12 Sym' },
   { id: '6x12', label: '6×12 Eq' },
 ]
 
-interface GallerySliderDescriptor {
-  key: keyof typeof GALLERY_CHAMBER_PARAM_BOUNDS & keyof GalleryChamberParams
-  label: string
-  formatValue: (val: number) => string
-}
+type PrimaryGallerySliderKey = keyof typeof GALLERY_CHAMBER_PARAM_BOUNDS & keyof GalleryChamberParams
 
-const PRIMARY_GALLERY_SLIDERS: readonly GallerySliderDescriptor[] = [
+const PRIMARY_GALLERY_SLIDERS: readonly TunerSliderDescriptor<PrimaryGallerySliderKey>[] = [
   { key: 'sphereRadius', label: 'Sphere Radius', formatValue: (v) => v.toFixed(1) },
   { key: 'thumbnailScale', label: 'Thumbnail Scale', formatValue: (v) => `${v.toFixed(2)}x` },
   { key: 'arcDegrees', label: 'Horizontal Wrap Arc', formatValue: (v) => `${v}°` },
@@ -47,53 +49,42 @@ const GALLERY_EFFECT_CHECKBOXES: readonly { key: GalleryEffectKey; label: string
 ]
 
 interface TunerGalleryTabProps {
-  videoParams: GalleryChamberParams
-  onVideoParamChange: <K extends keyof GalleryChamberParams>(
+  galleryParams: GalleryChamberParams
+  onGalleryParamChange: <K extends keyof GalleryChamberParams>(
     key: K,
     val: GalleryChamberParams[K]
   ) => void
-  onResetVideoParams: () => void
+  onResetGalleryParams: () => void
 }
 
 /**
  * Gallery Chamber 3D Laboratory parameter controls.
  */
 export const TunerGalleryTab: React.FC<TunerGalleryTabProps> = ({
-  videoParams,
-  onVideoParamChange,
-  onResetVideoParams,
+  galleryParams,
+  onGalleryParamChange,
+  onResetGalleryParams,
 }) => {
   return (
     <div data-testid="gallery-chamber-tuner-tab" className="space-y-2.5">
-      {PRIMARY_GALLERY_SLIDERS.map(({ key, label, formatValue }) => {
-        const val = videoParams[key] as number
-        const bounds = GALLERY_CHAMBER_PARAM_BOUNDS[key]
-        return (
-          <TunerSlider
-            key={key}
-            label={label}
-            labelClassName="opacity-80"
-            valueDisplay={formatValue(val)}
-            min={bounds.min}
-            max={bounds.max}
-            step={bounds.step}
-            value={val}
-            onChange={(v) => onVideoParamChange(key, v)}
-          />
-        )
-      })}
+      <TunerSliderGroup
+        sliders={PRIMARY_GALLERY_SLIDERS}
+        params={galleryParams}
+        bounds={GALLERY_CHAMBER_PARAM_BOUNDS}
+        onParamChange={(key, v) => onGalleryParamChange(key, v)}
+      />
 
       <TunerCheckbox
         label="Free Spin (360°+)"
-        checked={videoParams.freeSpin}
-        onChange={(checked) => onVideoParamChange('freeSpin', checked)}
+        checked={galleryParams.freeSpin}
+        onChange={(checked) => onGalleryParamChange('freeSpin', checked)}
       />
 
       <TunerStyleGrid
         label="Wall Grid"
         options={WALL_GRID_OPTIONS}
-        activeValue={videoParams.wallGridMode}
-        onSelect={(mode) => onVideoParamChange('wallGridMode', mode)}
+        activeValue={galleryParams.wallGridMode}
+        onSelect={(mode) => onGalleryParamChange('wallGridMode', mode)}
         columns={2}
       />
 
@@ -104,8 +95,8 @@ export const TunerGalleryTab: React.FC<TunerGalleryTabProps> = ({
             <TunerCheckbox
               key={key}
               label={label}
-              checked={videoParams[key]}
-              onChange={(checked) => onVideoParamChange(key, checked)}
+              checked={galleryParams[key]}
+              onChange={(checked) => onGalleryParamChange(key, checked)}
             />
           ))}
         </div>
@@ -115,51 +106,51 @@ export const TunerGalleryTab: React.FC<TunerGalleryTabProps> = ({
         <TunerSlider
           label="Max Yaw"
           labelClassName="opacity-80"
-          valueDisplay={videoParams.freeSpin || videoParams.maxYawDeg >= 180 ? '∞ 360°+' : `±${videoParams.maxYawDeg}°`}
+          valueDisplay={galleryParams.freeSpin || galleryParams.maxYawDeg >= 180 ? '∞ 360°+' : `±${galleryParams.maxYawDeg}°`}
           min={GALLERY_CHAMBER_PARAM_BOUNDS.maxYawDeg.min}
           max={GALLERY_CHAMBER_PARAM_BOUNDS.maxYawDeg.max}
           step={GALLERY_CHAMBER_PARAM_BOUNDS.maxYawDeg.step}
-          value={videoParams.maxYawDeg}
-          onChange={(v) => onVideoParamChange('maxYawDeg', v)}
+          value={galleryParams.maxYawDeg}
+          onChange={(v) => onGalleryParamChange('maxYawDeg', v)}
         />
         <TunerSlider
           label="Max Pitch"
           labelClassName="opacity-80"
-          valueDisplay={`±${videoParams.maxPitchDeg}°`}
+          valueDisplay={`±${galleryParams.maxPitchDeg}°`}
           min={GALLERY_CHAMBER_PARAM_BOUNDS.maxPitchDeg.min}
           max={GALLERY_CHAMBER_PARAM_BOUNDS.maxPitchDeg.max}
           step={GALLERY_CHAMBER_PARAM_BOUNDS.maxPitchDeg.step}
-          value={videoParams.maxPitchDeg}
-          onChange={(v) => onVideoParamChange('maxPitchDeg', v)}
+          value={galleryParams.maxPitchDeg}
+          onChange={(v) => onGalleryParamChange('maxPitchDeg', v)}
         />
       </div>
 
       <TunerSlider
         label="Flight Transit Speed"
         labelClassName="opacity-80"
-        valueDisplay={`${videoParams.transitSpeed}`}
+        valueDisplay={`${galleryParams.transitSpeed}`}
         min={GALLERY_CHAMBER_PARAM_BOUNDS.transitSpeed.min}
         max={GALLERY_CHAMBER_PARAM_BOUNDS.transitSpeed.max}
         step={GALLERY_CHAMBER_PARAM_BOUNDS.transitSpeed.step}
-        value={videoParams.transitSpeed}
-        onChange={(v) => onVideoParamChange('transitSpeed', v)}
+        value={galleryParams.transitSpeed}
+        onChange={(v) => onGalleryParamChange('transitSpeed', v)}
       />
 
       <TunerSlider
         label="Synaptic Particles"
         labelClassName="opacity-80"
-        valueDisplay={`${videoParams.particleCount}`}
+        valueDisplay={`${galleryParams.particleCount}`}
         min={GALLERY_CHAMBER_PARAM_BOUNDS.particleCount.min}
         max={GALLERY_CHAMBER_PARAM_BOUNDS.particleCount.max}
         step={GALLERY_CHAMBER_PARAM_BOUNDS.particleCount.step}
-        value={videoParams.particleCount}
-        onChange={(v) => onVideoParamChange('particleCount', v)}
+        value={galleryParams.particleCount}
+        onChange={(v) => onGalleryParamChange('particleCount', v)}
         integer
       />
 
       <button
         type="button"
-        onClick={onResetVideoParams}
+        onClick={onResetGalleryParams}
         className="w-full mt-3 py-1.5 px-3 rounded border border-[var(--theme-primary)]/40 hover:bg-[var(--theme-primary)] hover:text-[#1c1b22] text-xs font-semibold cursor-pointer transition-all active:scale-[0.98] text-center"
       >
         ↺ Reset Gallery Chamber

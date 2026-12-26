@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { AngelContainers } from '@/features/angel/AngelContainers'
-import type { AngelAvatarConfig } from '@/features/angel/angelCatalog'
-import { findWardrobeItem } from '@/features/angel/angelCatalog'
-import { createAngelFaceTexture } from '@/features/angel/faceTexture'
+import { AngelContainers } from '@/features/angel/scene/AngelContainers'
+import type { AngelAvatarConfig } from '@/features/angel/data/angelCatalog'
+import { findWardrobeItem } from '@/features/angel/data/angelCatalog'
+import { createAngelFaceTexture } from '@/features/angel/scene/faceTexture'
 import {
   cloneGltfSceneWithMaterials,
   disposeSceneMaterials,
-} from '@/features/angel/gltfHelpers'
+} from '@/features/angel/scene/gltfHelpers'
 
 interface GlbSlotProps {
   url: string

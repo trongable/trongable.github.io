@@ -142,7 +142,17 @@ export function createRibbedTorusGeometry(
     }
   }
 
-  // Generate grid indices
+  return finalizeRibbedGeometry(geom, tubularSegments, radialSegments, positions, normals, indices)
+}
+
+function finalizeRibbedGeometry(
+  geom: THREE.BufferGeometry,
+  tubularSegments: number,
+  radialSegments: number,
+  positions: Float32Array,
+  normals: Float32Array,
+  indices: number[]
+): THREE.BufferGeometry {
   for (let i = 0; i < tubularSegments; i++) {
     for (let j = 0; j < radialSegments; j++) {
       const a = i * (radialSegments + 1) + j
@@ -213,20 +223,5 @@ export function createRibbedTubeGeometry(
     }
   }
 
-  for (let i = 0; i < tubularSegments; i++) {
-    for (let j = 0; j < radialSegments; j++) {
-      const a = i * (radialSegments + 1) + j
-      const b = (i + 1) * (radialSegments + 1) + j
-      const c = (i + 1) * (radialSegments + 1) + (j + 1)
-      const d = i * (radialSegments + 1) + (j + 1)
-
-      indices.push(a, b, d)
-      indices.push(b, c, d)
-    }
-  }
-
-  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  geom.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
-  geom.setIndex(indices)
-  return geom
+  return finalizeRibbedGeometry(geom, tubularSegments, radialSegments, positions, normals, indices)
 }

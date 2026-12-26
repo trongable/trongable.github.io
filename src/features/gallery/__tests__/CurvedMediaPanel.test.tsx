@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as THREE from 'three'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { CurvedMediaPanel as CurvedVideoPanel } from '@/features/gallery/chamber/CurvedMediaPanel'
+import { CurvedMediaPanel } from '@/features/gallery/chamber/CurvedMediaPanel'
 import { VIDEOS_DATA, GALLERY_DATA, GalleryItem } from '@/features/gallery/data/galleryData'
 import { SCREEN_FRAGMENT_SHADER } from '@/features/gallery/chamber/panelShader'
 import { computePanelSurfaceBlur } from '@/features/gallery/chamber/panelLayoutMath'
@@ -26,7 +26,7 @@ describe('CurvedMediaPanel Component', () => {
   it('renders the curved video panel with video test id', () => {
     render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           onSelect={vi.fn()}
         />
@@ -42,7 +42,7 @@ describe('CurvedMediaPanel Component', () => {
 
     render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           onSelect={handleSelect}
         />
@@ -58,7 +58,7 @@ describe('CurvedMediaPanel Component', () => {
   it('handles pointer over and pointer out with glyph scrambling on the screen mesh', () => {
     render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           onSelect={vi.fn()}
         />
@@ -87,7 +87,7 @@ describe('CurvedMediaPanel Component', () => {
 
     render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockPhoto}
           onSelect={vi.fn()}
         />
@@ -107,7 +107,7 @@ describe('CurvedMediaPanel Component', () => {
   it('interpolates towards center position when isSelected is true', () => {
     const { rerender } = render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           isSelected={false}
           onSelect={vi.fn()}
@@ -122,7 +122,7 @@ describe('CurvedMediaPanel Component', () => {
     // Select the video
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           isSelected={true}
           onSelect={vi.fn()}
@@ -169,7 +169,7 @@ describe('CurvedMediaPanel Component', () => {
   it('renders screen mesh with raw sRGB passthrough ShaderMaterial (no linear mipmap washout)', () => {
     const { container } = render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           isSelected={false}
           onSelect={vi.fn()}
@@ -206,7 +206,7 @@ describe('CurvedMediaPanel Component', () => {
 
     const { rerender } = render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockPhoto}
           isSelected={false}
           onSelect={vi.fn()}
@@ -219,7 +219,7 @@ describe('CurvedMediaPanel Component', () => {
     // Fly photo into center focus
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockPhoto}
           isSelected={true}
           onSelect={vi.fn()}
@@ -236,7 +236,7 @@ describe('CurvedMediaPanel Component', () => {
     // Return photo to wall slot (fly out)
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockPhoto}
           isSelected={false}
           onSelect={vi.fn()}
@@ -274,7 +274,7 @@ describe('CurvedMediaPanel Component', () => {
     // Component renders with dynamic sphereRadius, curved text, and lowercase
     render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           sphereRadius={5.0}
           onSelect={vi.fn()}
@@ -288,7 +288,7 @@ describe('CurvedMediaPanel Component', () => {
   it('renders orthogonal 90-degree corner reticles and animates intro collapse, scatter, and ambient float', () => {
     const { rerender } = render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           isFocused={true}
           introCollapse={true}
@@ -310,7 +310,7 @@ describe('CurvedMediaPanel Component', () => {
     // When another item is selected, non-selected panel smoothly scatters outward rather than snapping off
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           isDimmed={true}
           isSelected={false}
@@ -348,7 +348,7 @@ describe('CurvedMediaPanel Component', () => {
 
     const { container, unmount } = render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={upperEdgeVideo}
           isFocused={false}
           introCollapse={false}
@@ -393,7 +393,7 @@ describe('CurvedMediaPanel Component', () => {
   it('completes snappy intro fly-in within 0.40s and keeps 3D title visible during flight until overlay mounts', () => {
     const { rerender } = render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           introCollapse={true}
           isSelected={false}
@@ -416,7 +416,7 @@ describe('CurvedMediaPanel Component', () => {
     // Start selection flight: 3D title remains visible (fillOpacity -> 1.0) instead of fading out
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           introCollapse={true}
           isSelected={true}
@@ -435,7 +435,7 @@ describe('CurvedMediaPanel Component', () => {
     // Once theater overlay mounts, 3D title hands off and hides immediately
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           introCollapse={true}
           isSelected={true}
@@ -453,7 +453,7 @@ describe('CurvedMediaPanel Component', () => {
   it('darkens scattering non-selected panels into blackness and freezes motion when isPaused is true', () => {
     const { container, rerender } = render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           introCollapse={false}
           scatterOnSelect={true}
@@ -491,7 +491,7 @@ describe('CurvedMediaPanel Component', () => {
     clearFrameRegistry()
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           introCollapse={false}
           scatterOnSelect={true}
@@ -514,7 +514,7 @@ describe('CurvedMediaPanel Component', () => {
     clearFrameRegistry()
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={mockVideo}
           introCollapse={false}
           scatterOnSelect={true}
@@ -552,7 +552,7 @@ describe('CurvedMediaPanel Component', () => {
 
     const { container, rerender } = render(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={portraitPhoto}
           introCollapse={false}
           isWallMode={false}
@@ -586,7 +586,7 @@ describe('CurvedMediaPanel Component', () => {
     clearFrameRegistry()
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={portraitPhoto}
           introCollapse={false}
           isWallMode={true}
@@ -618,7 +618,7 @@ describe('CurvedMediaPanel Component', () => {
     clearFrameRegistry()
     rerender(
       <ThemeProvider>
-        <CurvedVideoPanel
+        <CurvedMediaPanel
           video={portraitPhoto}
           introCollapse={false}
           isWallMode={false}

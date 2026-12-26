@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { EyeStyle, MouthStyle } from '@/features/angel/angelCatalog'
+import type { EyeStyle, MouthStyle } from '@/features/angel/data/angelCatalog'
 import { createCanvas2DTexture } from '@/utils/webglUtils'
 
 export interface FaceTextureOptions {

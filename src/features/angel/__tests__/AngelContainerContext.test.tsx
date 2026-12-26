@@ -11,7 +11,7 @@ import {
   ANGEL_CONTAINER_STORAGE_KEY,
   isValidAngelContainer,
   AngelContainerStyle,
-} from '@/features/angel/angelContainerMeta'
+} from '@/features/angel/data/angelContainerMeta'
 
 const TestConsumer: React.FC = () => {
   const { containerStyle, setContainerStyle, containerMeta } = useAngelContainer()

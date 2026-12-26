@@ -88,3 +88,14 @@ export function parseYouTubePlayerState(rawData: unknown): number | undefined {
     return undefined
   }
 }
+
+/**
+ * Computes responsive theater frame dimensions preserving media aspect ratio within 90vw × 80vh.
+ */
+export function getStageSizeStyle(item: GalleryItem) {
+  const aspect = item.type === 'video' ? 16 / 9 : item.aspectRatio
+  return {
+    width: `min(90vw, ${(80 * aspect).toFixed(2)}vh)`,
+    height: `min(80vh, ${(90 / aspect).toFixed(2)}vw)`,
+  }
+}

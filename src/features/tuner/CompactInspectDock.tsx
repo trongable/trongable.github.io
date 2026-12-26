@@ -1,16 +1,23 @@
 import React from 'react'
 import type { CameraAngles } from '@/features/scene/cameraMath'
 import {
+  DEFAULT_CAMERA_ANGLES,
   formatSignedDegrees,
   updateCameraOrbitAngle,
 } from '@/features/tuner/cameraOrbitPresets'
-import { CameraOrbitPresetButtons } from '@/features/tuner/TunerCameraOrbitSection'
+import { CameraOrbitPresetButtons } from '@/features/tuner/CameraOrbitPresetButtons'
+import { TunerSlider } from '@/features/tuner/TunerControls'
 
 interface CompactInspectDockProps {
   cameraAngles?: CameraAngles
   onCameraAnglesChange?: (angles: CameraAngles) => void
   onResetCameraAngles?: () => void
 }
+
+const COMPACT_HEADER_CLS = 'flex justify-between text-[9px] font-mono mb-0.5'
+const COMPACT_VALUE_CLS = 'text-[var(--theme-primary)] font-bold'
+const COMPACT_INPUT_CLS =
+  'w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none'
 
 /**
  * Floating compact orbit inspection dock shown above the HUD pill when paused
@@ -43,51 +50,37 @@ export const CompactInspectDock: React.FC<CompactInspectDockProps> = ({
       </button>
     </div>
 
-    <div className="mb-1.5">
-      <div className="flex justify-between text-[9px] font-mono mb-0.5">
-        <span className="opacity-70">Yaw</span>
-        <span className="text-[var(--theme-primary)] font-bold">
-          {formatSignedDegrees(cameraAngles?.yaw, '0°')}
-        </span>
-      </div>
-      <input
-        type="range"
-        data-testid="compact-slider-yaw"
-        min="-180"
-        max="180"
-        step="1"
-        value={cameraAngles?.yaw ?? 0}
-        onChange={(e) =>
-          onCameraAnglesChange?.(
-            updateCameraOrbitAngle(cameraAngles, { yaw: parseFloat(e.target.value) })
-          )
-        }
-        className="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
-      />
-    </div>
+    <TunerSlider
+      label="Yaw"
+      valueDisplay={formatSignedDegrees(cameraAngles?.yaw, '0°')}
+      dataTestId="compact-slider-yaw"
+      containerClassName="mb-1.5"
+      headerClassName={COMPACT_HEADER_CLS}
+      labelClassName="opacity-70"
+      valueClassName={COMPACT_VALUE_CLS}
+      inputClassName={COMPACT_INPUT_CLS}
+      min="-180"
+      max="180"
+      step="1"
+      value={cameraAngles?.yaw ?? DEFAULT_CAMERA_ANGLES.yaw}
+      onChange={(yaw) => onCameraAnglesChange?.(updateCameraOrbitAngle(cameraAngles, { yaw }))}
+    />
 
-    <div className="mb-1.5">
-      <div className="flex justify-between text-[9px] font-mono mb-0.5">
-        <span className="opacity-70">Pitch</span>
-        <span className="text-[var(--theme-primary)] font-bold">
-          {formatSignedDegrees(cameraAngles?.pitch, '25°')}
-        </span>
-      </div>
-      <input
-        type="range"
-        data-testid="compact-slider-pitch"
-        min="-85"
-        max="85"
-        step="1"
-        value={cameraAngles?.pitch ?? 25.07}
-        onChange={(e) =>
-          onCameraAnglesChange?.(
-            updateCameraOrbitAngle(cameraAngles, { pitch: parseFloat(e.target.value) })
-          )
-        }
-        className="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
-      />
-    </div>
+    <TunerSlider
+      label="Pitch"
+      valueDisplay={formatSignedDegrees(cameraAngles?.pitch, '25°')}
+      dataTestId="compact-slider-pitch"
+      containerClassName="mb-1.5"
+      headerClassName={COMPACT_HEADER_CLS}
+      labelClassName="opacity-70"
+      valueClassName={COMPACT_VALUE_CLS}
+      inputClassName={COMPACT_INPUT_CLS}
+      min="-85"
+      max="85"
+      step="1"
+      value={cameraAngles?.pitch ?? DEFAULT_CAMERA_ANGLES.pitch}
+      onChange={(pitch) => onCameraAnglesChange?.(updateCameraOrbitAngle(cameraAngles, { pitch }))}
+    />
 
     <div className="flex gap-1 pt-1 text-[8px] font-mono">
       <CameraOrbitPresetButtons

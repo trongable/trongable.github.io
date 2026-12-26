@@ -11,7 +11,7 @@ import {
   MARBLES_CAMERA_FOV,
   MARBLES_NORMAL_CAM_COORDS,
   classifyMachinimaTapZone,
-} from '@/features/marbles/scene/marblesViewportMath'
+} from '@/features/marbles/math/marblesViewportMath'
 import { useMarblesPinchGesture } from '@/features/marbles/hooks/useMarblesPinchGesture'
 import { useMarblePovOrbit } from '@/features/marbles/hooks/useMarblePovOrbit'
 

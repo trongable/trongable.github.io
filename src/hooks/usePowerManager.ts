@@ -26,6 +26,7 @@ export interface PowerState {
 }
 
 export const POWER_MODE_STORAGE_KEY = 'trongngyn_power_mode'
+const STANDARD_DPR: [number, number] = [1, 2]
 
 function normalizePowerMode(mode: string | null | undefined): PowerMode {
   return mode === 'eco' ? 'eco' : 'standard'
@@ -65,7 +66,7 @@ export function usePowerManager(): PowerState {
   const isSleeping = !isDocumentVisible
 
   let targetFps: number | null = null // null = uncapped native display refresh rate (120Hz/144Hz)
-  let targetDpr: number | [number, number] = [1, 2]
+  let targetDpr: number | [number, number] = STANDARD_DPR
 
   if (isSleeping) {
     targetFps = 0
@@ -76,7 +77,7 @@ export function usePowerManager(): PowerState {
   } else {
     // 'standard' (default): native refresh rate + full Retina DPR clamped to [1, 2]
     targetFps = null
-    targetDpr = [1, 2]
+    targetDpr = STANDARD_DPR
   }
 
   return {

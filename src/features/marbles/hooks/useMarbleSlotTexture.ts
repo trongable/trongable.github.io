@@ -15,7 +15,6 @@ import {
   configureMarbleTexture,
   setMarbleMapUniform,
   syncMarbleParamsUniforms,
-  syncMarbleThemeUniform,
 } from '@/features/marbles/shaders/ornamentMarbleShader'
 
 interface UseMarbleSlotTextureOptions {
@@ -38,7 +37,6 @@ interface UseMarbleSlotTextureOptions {
 export function useMarbleSlotTexture({
   slotIndex,
   spec,
-  theme,
   params,
   maxAnisotropy,
   uploadQueue,
@@ -139,7 +137,6 @@ export function useMarbleSlotTexture({
   ])
 
   useEffect(() => {
-    syncMarbleThemeUniform(uniforms, localMatRef.current, theme.primary)
     syncMarbleParamsUniforms(uniforms, localMatRef.current, spec, params)
-  }, [theme.primary, params, spec.imageAspect, spec.swirlPhase, spec, uniforms, localMatRef])
+  }, [params, spec, uniforms, localMatRef])
 }

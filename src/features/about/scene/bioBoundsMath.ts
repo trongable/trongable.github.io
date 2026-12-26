@@ -1,13 +1,14 @@
 /**
  * Pure frustum projection and UV hit-testing math helpers for `GravitationalBioText`.
  */
-import * as THREE from 'three'
 import {
   BioLayoutMode,
   LAYOUT_METRICS,
   SocialUvRegion,
 } from '@/features/about/data/bioLayoutMetrics'
-import type { SkyExcludeRect } from '@/features/effects/glitchGenerators'
+import type { SkyExcludeRect } from '@/features/effects/glitchShapeGenerators'
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
 const ABOUT_REF_VIEWPORT_HEIGHT = 2 * Math.tan((46 * Math.PI) / 360) * 6.2
 
@@ -104,10 +105,10 @@ export function computeBioExcludeRect(
   const padX = 2.5
   const padY = 3.0
   return {
-    left: THREE.MathUtils.clamp((0.5 + worldLeft / (2 * halfViewW)) * 100 - padX, 0, 100),
-    right: THREE.MathUtils.clamp((0.5 + worldRight / (2 * halfViewW)) * 100 + padX, 0, 100),
-    top: THREE.MathUtils.clamp((0.5 - worldTop / (2 * halfViewH)) * 100 - padY, 0, 100),
-    bottom: THREE.MathUtils.clamp((0.5 - worldBottom / (2 * halfViewH)) * 100 + padY, 0, 100),
+    left: clamp((0.5 + worldLeft / (2 * halfViewW)) * 100 - padX, 0, 100),
+    right: clamp((0.5 + worldRight / (2 * halfViewW)) * 100 + padX, 0, 100),
+    top: clamp((0.5 - worldTop / (2 * halfViewH)) * 100 - padY, 0, 100),
+    bottom: clamp((0.5 - worldBottom / (2 * halfViewH)) * 100 + padY, 0, 100),
   }
 }
 

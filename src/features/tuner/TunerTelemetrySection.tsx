@@ -1,5 +1,6 @@
 import React from 'react'
 import type { DistanceMetric, CoordFrame, CameraElevation } from '@/context/DebugDistanceContext'
+import { TunerStyleGrid } from '@/features/tuner/TunerControls'
 
 interface TelemetryOption<T extends string> {
   id: T
@@ -71,24 +72,15 @@ function TelemetryOptionRow<T extends string>({
       className={`flex items-center justify-between ${rowClassName} border-t border-[var(--theme-primary)]/10 text-[9px]`}
     >
       <span className="opacity-70">{label}</span>
-      <div className="flex gap-1">
-        {options.map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            data-testid={opt.testId}
-            onClick={() => onSelect(opt.id)}
-            className={`px-2 py-0.5 rounded text-[9px] font-mono transition-colors cursor-pointer ${
-              activeValue === opt.id
-                ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-bold'
-                : 'border border-[var(--theme-primary)]/30 opacity-60 hover:opacity-100'
-            }`}
-            title={opt.title}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+      <TunerStyleGrid
+        options={options}
+        activeValue={activeValue}
+        onSelect={onSelect}
+        gridClassName="flex gap-1"
+        buttonClassName="px-2 py-0.5 rounded text-[9px] font-mono transition-colors cursor-pointer"
+        activeClassName="bg-[var(--theme-primary)] text-[#1c1b22] font-bold"
+        inactiveClassName="border border-[var(--theme-primary)]/30 opacity-60 hover:opacity-100"
+      />
     </div>
   )
 }

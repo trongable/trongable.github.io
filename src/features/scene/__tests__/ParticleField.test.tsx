@@ -25,17 +25,21 @@ describe('ParticleField Component', () => {
   })
 
   it('rotates points and converges star colors in useFrame', () => {
-    const { unmount } = render(
+    const { container, unmount } = render(
       <ParticleField
         count={50}
         theme={{ id: 'purple', name: 'Purple', primary: '#d4adf0', highlight: '#eddcf9' }}
       />
     )
 
+    const pointsEl = container.querySelector('points') as unknown as THREE.Points
+    const initialRotationY = pointsEl.rotation.y
+
     act(() => {
       runFrames(15, 0.016)
     })
 
+    expect(pointsEl.rotation.y).not.toBe(initialRotationY)
     unmount()
   })
 

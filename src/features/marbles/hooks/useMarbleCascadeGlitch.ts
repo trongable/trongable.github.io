@@ -1,13 +1,11 @@
 import type React from 'react'
 import { useCallback, useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import {
-  MarbleSpec,
-  pickDistinctMarbleIndex,
-  pickGlitchingMarbleIndices,
-} from '@/features/marbles/data/marblesData'
+import { MarbleSpec } from '@/features/marbles/data/marblesData'
 import {
   MarbleBodyPose,
+  pickDistinctMarbleIndex,
+  pickGlitchingMarbleIndices,
   pickNextSwapSpecIndex,
 } from '@/features/marbles/math/marbleGlitchMath'
 import {

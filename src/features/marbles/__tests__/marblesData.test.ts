@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   MARBLE_SPECS,
   MARBLE_SPEC_RANGES,
-  pickDistinctMarbleIndex,
   randomizeMarbleSpecs,
 } from '../data/marblesData'
+import { pickDistinctMarbleIndex } from '@/features/marbles/math/marbleGlitchMath'
 
 describe('marblesData', () => {
   it('provides 46 range-generated marble specs with calibrated sRGB webp textures', () => {

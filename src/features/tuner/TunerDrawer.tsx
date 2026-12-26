@@ -1,6 +1,6 @@
 import React from 'react'
 import type { AllGeometryParams, GeometryMode } from '@/features/topologies/config/geometryConfig'
-import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+import type { AngelContainerStyle } from '@/features/angel/data/angelContainerMeta'
 import type { DistanceMetric, CoordFrame, CameraElevation } from '@/context/DebugDistanceContext'
 import type { CameraAngles } from '@/features/scene/cameraMath'
 import type { ThemeId } from '@/context/ThemeContext'
@@ -32,17 +32,17 @@ interface TunerDrawerProps {
     val: AllGeometryParams[M][K]
   ) => void
   onResetParams: (mode: GeometryMode) => void
-  videoParams?: GalleryChamberParams
-  onVideoParamChange?: <K extends keyof GalleryChamberParams>(
+  galleryParams: GalleryChamberParams
+  onGalleryParamChange: <K extends keyof GalleryChamberParams>(
     key: K,
     val: GalleryChamberParams[K]
   ) => void
-  onResetVideoParams: () => void
-  aboutParams?: AboutBioParams
-  onAboutParamChange?: <K extends keyof AboutBioParams>(key: K, val: AboutBioParams[K]) => void
+  onResetGalleryParams: () => void
+  aboutParams: AboutBioParams
+  onAboutParamChange: <K extends keyof AboutBioParams>(key: K, val: AboutBioParams[K]) => void
   onResetAboutParams: () => void
-  marblesParams?: MarblesSceneParams
-  onMarblesParamChange?: <K extends keyof MarblesSceneParams>(
+  marblesParams: MarblesSceneParams
+  onMarblesParamChange: <K extends keyof MarblesSceneParams>(
     key: K,
     val: MarblesSceneParams[K]
   ) => void
@@ -106,9 +106,9 @@ export const TunerDrawer: React.FC<TunerDrawerProps> = ({
   params,
   onParamChange,
   onResetParams,
-  videoParams,
-  onVideoParamChange,
-  onResetVideoParams,
+  galleryParams,
+  onGalleryParamChange,
+  onResetGalleryParams,
   aboutParams,
   onAboutParamChange,
   onResetAboutParams,
@@ -184,7 +184,7 @@ export const TunerDrawer: React.FC<TunerDrawerProps> = ({
               type="button"
               onClick={() => {
                 const resetHandlers: Record<TunerDomainKey, (() => void) | undefined> = {
-                  gallery: onResetVideoParams,
+                  gallery: onResetGalleryParams,
                   about: onResetAboutParams,
                   marbles: onResetMarblesParams,
                   home: activeMode ? () => onResetParams(activeMode) : undefined,
@@ -234,15 +234,15 @@ export const TunerDrawer: React.FC<TunerDrawerProps> = ({
         </button>
       </div>
 
-      {activeTab === 'geo' && domainKey === 'gallery' && videoParams && onVideoParamChange && (
+      {activeTab === 'geo' && domainKey === 'gallery' && (
         <TunerGalleryTab
-          videoParams={videoParams}
-          onVideoParamChange={onVideoParamChange}
-          onResetVideoParams={onResetVideoParams}
+          galleryParams={galleryParams}
+          onGalleryParamChange={onGalleryParamChange}
+          onResetGalleryParams={onResetGalleryParams}
         />
       )}
 
-      {activeTab === 'geo' && domainKey === 'about' && aboutParams && onAboutParamChange && (
+      {activeTab === 'geo' && domainKey === 'about' && (
         <TunerAboutTab
           aboutParams={aboutParams}
           onAboutParamChange={onAboutParamChange}
@@ -250,7 +250,7 @@ export const TunerDrawer: React.FC<TunerDrawerProps> = ({
         />
       )}
 
-      {activeTab === 'geo' && domainKey === 'marbles' && marblesParams && onMarblesParamChange && (
+      {activeTab === 'geo' && domainKey === 'marbles' && (
         <TunerMarblesTab
           marblesParams={marblesParams}
           onMarblesParamChange={onMarblesParamChange}

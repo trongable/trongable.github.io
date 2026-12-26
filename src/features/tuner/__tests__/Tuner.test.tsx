@@ -788,14 +788,14 @@ describe('Tuner Component', () => {
   })
 
   it('renders Gallery Chamber tab and controls when isGalleryPage is true', () => {
-    const onVideoParamChange = vi.fn()
-    const onResetVideoParams = vi.fn()
+    const onGalleryParamChange = vi.fn()
+    const onResetGalleryParams = vi.fn()
 
     const { rerender } = render(
       <Tuner
         isGalleryPage={true}
-        onVideoParamChange={onVideoParamChange}
-        onResetVideoParams={onResetVideoParams}
+        onGalleryParamChange={onGalleryParamChange}
+        onResetGalleryParams={onResetGalleryParams}
       />
     )
 
@@ -824,30 +824,30 @@ describe('Tuner Component', () => {
 
     // Toggle Free Spin, Wall Grid, and Chamber Effect checkboxes
     fireEvent.click(screen.getByLabelText('Free Spin (360°+)'))
-    expect(onVideoParamChange).toHaveBeenCalledWith('freeSpin', false)
+    expect(onGalleryParamChange).toHaveBeenCalledWith('freeSpin', false)
     expect(screen.getByText('Wall Grid')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '6×12 Eq' }))
-    expect(onVideoParamChange).toHaveBeenCalledWith('wallGridMode', '6x12')
+    expect(onGalleryParamChange).toHaveBeenCalledWith('wallGridMode', '6x12')
     fireEvent.click(screen.getByLabelText('Ambient Float'))
-    expect(onVideoParamChange).toHaveBeenCalledWith('ambientFloat', false)
+    expect(onGalleryParamChange).toHaveBeenCalledWith('ambientFloat', false)
 
     // Change sphere radius slider
     const radiusSlider = screen.getByLabelText('Sphere Radius')
     fireEvent.change(radiusSlider, { target: { value: '6.2' } })
-    expect(onVideoParamChange).toHaveBeenCalledWith('sphereRadius', 6.2)
+    expect(onGalleryParamChange).toHaveBeenCalledWith('sphereRadius', 6.2)
 
     // Reset gallery parameters
     const resetBtn = screen.getByRole('button', { name: /Reset Gallery Chamber/i })
     fireEvent.click(resetBtn)
-    expect(onResetVideoParams).toHaveBeenCalled()
+    expect(onResetGalleryParams).toHaveBeenCalled()
 
     // When paused, pause button uses cyber emerald green accent
     rerender(
       <Tuner
         isGalleryPage={true}
         isPaused={true}
-        onVideoParamChange={onVideoParamChange}
-        onResetVideoParams={onResetVideoParams}
+        onGalleryParamChange={onGalleryParamChange}
+        onResetGalleryParams={onResetGalleryParams}
       />
     )
     const pauseBtn = screen.getByTestId('animation-pause-button')

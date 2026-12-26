@@ -74,6 +74,13 @@ export function computeEffectiveFloorAmplitude(
 }
 
 /**
+ * Computes the isotropic Gaussian falloff `exp(-0.5 * distSq / r^2)`.
+ */
+export function computeGaussianFalloff(distSq: number, radius: number): number {
+  return Math.exp((-0.5 * distSq) / (radius * radius))
+}
+
+/**
  * Evaluates the Gaussian floor height, partial derivatives `(dh/dx, dh/dz)`, and upward unit normal
  * at world `(x, z)`, mutating `out` in place (zero allocations).
  */
@@ -99,7 +106,7 @@ export function evaluateFloorSurfaceAt(
   const r = Math.max(0.5, cfg.gravityWellRadius)
   const invR2 = 1 / (r * r)
   const distSq = dx * dx + dz * dz
-  const gaussian = Math.exp(-0.5 * distSq * invR2)
+  const gaussian = computeGaussianFalloff(distSq, r)
   const disp = cfg.floorLensAmp * gaussian
 
   const dhdx = -disp * dx * invR2

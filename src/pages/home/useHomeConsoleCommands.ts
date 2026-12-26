@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { PowerMode } from '@/hooks/usePowerManager'
 import type { CameraAngles } from '@/features/scene/cameraMath'
 import { GEOMETRY_MODES } from '@/features/topologies/config/geometryConfig'
-import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+import type { AngelContainerStyle } from '@/features/angel/data/angelContainerMeta'
 import type {
   DistanceMetric,
   CoordFrame,

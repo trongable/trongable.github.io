@@ -9,6 +9,8 @@ interface TunerSliderProps {
   value: number
   onChange: (value: number) => void
   ariaLabel?: string
+  dataTestId?: string
+  containerClassName?: string
   integer?: boolean
   headerClassName?: string
   labelClassName?: string
@@ -29,6 +31,8 @@ export const TunerSlider: React.FC<TunerSliderProps> = ({
   value,
   onChange,
   ariaLabel,
+  dataTestId,
+  containerClassName,
   integer = false,
   headerClassName = 'flex justify-between mb-1 text-[11px]',
   labelClassName = 'opacity-100',
@@ -36,13 +40,14 @@ export const TunerSlider: React.FC<TunerSliderProps> = ({
   inputClassName = 'w-full accent-[var(--theme-primary)] cursor-pointer',
   description,
 }) => (
-  <div>
+  <div className={containerClassName}>
     <div className={headerClassName}>
       <span className={labelClassName}>{label}</span>
       <span className={valueClassName}>{valueDisplay}</span>
     </div>
     <input
       type="range"
+      data-testid={dataTestId}
       aria-label={ariaLabel ?? label}
       min={min}
       max={max}
@@ -54,6 +59,54 @@ export const TunerSlider: React.FC<TunerSliderProps> = ({
     {description && <span className="text-[9px] opacity-60 block mt-0.5">{description}</span>}
   </div>
 )
+
+export interface TunerSliderDescriptor<K extends string> {
+  key: K
+  label: string
+  ariaLabel?: string
+  formatValue: (val: number) => string
+}
+
+/**
+ * Descriptor-driven list of `TunerSlider` controls backed by a param-bounds map.
+ */
+export function TunerSliderGroup<
+  TParams extends object,
+  K extends Extract<keyof TParams, string>,
+>({
+  sliders,
+  params,
+  bounds,
+  onParamChange,
+}: {
+  sliders: readonly TunerSliderDescriptor<K>[]
+  params: TParams
+  bounds: Record<K, { min: number; max: number; step: number }>
+  onParamChange: (key: K, val: number) => void
+}) {
+  return (
+    <>
+      {sliders.map(({ key, label, ariaLabel, formatValue }) => {
+        const val = params[key] as number
+        const bound = bounds[key]
+        return (
+          <TunerSlider
+            key={key}
+            label={label}
+            ariaLabel={ariaLabel}
+            labelClassName="opacity-80"
+            valueDisplay={formatValue(val)}
+            min={bound.min}
+            max={bound.max}
+            step={bound.step}
+            value={val}
+            onChange={(v) => onParamChange(key, v)}
+          />
+        )
+      })}
+    </>
+  )
+}
 
 interface TunerCheckboxProps {
   label: string
@@ -85,7 +138,7 @@ export const TunerCheckbox: React.FC<TunerCheckboxProps> = ({
   </label>
 )
 
-export interface StyleOption<T extends string> {
+interface StyleOption<T extends string> {
   id: T
   label: string
   title?: string

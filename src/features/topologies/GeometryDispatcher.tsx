@@ -3,6 +3,10 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ThemeColor } from '@/context/ThemeContext'
 import type { GeometryMode, AllGeometryParams } from '@/features/topologies/config/geometryConfig'
+import {
+  resetTrackballState,
+  stepTrackballGroup,
+} from '@/features/topologies/math/trackballMath'
 import { HaloMenuRing } from '@/features/topologies/menus/HaloMenuRing'
 import { TrefoilMenu } from '@/features/topologies/menus/TrefoilMenu'
 import { TesseractMenu } from '@/features/topologies/menus/TesseractMenu'
@@ -11,6 +15,7 @@ import { LorenzMenu } from '@/features/topologies/menus/LorenzMenu'
 import { OrigamiMenu } from '@/features/topologies/menus/OrigamiMenu'
 import { SlingshotMenu } from '@/features/topologies/menus/SlingshotMenu'
 import { HelixMenu } from '@/features/topologies/menus/HelixMenu'
+import type { TopologyMenuProps } from '@/features/topologies/menus/topologyMenuPrimitives'
 
 export interface GeometryDispatcherProps {
   mode: GeometryMode
@@ -25,8 +30,6 @@ export interface GeometryDispatcherProps {
   isDraggingSpinRef?: React.MutableRefObject<boolean>
   zoomScaleRef?: React.MutableRefObject<number>
 }
-
-import type { TopologyMenuProps } from '@/features/topologies/menus/topologyMenuPrimitives'
 
 const PARAM_MENU_COMPONENTS: {
   [K in GeometryMode]: React.ComponentType<TopologyMenuProps<AllGeometryParams[K]>>
@@ -61,89 +64,36 @@ export const GeometryDispatcher: React.FC<GeometryDispatcherProps> = ({
 }) => {
   const spinGroupRef = useRef<THREE.Group>(null)
   const currentZoomRef = useRef(1.0)
-  const scratchWorldUp = useRef(new THREE.Vector3(0, 1, 0)).current
-  const scratchCamRight = useRef(new THREE.Vector3()).current
-  const scratchDeltaQuat = useRef(new THREE.Quaternion()).current
+  const scratch = useRef({
+    worldUp: new THREE.Vector3(0, 1, 0),
+    camRight: new THREE.Vector3(),
+    deltaQuat: new THREE.Quaternion(),
+  }).current
 
   useEffect(() => {
-    if (spinGroupRef.current?.quaternion && spinGroupRef.current?.scale) {
-      spinGroupRef.current.quaternion.identity()
-      spinGroupRef.current.scale.setScalar(1)
-    }
-    currentZoomRef.current = 1.0
-    if (zoomScaleRef) zoomScaleRef.current = 1.0
-    if (spinDeltaRef) {
-      spinDeltaRef.current.yaw = 0
-      spinDeltaRef.current.pitch = 0
-    }
-    if (spinVelocityRef) {
-      spinVelocityRef.current.vx = 0
-      spinVelocityRef.current.vy = 0
-    }
+    resetTrackballState(
+      spinGroupRef.current?.quaternion,
+      spinGroupRef.current?.scale,
+      currentZoomRef,
+      zoomScaleRef,
+      spinDeltaRef,
+      spinVelocityRef
+    )
   }, [mode, zoomScaleRef, spinDeltaRef, spinVelocityRef])
 
   useFrame(({ camera }, delta) => {
     const group = spinGroupRef.current
     if (!group?.quaternion || !group?.scale) return
-
-    if (!isExpanded) {
-      if (
-        Math.abs(group.quaternion.x) > 0.0001 ||
-        Math.abs(group.quaternion.y) > 0.0001 ||
-        Math.abs(group.quaternion.z) > 0.0001
-      ) {
-        group.quaternion.identity()
-      }
-      if (Math.abs(currentZoomRef.current - 1.0) > 0.0005) {
-        currentZoomRef.current = 1.0
-        group.scale.setScalar(1)
-      }
-      return
-    }
-
-    let dYaw = 0
-    let dPitch = 0
-    if (spinDeltaRef) {
-      dYaw += spinDeltaRef.current.yaw
-      dPitch += spinDeltaRef.current.pitch
-      spinDeltaRef.current.yaw = 0
-      spinDeltaRef.current.pitch = 0
-    }
-
-    if (spinVelocityRef) {
-      if (isPaused) {
-        spinVelocityRef.current.vx = 0
-        spinVelocityRef.current.vy = 0
-      } else if (!isDraggingSpinRef?.current) {
-        dYaw += spinVelocityRef.current.vx * delta
-        dPitch += spinVelocityRef.current.vy * delta
-        const decay = Math.pow(0.92, delta * 60)
-        spinVelocityRef.current.vx *= decay
-        spinVelocityRef.current.vy *= decay
-        if (Math.abs(spinVelocityRef.current.vx) < 0.0005) spinVelocityRef.current.vx = 0
-        if (Math.abs(spinVelocityRef.current.vy) < 0.0005) spinVelocityRef.current.vy = 0
-      }
-    }
-
-    if (Math.abs(dYaw) > 1e-6) {
-      scratchDeltaQuat.setFromAxisAngle(scratchWorldUp, dYaw)
-      group.quaternion.premultiply(scratchDeltaQuat)
-    }
-
-    if (Math.abs(dPitch) > 1e-6) {
-      scratchCamRight.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize()
-      scratchDeltaQuat.setFromAxisAngle(scratchCamRight, dPitch)
-      group.quaternion.premultiply(scratchDeltaQuat)
-    }
-
-    const targetZoom = zoomScaleRef ? zoomScaleRef.current : 1.0
-    if (Math.abs(currentZoomRef.current - targetZoom) > 0.0005) {
-      currentZoomRef.current = THREE.MathUtils.damp(currentZoomRef.current, targetZoom, 18, delta)
-      if (Math.abs(currentZoomRef.current - targetZoom) <= 0.0005) {
-        currentZoomRef.current = targetZoom
-      }
-      group.scale.setScalar(currentZoomRef.current)
-    }
+    stepTrackballGroup(
+      group,
+      camera.quaternion,
+      delta,
+      isExpanded,
+      isPaused,
+      currentZoomRef,
+      scratch,
+      { spinDeltaRef, spinVelocityRef, isDraggingSpinRef, zoomScaleRef }
+    )
   })
 
   const resolvedMode: GeometryMode = mode in PARAM_MENU_COMPONENTS ? mode : 'halo'

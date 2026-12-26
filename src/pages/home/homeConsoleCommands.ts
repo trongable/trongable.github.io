@@ -7,7 +7,7 @@ import {
   ANGEL_CONTAINER_STYLES,
   AngelContainerStyle,
   isValidAngelContainer,
-} from '@/features/angel/angelContainerMeta'
+} from '@/features/angel/data/angelContainerMeta'
 import type {
   DistanceMetric,
   CoordFrame,

@@ -6,22 +6,22 @@ import {
   MarbleTextureQuality,
   MarbleWrapMode,
 } from '@/features/marbles/data/marblesTunerConfig'
-import { TunerCheckbox, TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
+import {
+  TunerCheckbox,
+  TunerSliderDescriptor,
+  TunerSliderGroup,
+  TunerStyleGrid,
+} from '@/features/tuner/TunerControls'
 
-interface MarblesSliderDescriptor {
-  key: keyof typeof MARBLES_PARAM_BOUNDS & keyof MarblesSceneParams
-  label: string
-  ariaLabel: string
-  formatValue: (val: number) => string
-}
+type MarblesSliderKey = keyof typeof MARBLES_PARAM_BOUNDS & keyof MarblesSceneParams
 
-const FLOOR_LENS_SLIDERS: readonly MarblesSliderDescriptor[] = [
+const FLOOR_LENS_SLIDERS: readonly TunerSliderDescriptor<MarblesSliderKey>[] = [
   { key: 'floorLensStrength', label: 'Lens Strength', ariaLabel: 'Floor Lens Strength', formatValue: (v) => v.toFixed(2) },
   { key: 'floorLensRadius', label: 'Lens Radius', ariaLabel: 'Floor Lens Radius', formatValue: (v) => v.toFixed(1) },
   { key: 'floorGravityWellStrength', label: 'Gravity Well Force', ariaLabel: 'Floor Gravity Well Strength', formatValue: (v) => v.toFixed(1) },
 ]
 
-const MARBLE_WRAP_SLIDERS: readonly MarblesSliderDescriptor[] = [
+const MARBLE_WRAP_SLIDERS: readonly TunerSliderDescriptor<MarblesSliderKey>[] = [
   { key: 'marbleWrapZoom', label: 'Photo Wrap Zoom', ariaLabel: 'Photo Wrap Zoom', formatValue: (v) => `${v.toFixed(2)}x` },
   { key: 'marbleFisheye', label: 'Fisheye Curve', ariaLabel: 'Fisheye Curve', formatValue: (v) => v.toFixed(2) },
   { key: 'marbleSwirlIntensity', label: 'Glass Swirl', ariaLabel: 'Glass Swirl', formatValue: (v) => v.toFixed(2) },
@@ -29,7 +29,7 @@ const MARBLE_WRAP_SLIDERS: readonly MarblesSliderDescriptor[] = [
   { key: 'marbleChromaticAberration', label: 'Glitch Chromatic Aberration', ariaLabel: 'Glitch Chromatic Aberration', formatValue: (v) => v.toFixed(3) },
 ]
 
-const MARBLE_PHYSICS_SLIDERS: readonly MarblesSliderDescriptor[] = [
+const MARBLE_PHYSICS_SLIDERS: readonly TunerSliderDescriptor<MarblesSliderKey>[] = [
   { key: 'marbleGravity', label: 'Gravity', ariaLabel: 'Gravity', formatValue: (v) => v.toFixed(1) },
   { key: 'marbleRestitution', label: 'Bounce Elasticity', ariaLabel: 'Bounce Elasticity', formatValue: (v) => v.toFixed(2) },
   { key: 'marblePileStopZ', label: 'Front Stop Z', ariaLabel: 'Front Stop Z', formatValue: (v) => v.toFixed(2) },
@@ -51,31 +51,6 @@ const FLOOR_LENS_OPTIONS: readonly { id: FloorLensMode; label: string }[] = [
   { id: 'concave', label: 'concave' },
   { id: 'off', label: 'off' },
 ]
-
-function renderSliderGroup(
-  sliders: readonly MarblesSliderDescriptor[],
-  marblesParams: MarblesSceneParams,
-  onMarblesParamChange: TunerMarblesTabProps['onMarblesParamChange']
-) {
-  return sliders.map(({ key, label, ariaLabel, formatValue }) => {
-    const val = marblesParams[key] as number
-    const bounds = MARBLES_PARAM_BOUNDS[key]
-    return (
-      <TunerSlider
-        key={key}
-        label={label}
-        ariaLabel={ariaLabel}
-        labelClassName="opacity-80"
-        valueDisplay={formatValue(val)}
-        min={bounds.min}
-        max={bounds.max}
-        step={bounds.step}
-        value={val}
-        onChange={(v) => onMarblesParamChange(key, v)}
-      />
-    )
-  })
-}
 
 interface TunerMarblesTabProps {
   marblesParams: MarblesSceneParams
@@ -122,7 +97,12 @@ export const TunerMarblesTab: React.FC<TunerMarblesTabProps> = ({
           columns={3}
         />
 
-        {renderSliderGroup(FLOOR_LENS_SLIDERS, marblesParams, onMarblesParamChange)}
+        <TunerSliderGroup
+          sliders={FLOOR_LENS_SLIDERS}
+          params={marblesParams}
+          bounds={MARBLES_PARAM_BOUNDS}
+          onParamChange={(key, v) => onMarblesParamChange(key, v)}
+        />
       </div>
 
       <div className="pt-1.5 border-t border-[var(--theme-primary)]/15 space-y-2.5">
@@ -146,7 +126,12 @@ export const TunerMarblesTab: React.FC<TunerMarblesTabProps> = ({
           columns={2}
         />
 
-        {renderSliderGroup(MARBLE_WRAP_SLIDERS, marblesParams, onMarblesParamChange)}
+        <TunerSliderGroup
+          sliders={MARBLE_WRAP_SLIDERS}
+          params={marblesParams}
+          bounds={MARBLES_PARAM_BOUNDS}
+          onParamChange={(key, v) => onMarblesParamChange(key, v)}
+        />
       </div>
 
       <div className="pt-1.5 border-t border-[var(--theme-primary)]/15 space-y-2.5">
@@ -154,7 +139,12 @@ export const TunerMarblesTab: React.FC<TunerMarblesTabProps> = ({
           Marble Physics
         </span>
 
-        {renderSliderGroup(MARBLE_PHYSICS_SLIDERS, marblesParams, onMarblesParamChange)}
+        <TunerSliderGroup
+          sliders={MARBLE_PHYSICS_SLIDERS}
+          params={marblesParams}
+          bounds={MARBLES_PARAM_BOUNDS}
+          onParamChange={(key, v) => onMarblesParamChange(key, v)}
+        />
       </div>
 
       <div className="pt-2 flex flex-col gap-1.5">

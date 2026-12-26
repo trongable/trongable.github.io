@@ -7,16 +7,9 @@ import {
   isValidGeometryMode,
 } from '@/features/topologies/config/geometryConfig'
 
-export function buildGeoModePath(search: string, newMode: GeometryMode): string {
-  const params = new URLSearchParams(search)
-  if (newMode === DEFAULT_GEOMETRY_MODE) {
-    params.delete('geo')
-  } else {
-    params.set('geo', newMode)
-  }
-  const queryString = params.toString()
-  return queryString ? `/?${queryString}` : '/'
-}
+import { buildGeoModePath } from '@/pages/home/homeQueryParams'
+
+export { buildGeoModePath }
 
 /**
  * Manages active topology mode URL navigation and per-topology parameter state for `HomePage`.

@@ -281,6 +281,79 @@ function createWallSlotSpec(
  * with minimal cross-over. For `'6x12'` (72 cells), fills unoccupied cells with
  * staggered overflow duplicate references from antipodal rows/columns.
  */
+function computeSymmetricRowCounts(
+  totalItems: number,
+  rowCount: number,
+  overflowMode: 'wrap' | 'leading'
+): number[] {
+  const base = Math.floor(totalItems / rowCount)
+  const extra = totalItems % rowCount
+  const counts = Array<number>(rowCount).fill(base)
+  const mid = Math.floor(rowCount / 2)
+  if (extra === 1) {
+    counts[mid]++
+  } else if (extra === 2) {
+    counts[Math.max(0, mid - 1)]++
+    counts[Math.min(rowCount - 1, mid + 1)]++
+  } else if (overflowMode === 'leading' && extra === 3) {
+    counts[Math.max(0, mid - 1)]++
+    counts[mid]++
+    counts[Math.min(rowCount - 1, mid + 1)]++
+  } else if (overflowMode === 'wrap') {
+    for (let e = 0; e < extra; e++) {
+      counts[(mid + e) % rowCount]++
+    }
+  } else {
+    for (let i = 0; i < extra; i++) {
+      counts[i]++
+    }
+  }
+  return counts
+}
+
+function populateCenteredSmallWallSlots(
+  withAngles: { idx: number; azimuthDeg: number; elevationDeg: number }[],
+  rowCount: number,
+  rowElevations: readonly number[],
+  occupiedGrid: (number | null)[][],
+  primarySlots: WallSlotSpec[]
+): void {
+  // Center small filtered subsets symmetrically around (0°, 0°) in the middle rows
+  const cappedPrimaryCount = withAngles.length
+  const activeRows =
+    rowCount >= 5 && cappedPrimaryCount <= 9
+      ? [1, 2, 3]
+      : Array.from({ length: rowCount }, (_, r) => r)
+  const activeRowCount = activeRows.length
+  const rowCounts =
+    cappedPrimaryCount === 7 && activeRowCount === 3
+      ? [2, 3, 2]
+      : computeSymmetricRowCounts(cappedPrimaryCount, activeRowCount, 'wrap')
+
+  let smallCursor = 0
+  for (let rIdx = 0; rIdx < activeRowCount; rIdx++) {
+    const row = activeRows[rIdx]
+    const countForRow = rowCounts[rIdx]
+    if (countForRow <= 0) continue
+
+    const rowSlice = withAngles.slice(smallCursor, smallCursor + countForRow)
+    smallCursor += countForRow
+    rowSlice.sort((a, b) => a.azimuthDeg - b.azimuthDeg)
+
+    const startCol = Math.floor((WALL_COLS - countForRow) / 2)
+    for (let i = 0; i < rowSlice.length; i++) {
+      const col = startCol + i
+      const itemIdx = rowSlice[i].idx
+      occupiedGrid[row][col] = itemIdx
+      const symAzimuthDeg = (i - (countForRow - 1) / 2) * 30
+      primarySlots[itemIdx] = {
+        ...createWallSlotSpec(itemIdx, false, row, col, rowElevations),
+        azimuthDeg: symAzimuthDeg,
+      }
+    }
+  }
+}
+
 export function computeWallSlots(
   items: Pick<
     GalleryItem,
@@ -319,78 +392,12 @@ export function computeWallSlots(
   )
 
   if (cappedPrimaryCount < WALL_COLS) {
-    // Center small filtered subsets symmetrically around (0°, 0°) in the middle rows
-    const activeRows =
-      rowCount >= 5 && cappedPrimaryCount <= 9
-        ? [1, 2, 3]
-        : Array.from({ length: rowCount }, (_, r) => r)
-    const activeRowCount = activeRows.length
-    const rowCounts: number[] =
-      cappedPrimaryCount === 7 && activeRowCount === 3
-        ? [2, 3, 2]
-        : (() => {
-            const outer = Math.floor(cappedPrimaryCount / activeRowCount)
-            const remSmall = cappedPrimaryCount % activeRowCount
-            const counts = Array<number>(activeRowCount).fill(outer)
-            const mid = Math.floor(activeRowCount / 2)
-            if (remSmall === 1) {
-              counts[mid]++
-            } else if (remSmall === 2) {
-              counts[Math.max(0, mid - 1)]++
-              counts[Math.min(activeRowCount - 1, mid + 1)]++
-            } else {
-              for (let e = 0; e < remSmall; e++) {
-                counts[(mid + e) % activeRowCount]++
-              }
-            }
-            return counts
-          })()
-
-    let smallCursor = 0
-    for (let rIdx = 0; rIdx < activeRowCount; rIdx++) {
-      const row = activeRows[rIdx]
-      const countForRow = rowCounts[rIdx]
-      if (countForRow <= 0) continue
-
-      const rowSlice = withAngles.slice(smallCursor, smallCursor + countForRow)
-      smallCursor += countForRow
-      rowSlice.sort((a, b) => a.azimuthDeg - b.azimuthDeg)
-
-      const startCol = Math.floor((WALL_COLS - countForRow) / 2)
-      for (let i = 0; i < rowSlice.length; i++) {
-        const col = startCol + i
-        const itemIdx = rowSlice[i].idx
-        occupiedGrid[row][col] = itemIdx
-        const symAzimuthDeg = (i - (countForRow - 1) / 2) * 30
-        primarySlots[itemIdx] = {
-          ...createWallSlotSpec(itemIdx, false, row, col, rowElevations),
-          azimuthDeg: symAzimuthDeg,
-        }
-      }
-    }
-
+    populateCenteredSmallWallSlots(withAngles, rowCount, rowElevations, occupiedGrid, primarySlots)
     return { primarySlots, overflowSlots }
   }
 
-  const basePerRow = Math.floor(cappedPrimaryCount / rowCount)
-  const extraItems = cappedPrimaryCount % rowCount
   // Distribute extra items symmetrically across rows around the equatorial center
-  const rowCounts = Array<number>(rowCount).fill(basePerRow)
-  const midRow = Math.floor(rowCount / 2)
-  if (extraItems === 1) {
-    rowCounts[midRow]++
-  } else if (extraItems === 2) {
-    rowCounts[Math.max(0, midRow - 1)]++
-    rowCounts[Math.min(rowCount - 1, midRow + 1)]++
-  } else if (extraItems === 3) {
-    rowCounts[Math.max(0, midRow - 1)]++
-    rowCounts[midRow]++
-    rowCounts[Math.min(rowCount - 1, midRow + 1)]++
-  } else {
-    for (let i = 0; i < extraItems; i++) {
-      rowCounts[i]++
-    }
-  }
+  const rowCounts = computeSymmetricRowCounts(cappedPrimaryCount, rowCount, 'leading')
 
   let cursor = 0
   for (let row = 0; row < rowCount; row++) {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as THREE from 'three'
-import { createAngelFaceTexture } from '@/features/angel/faceTexture'
-import type { EyeStyle, MouthStyle } from '@/features/angel/angelCatalog'
+import { createAngelFaceTexture } from '@/features/angel/scene/faceTexture'
+import type { EyeStyle, MouthStyle } from '@/features/angel/data/angelCatalog'
 
 describe('createAngelFaceTexture', () => {
   afterEach(() => {

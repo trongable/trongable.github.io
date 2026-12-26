@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_ANGEL_CONFIG,
   type AngelAvatarConfig,
-} from '@/features/angel/angelCatalog'
+} from '@/features/angel/data/angelCatalog'
 import {
   encodeAngelConfig,
   persistAngelConfig,
   randomizeAngelConfig,
   readInitialAngelConfig,
-} from '@/features/angel/angelConfig'
-import type { CameraFocusPreset } from '@/features/angel/AngelStudioCanvas'
+} from '@/features/angel/data/angelConfig'
+import type { CameraFocusPreset } from '@/features/angel/scene/AngelStudioCanvas'
 
 /**
  * Manages `/angel` avatar customization state, URL/localStorage persistence,

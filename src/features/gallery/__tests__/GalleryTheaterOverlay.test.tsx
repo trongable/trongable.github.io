@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import { GalleryTheaterOverlay as VideoTheaterOverlay } from '@/features/gallery/theater/GalleryTheaterOverlay'
+import { GalleryTheaterOverlay } from '@/features/gallery/theater/GalleryTheaterOverlay'
 import { GALLERY_DATA, VIDEOS_DATA } from '@/features/gallery/data/galleryData'
 import { TunerProvider } from '@/features/tuner/TunerContext'
 import { SoundProvider, SOUND_MUTED_STORAGE_KEY } from '@/context/SoundContext'
@@ -23,10 +23,10 @@ describe('VideoTheaterOverlay Component', () => {
 
   it('renders null when activeVideo is null', () => {
     const { container } = render(
-      <VideoTheaterOverlay
-        activeVideo={null}
+      <GalleryTheaterOverlay
+        activeItem={null}
         onClose={vi.fn()}
-        onSelectVideo={vi.fn()}
+        onSelectItem={vi.fn()}
       />
     )
 
@@ -35,10 +35,10 @@ describe('VideoTheaterOverlay Component', () => {
 
   it('renders iframe and video title when activeVideo is provided', () => {
     render(
-      <VideoTheaterOverlay
-        activeVideo={mockVideo}
+      <GalleryTheaterOverlay
+        activeItem={mockVideo}
         onClose={vi.fn()}
-        onSelectVideo={vi.fn()}
+        onSelectItem={vi.fn()}
       />
     )
 
@@ -63,7 +63,7 @@ describe('VideoTheaterOverlay Component', () => {
     const photoItem = GALLERY_DATA.find((i) => i.type === 'photo')!
 
     render(
-      <VideoTheaterOverlay
+      <GalleryTheaterOverlay
         activeItem={photoItem}
         onClose={vi.fn()}
         onSelectItem={vi.fn()}
@@ -103,7 +103,7 @@ describe('VideoTheaterOverlay Component', () => {
     const nextItem = photoIdx < GALLERY_DATA.length - 1 ? GALLERY_DATA[photoIdx + 1] : GALLERY_DATA[0]
 
     render(
-      <VideoTheaterOverlay
+      <GalleryTheaterOverlay
         activeItem={activeItem}
         items={GALLERY_DATA}
         onClose={vi.fn()}
@@ -128,10 +128,10 @@ describe('VideoTheaterOverlay Component', () => {
     const handleClose = vi.fn()
 
     render(
-      <VideoTheaterOverlay
-        activeVideo={mockVideo}
+      <GalleryTheaterOverlay
+        activeItem={mockVideo}
         onClose={handleClose}
-        onSelectVideo={vi.fn()}
+        onSelectItem={vi.fn()}
       />
     )
 
@@ -150,10 +150,10 @@ describe('VideoTheaterOverlay Component', () => {
     const handleClose = vi.fn()
 
     render(
-      <VideoTheaterOverlay
-        activeVideo={mockVideo}
+      <GalleryTheaterOverlay
+        activeItem={mockVideo}
         onClose={handleClose}
-        onSelectVideo={vi.fn()}
+        onSelectItem={vi.fn()}
       />
     )
 
@@ -174,10 +174,10 @@ describe('VideoTheaterOverlay Component', () => {
     const nextItem = GALLERY_DATA[activeIdx + 1]
 
     render(
-      <VideoTheaterOverlay
-        activeVideo={activeItem}
+      <GalleryTheaterOverlay
+        activeItem={activeItem}
         onClose={vi.fn()}
-        onSelectVideo={handleSelectVideo}
+        onSelectItem={handleSelectVideo}
       />
     )
 
@@ -198,10 +198,10 @@ describe('VideoTheaterOverlay Component', () => {
     const nextItem = GALLERY_DATA[activeIdx + 1]
 
     render(
-      <VideoTheaterOverlay
-        activeVideo={activeItem}
+      <GalleryTheaterOverlay
+        activeItem={activeItem}
         onClose={vi.fn()}
-        onSelectVideo={handleSelectVideo}
+        onSelectItem={handleSelectVideo}
       />
     )
 
@@ -217,10 +217,10 @@ describe('VideoTheaterOverlay Component', () => {
     render(
       <RouterProvider>
         <TunerProvider>
-          <VideoTheaterOverlay
-            activeVideo={mockVideo}
+          <GalleryTheaterOverlay
+            activeItem={mockVideo}
             onClose={vi.fn()}
-            onSelectVideo={vi.fn()}
+            onSelectItem={vi.fn()}
           />
         </TunerProvider>
       </RouterProvider>
@@ -246,7 +246,7 @@ describe('VideoTheaterOverlay Component', () => {
 
     try {
       render(
-        <VideoTheaterOverlay
+        <GalleryTheaterOverlay
           activeItem={activeItem}
           items={GALLERY_DATA}
           onClose={handleClose}
@@ -319,7 +319,7 @@ describe('VideoTheaterOverlay Component', () => {
 
     try {
       render(
-        <VideoTheaterOverlay
+        <GalleryTheaterOverlay
           activeItem={activeItem}
           items={GALLERY_DATA}
           onClose={vi.fn()}
@@ -370,10 +370,10 @@ describe('VideoTheaterOverlay Component', () => {
     render(
       <SoundProvider>
         <SoundToggle />
-        <VideoTheaterOverlay
-          activeVideo={mockVideo}
+        <GalleryTheaterOverlay
+          activeItem={mockVideo}
           onClose={vi.fn()}
-          onSelectVideo={vi.fn()}
+          onSelectItem={vi.fn()}
         />
       </SoundProvider>
     )
@@ -412,11 +412,11 @@ describe('VideoTheaterOverlay Component', () => {
 
     try {
       render(
-        <VideoTheaterOverlay
-          activeVideo={mockVideo}
+        <GalleryTheaterOverlay
+          activeItem={mockVideo}
           items={GALLERY_DATA}
           onClose={vi.fn()}
-          onSelectVideo={handleSelectVideo}
+          onSelectItem={handleSelectVideo}
         />
       )
 

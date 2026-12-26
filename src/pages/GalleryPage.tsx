@@ -84,9 +84,9 @@ export const GalleryPage: React.FC = () => {
       {isTunerVisible && (
         <Tuner
           isGalleryPage={true}
-          videoParams={state.galleryParams}
-          onVideoParamChange={state.handleGalleryParamChange}
-          onResetVideoParams={state.handleResetGalleryParams}
+          galleryParams={state.galleryParams}
+          onGalleryParamChange={state.handleGalleryParamChange}
+          onResetGalleryParams={state.handleResetGalleryParams}
           {...tunerShellProps}
         />
       )}

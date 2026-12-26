@@ -2,15 +2,15 @@ import React, { useState, useEffect, useMemo } from 'react'
 import {
   GLITCH_MEMORY_IMAGES,
   GlitchFrame,
+  pickGlitchImage,
+} from '@/features/effects/glitchGenerators'
+import { startProgressiveGlitchLoop } from '@/features/effects/glitchFrameLoop'
+import {
   GlitchShape,
   SkyExcludeRect,
   buildSkyExcludeClipPath,
   generateBlockyShape,
-  computeLoadProgress,
-  generateRandomFrame,
-  pickGlitchImage,
-  pickLoadCurve,
-} from '@/features/effects/glitchGenerators'
+} from '@/features/effects/glitchShapeGenerators'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 
 export interface GpuGlitchOverlayProps {
@@ -160,21 +160,16 @@ export const GpuGlitchOverlay: React.FC<GpuGlitchOverlayProps> = ({
       setActiveImage(pickGlitchImage(glitchImages, imageProbability))
     }
 
-    const startTime = Date.now()
     setShape(generateBlockyShape({ excludeRectPercent: resolvedExcludeRect }))
 
-    const loadCurve = pickLoadCurve()
-    const frameInterval = 55 + Math.floor(Math.random() * 70)
-
-    setFrame(generateRandomFrame(0.1, primaryColor))
-
-    const interval = setInterval(() => {
-      const elapsed = Date.now() - startTime
-      const progress = computeLoadProgress(elapsed, duration, loadCurve)
-      setFrame(generateRandomFrame(progress, primaryColor))
-    }, frameInterval)
-
-    return () => clearInterval(interval)
+    return startProgressiveGlitchLoop({
+      duration,
+      primaryColor,
+      minIntervalMs: 55,
+      intervalJitterMs: 70,
+      onFrame: setFrame,
+      useWindowTimers: false,
+    })
   }, [
     isActive,
     duration,

@@ -1,6 +1,19 @@
+import { DEFAULT_GEOMETRY_MODE, GeometryMode } from '@/features/topologies/config/geometryConfig'
+
 /**
- * Pure URL query-flag predicates for `HomePage` and `useHomeQuerySync`.
+ * Pure URL query-flag predicates and path builders for `HomePage` and `useHomeQuerySync`.
  */
+
+export function buildGeoModePath(search: string, newMode: GeometryMode): string {
+  const params = new URLSearchParams(search)
+  if (newMode === DEFAULT_GEOMETRY_MODE) {
+    params.delete('geo')
+  } else {
+    params.set('geo', newMode)
+  }
+  const queryString = params.toString()
+  return queryString ? `/?${queryString}` : '/'
+}
 
 export function isHomeHaloParam(queryParams: Record<string, string>): boolean {
   return (

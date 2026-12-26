@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { MarblePovTelemetry } from '@/features/marbles/scene/MarbleCascade'
+import type { MutablePovTelemetry as MarblePovTelemetry } from '@/features/marbles/math/marbleGlitchMath'
 import { MARBLE_FLOOR_Y } from '@/features/marbles/math/marblePhysics'
 import {
   MarblePovOrbitState,
@@ -18,7 +18,7 @@ import {
 import {
   MARBLES_CAMERA_FOV,
   MARBLES_NORMAL_CAM_COORDS,
-} from '@/features/marbles/scene/marblesViewportMath'
+} from '@/features/marbles/math/marblesViewportMath'
 
 export const NORMAL_CAM_POS = new THREE.Vector3(...MARBLES_NORMAL_CAM_COORDS)
 export const NORMAL_LOOK_AT = new THREE.Vector3(0, -0.7, -0.6)

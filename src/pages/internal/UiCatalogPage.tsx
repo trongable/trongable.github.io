@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useRouter } from '@/routes/Router'
 import { useTheme } from '@/context/ThemeContext'
 import { usePowerManager } from '@/hooks/usePowerManager'
+import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { GpuGlitchOverlay } from '@/features/effects/GpuGlitchOverlay'
 import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
 import { CatalogThemesSection } from '@/pages/internal/CatalogThemesSection'
@@ -23,9 +24,7 @@ const JUMP_LINKS = [
 const jumpToSection = (id: string) => {
   const el = document.getElementById(id)
   if (!el) return
-  const reducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  const reducedMotion = isReducedMotionEnabled()
   el.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
 }
 

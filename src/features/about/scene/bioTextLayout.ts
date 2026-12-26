@@ -1,8 +1,9 @@
 /**
  * Pure text-wrapping and UV-rectangle projection helpers for `bioCanvasTexture`.
  */
-import * as THREE from 'three'
 import type { BioParagraphSegment } from '@/features/about/data/aboutData'
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
 export interface PositionedWord {
   text: string
@@ -103,9 +104,9 @@ export function pixelRectToUvRect(
   height: number
 ): [number, number, number, number] {
   return [
-    THREE.MathUtils.clamp(minX / width, 0, 1),
-    THREE.MathUtils.clamp(1 - maxY / height, 0, 1),
-    THREE.MathUtils.clamp(maxX / width, 0, 1),
-    THREE.MathUtils.clamp(1 - minY / height, 0, 1),
+    clamp(minX / width, 0, 1),
+    clamp(1 - maxY / height, 0, 1),
+    clamp(maxX / width, 0, 1),
+    clamp(1 - minY / height, 0, 1),
   ]
 }

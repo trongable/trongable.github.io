@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import type { ThemeColor } from '@/context/ThemeContext'
 import { useAngelContainer } from '@/features/angel/AngelContainerContext'
-import { ANGEL_CONTAINER_STYLES } from '@/features/angel/angelContainerMeta'
+import { ANGEL_CONTAINER_STYLES } from '@/features/angel/data/angelContainerMeta'
 import { SceneContainer } from '@/features/scene/SceneContainer'
 import { GeometryDispatcher } from '@/features/topologies/GeometryDispatcher'
 import {

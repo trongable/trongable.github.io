@@ -1,9 +1,10 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useMarbleTiltSensor } from '../hooks/useMarbleTiltSensor'
 
 describe('useMarbleTiltSensor', () => {
   afterEach(() => {
+    vi.restoreAllMocks()
     delete (window as unknown as Record<string, unknown>).DeviceOrientationEvent
     delete (window as unknown as Record<string, unknown>).DeviceMotionEvent
   })

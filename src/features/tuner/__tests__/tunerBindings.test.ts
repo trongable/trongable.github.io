@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deriveTunerPalette, getNextGeometryMode } from '@/features/tuner/useTunerBindings'
+import { deriveTunerPalette, getNextGeometryMode } from '@/features/tuner/tunerPalette'
 import {
   DEFAULT_CAMERA_ANGLES,
   updateCameraOrbitAngle,

@@ -1,6 +1,6 @@
 import type { GeometryMode, AllGeometryParams } from '@/features/topologies/config/geometryConfig'
 import type { ThemeId } from '@/context/ThemeContext'
-import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
+import type { AngelContainerStyle } from '@/features/angel/data/angelContainerMeta'
 import type { DistanceMetric, CoordFrame, CameraElevation } from '@/context/DebugDistanceContext'
 import type { CameraAngles } from '@/features/scene/cameraMath'
 import type { PowerMode } from '@/hooks/usePowerManager'
@@ -10,7 +10,7 @@ import type { MarblesSceneParams } from '@/features/marbles/data/marblesTunerCon
 
 export type TunerTabId = 'geo' | 'vfx'
 
-export interface TunerTopologyProps {
+interface TunerTopologyProps {
   activeMode?: GeometryMode
   onModeChange?: (mode: GeometryMode) => void
   params?: AllGeometryParams
@@ -23,7 +23,7 @@ export interface TunerTopologyProps {
   onClose?: () => void
 }
 
-export interface TunerVfxProps {
+interface TunerVfxProps {
   currentThemeId?: ThemeId
   currentThemePrimary?: string
   currentThemeHighlight?: string
@@ -38,19 +38,19 @@ export interface TunerVfxProps {
   onTriggerGlitch?: () => void
 }
 
-export interface TunerPowerProps {
+interface TunerPowerProps {
   powerMode?: PowerMode
   onPowerModeChange?: (mode: PowerMode) => void
   targetFps?: number | null
   targetDpr?: number | [number, number]
 }
 
-export interface TunerAngelProps {
+interface TunerAngelProps {
   angelContainer?: AngelContainerStyle
   onAngelContainerChange?: (style: AngelContainerStyle) => void
 }
 
-export interface TunerDebugTelemetryProps {
+interface TunerDebugTelemetryProps {
   showDistance?: boolean
   onToggleShowDistance?: (show: boolean) => void
   distanceMetric?: DistanceMetric
@@ -63,28 +63,28 @@ export interface TunerDebugTelemetryProps {
   onCameraElevationChange?: (elevation: CameraElevation) => void
 }
 
-export interface TunerOrbitProps {
+interface TunerOrbitProps {
   cameraAngles?: CameraAngles
   onCameraAnglesChange?: (angles: CameraAngles) => void
   onResetCameraAngles?: () => void
 }
 
-export interface TunerPauseProps {
+interface TunerPauseProps {
   isPaused?: boolean
   onTogglePause?: (paused?: boolean) => void
 }
 
-export interface TunerGalleryDomainProps {
+interface TunerGalleryDomainProps {
   isGalleryPage?: boolean
-  videoParams?: GalleryChamberParams
-  onVideoParamChange?: <K extends keyof GalleryChamberParams>(
+  galleryParams?: GalleryChamberParams
+  onGalleryParamChange?: <K extends keyof GalleryChamberParams>(
     key: K,
     val: GalleryChamberParams[K]
   ) => void
-  onResetVideoParams?: () => void
+  onResetGalleryParams?: () => void
 }
 
-export interface TunerAboutDomainProps {
+interface TunerAboutDomainProps {
   isAboutPage?: boolean
   aboutParams?: AboutBioParams
   onAboutParamChange?: <K extends keyof AboutBioParams>(
@@ -94,7 +94,7 @@ export interface TunerAboutDomainProps {
   onResetAboutParams?: () => void
 }
 
-export interface TunerMarblesDomainProps {
+interface TunerMarblesDomainProps {
   isMarblesPage?: boolean
   marblesParams?: MarblesSceneParams
   onMarblesParamChange?: <K extends keyof MarblesSceneParams>(

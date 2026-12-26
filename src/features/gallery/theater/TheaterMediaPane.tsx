@@ -1,25 +1,10 @@
-import React, { useCallback, useEffect, useRef } from 'react'
+import React from 'react'
 import type { GalleryItem } from '@/features/gallery/data/galleryData'
 import { isImageDecoded } from '@/features/gallery/imagePreload'
-import { parseYouTubePlayerState } from '@/features/gallery/theater/theaterNavigationMath'
+import { getStageSizeStyle } from '@/features/gallery/theater/theaterNavigationMath'
+import { useYouTubeEmbedPlayer } from '@/features/gallery/theater/useYouTubeEmbedPlayer'
 
-const YOUTUBE_EMBED_ORIGIN = 'https://www.youtube-nocookie.com'
-
-function postYouTubeMessage(iframe: HTMLIFrameElement | null, payload: Record<string, unknown>): void {
-  try {
-    iframe?.contentWindow?.postMessage(JSON.stringify(payload), YOUTUBE_EMBED_ORIGIN)
-  } catch {
-    // Ignore cross-origin postMessage errors in restricted contexts
-  }
-}
-
-export function getStageSizeStyle(item: GalleryItem) {
-  const aspect = item.type === 'video' ? 16 / 9 : item.aspectRatio
-  return {
-    width: `min(90vw, ${(80 * aspect).toFixed(2)}vh)`,
-    height: `min(80vh, ${(90 / aspect).toFixed(2)}vw)`,
-  }
-}
+export { getStageSizeStyle }
 
 export interface TheaterMediaPaneProps {
   item: GalleryItem
@@ -44,74 +29,13 @@ export const TheaterMediaPane: React.FC<TheaterMediaPaneProps> = ({
 }) => {
   const stageSizeStyle = getStageSizeStyle(item)
   const isVideo = item.type === 'video'
-  const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const isPlayingRef = useRef(true)
-
-  // Capture initial mute state per video item so live toggles use postMessage without reloading the iframe
-  const initialMutedRef = useRef(isMuted)
-  const initialMuteItemIdRef = useRef(item.id)
-  if (initialMuteItemIdRef.current !== item.id) {
-    initialMuteItemIdRef.current = item.id
-    initialMutedRef.current = isMuted
-  }
-  const initialMuted = initialMutedRef.current
-  const prevMutedRef = useRef(isMuted)
-
-  useEffect(() => {
-    isPlayingRef.current = true
-  }, [item.id])
-
-  useEffect(() => {
-    if (!isActivePane || !isVideo || typeof window === 'undefined') return
-    const handleMessage = (e: MessageEvent) => {
-      if (e.origin && !e.origin.includes('youtube')) return
-      const state = parseYouTubePlayerState(e.data)
-      if (typeof state === 'number') {
-        isPlayingRef.current = state === 1 || state === 3
-      }
-    }
-    window.addEventListener('message', handleMessage)
-    return () => window.removeEventListener('message', handleMessage)
-  }, [isActivePane, isVideo])
-
-  useEffect(() => {
-    if (!isActivePane || !isVideo) {
-      prevMutedRef.current = isMuted
-      return
-    }
-    if (prevMutedRef.current !== isMuted) {
-      prevMutedRef.current = isMuted
-      postYouTubeMessage(iframeRef.current, {
-        event: 'command',
-        func: isMuted ? 'mute' : 'unMute',
-        args: [],
-      })
-    }
-  }, [isActivePane, isVideo, isMuted])
-
-  const handleIframeLoad = useCallback(() => {
-    postYouTubeMessage(iframeRef.current, { event: 'listening', id: 1 })
-    postYouTubeMessage(iframeRef.current, {
-      event: 'command',
-      func: 'addEventListener',
-      args: ['onStateChange'],
-    })
-  }, [])
-
-  const handleShieldClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      e.stopPropagation()
-      if (isSwipeBlockedRef?.current) return
-      const nextPlaying = !isPlayingRef.current
-      isPlayingRef.current = nextPlaying
-      postYouTubeMessage(iframeRef.current, {
-        event: 'command',
-        func: nextPlaying ? 'playVideo' : 'pauseVideo',
-        args: [],
-      })
-    },
-    [isSwipeBlockedRef]
-  )
+  const { iframeRef, initialMuted, handleIframeLoad, handleShieldClick } = useYouTubeEmbedPlayer({
+    itemId: item.id,
+    isActivePane,
+    isVideo,
+    isMuted,
+    isSwipeBlockedRef,
+  })
 
   if (isVideo) {
     return (

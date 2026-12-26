@@ -186,6 +186,9 @@ console.error = (...args: unknown[]) => {
 afterEach(() => {
   vi.useRealTimers()
   if (typeof window !== 'undefined') {
+    if (window.location.search) {
+      window.history.replaceState({}, '', '/')
+    }
     window.location.hash = ''
     try {
       window.localStorage.clear()

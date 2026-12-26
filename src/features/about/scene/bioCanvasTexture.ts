@@ -8,6 +8,7 @@ import {
 } from '@/features/about/data/bioLayoutMetrics'
 import { drawSocialGlyphAt } from '@/features/about/scene/bioSocialGlyphs'
 import { pixelRectToUvRect, wrapBioParagraphs } from '@/features/about/scene/bioTextLayout'
+import { createCanvas2DTexture } from '@/utils/webglUtils'
 
 function createEmptyBioLayout(
   fallbackRect: [number, number, number, number],
@@ -42,19 +43,15 @@ export function buildBioCanvasTexture(
     uvRect: fallbackRect,
   }))
 
-  if (typeof document === 'undefined') {
-    return createEmptyBioLayout(fallbackRect, fallbackSocials)
-  }
+  let linkUvRect: [number, number, number, number] = fallbackRect
+  let contentUvRect: [number, number, number, number] = fallbackRect
+  let socialRegions: SocialUvRegion[] = fallbackSocials
 
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    return createEmptyBioLayout(fallbackRect, fallbackSocials)
-  }
-
-  ctx.clearRect(0, 0, width, height)
+  const texture = createCanvas2DTexture(
+    width,
+    height,
+    (ctx) => {
+      ctx.clearRect(0, 0, width, height)
 
   const fontSize = Math.round(m.fontSize * scale)
   const lineHeight = Math.round(fontSize * 1.42)
@@ -127,7 +124,7 @@ export function buildBioCanvasTexture(
   const iconSpacing = Math.round(m.iconSpacing * scale)
   const iconHitPad = Math.round(18 * scale)
 
-  const socialRegions: SocialUvRegion[] = ABOUT_SOCIAL_LINKS.map((link, idx) => {
+  socialRegions = ABOUT_SOCIAL_LINKS.map((link, idx) => {
     const centerX = width * 0.5 + (idx - (ABOUT_SOCIAL_LINKS.length - 1) * 0.5) * iconSpacing
     drawSocialGlyphAt(ctx, link.id, centerX, iconCenterY, iconSize)
 
@@ -151,20 +148,25 @@ export function buildBioCanvasTexture(
     }
   })
 
-  const linkUvRect = Number.isFinite(linkMinX)
-    ? pixelRectToUvRect(linkMinX, linkMinY, linkMaxX, linkMaxY, width, height)
-    : fallbackRect
+      linkUvRect = Number.isFinite(linkMinX)
+        ? pixelRectToUvRect(linkMinX, linkMinY, linkMaxX, linkMaxY, width, height)
+        : fallbackRect
 
-  const contentUvRect = Number.isFinite(contentMinX)
-    ? pixelRectToUvRect(contentMinX, contentMinY, contentMaxX, contentMaxY, width, height)
-    : fallbackRect
+      contentUvRect = Number.isFinite(contentMinX)
+        ? pixelRectToUvRect(contentMinX, contentMinY, contentMaxX, contentMaxY, width, height)
+        : fallbackRect
+    },
+    {
+      colorSpace: THREE.NoColorSpace,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+    }
+  )
 
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.NoColorSpace
-  texture.generateMipmaps = true
-  texture.minFilter = THREE.LinearMipmapLinearFilter
-  texture.magFilter = THREE.LinearFilter
-  texture.needsUpdate = true
+  if (!texture) {
+    return createEmptyBioLayout(fallbackRect, fallbackSocials)
+  }
 
   return { texture, linkUvRect, contentUvRect, socialRegions }
 }

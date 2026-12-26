@@ -1,25 +1,15 @@
-import React, { useRef, useMemo } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import React, { useCallback, useMemo } from 'react'
+import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { ProceduralGuide } from '@/features/topologies/ProceduralGuide'
 import type { TrefoilParams } from '@/features/topologies/config/geometryConfig'
-import { MENU_ITEMS } from '@/features/topologies/config/menuItems'
-import {
-  createClosedParametricCurve,
-  updateExpandCollapse,
-} from '@/features/topologies/math/topologyHelpers'
+import { createClosedParametricCurve } from '@/features/topologies/math/topologyHelpers'
 import { getTrefoilPoint } from '@/features/topologies/math/trefoilMath'
-import {
-  TopologyBadgeSlot,
-  TopologyMenuProps,
-  useTopologyMenuState,
-} from '@/features/topologies/menus/topologyMenuPrimitives'
+import type { TopologyMenuProps } from '@/features/topologies/menus/topologyMenuPrimitives'
+import { ParametricCurveMenu } from '@/features/topologies/menus/ParametricCurveMenu'
 
-export type GeometryProps = TopologyMenuProps<TrefoilParams>
+export type TrefoilMenuProps = TopologyMenuProps<TrefoilParams>
 
-const ITEMS = MENU_ITEMS
-
-export const TrefoilMenu: React.FC<GeometryProps> = ({
+export const TrefoilMenu: React.FC<TrefoilMenuProps> = ({
   isExpanded,
   onSelect,
   isGlitching = false,
@@ -27,87 +17,32 @@ export const TrefoilMenu: React.FC<GeometryProps> = ({
   theme,
   params,
 }) => {
-  const {
-    rootGroupRef: groupRef,
-    itemGroupRefs,
-    hoveredIdx,
-    setHoveredIdx,
-    currentScale,
-    currentOpacity,
-  } = useTopologyMenuState()
   const { viewport } = useThree()
-  const currentT = useRef(0)
-
-  // Pre-allocated vector cache for zero-allocation useFrame updates
-  const itemPositions = useRef<THREE.Vector3[]>(ITEMS.map(() => new THREE.Vector3()))
-
-  // Responsive scale base
   const responsiveScale = Math.min(viewport.width * 0.45, viewport.height * 0.42, 2.0) * params.scale
 
-  // Procedural 3D Knot Curve for the track
   const curvePoints = useMemo(
     () => createClosedParametricCurve(160, (t) => getTrefoilPoint(t, responsiveScale)),
     [responsiveScale]
   )
 
-  const primaryColorHex = theme?.primary ?? '#e2f872'
-
-  useFrame((_, delta) => {
-    if (!groupRef.current) return
-    if (updateExpandCollapse(groupRef.current, currentScale, currentOpacity, isExpanded, delta)) {
-      return
-    }
-
-    // Advance motion along the knot loop in real time
-    if (!isPaused) {
-      const speed = hoveredIdx !== null ? params.speed * 0.25 : params.speed
-      const glitchJitter = isGlitching ? THREE.MathUtils.randFloatSpread(0.02) : 0
-      currentT.current += speed * delta + glitchJitter
-    }
-
-    // Update each item's 3D position directly in-place every frame
-    ITEMS.forEach((_, index) => {
-      const itemGroup = itemGroupRefs.current[index]
-      if (!itemGroup) return
-      const offset = (index / ITEMS.length) * Math.PI * 2
-      const t = currentT.current + offset
-      getTrefoilPoint(t, responsiveScale, itemPositions.current[index])
-      itemGroup.position.copy(itemPositions.current[index])
-    })
-  })
+  const samplePoint = useCallback(
+    (t: number, out: THREE.Vector3) => getTrefoilPoint(t, responsiveScale, out),
+    [responsiveScale]
+  )
 
   return (
-    <group ref={groupRef} position={[0, 0, 0]}>
-      {/* 3D Luminous Guide Track via ProceduralGuide */}
-      {params.showTrack && (
-        <ProceduralGuide
-          style={params.trackStyle ?? 'wireframe'}
-          curve={curvePoints}
-          width={params.tubeRadius}
-          color={primaryColorHex}
-          highlightColor={theme?.highlight ?? '#f5ff9e'}
-          opacity={currentOpacity}
-          visible={isExpanded}
-        />
-      )}
-
-      {/* Orbiting Badges */}
-      {ITEMS.map((item, index) => (
-        <TopologyBadgeSlot
-          key={item.label}
-          item={item}
-          index={index}
-          itemGroupRefs={itemGroupRefs}
-          currentOpacity={currentOpacity}
-          hoveredIdx={hoveredIdx}
-          setHoveredIdx={setHoveredIdx}
-          isExpanded={isExpanded}
-          isGlitching={isGlitching}
-          isPaused={isPaused}
-          theme={theme}
-          onSelect={onSelect}
-        />
-      ))}
-    </group>
+    <ParametricCurveMenu
+      isExpanded={isExpanded}
+      onSelect={onSelect}
+      isGlitching={isGlitching}
+      isPaused={isPaused}
+      theme={theme}
+      speed={params.speed}
+      showGuide={Boolean(params.showTrack)}
+      guideStyle={params.trackStyle ?? 'wireframe'}
+      guideWidth={params.tubeRadius}
+      curve={curvePoints}
+      samplePoint={samplePoint}
+    />
   )
 }

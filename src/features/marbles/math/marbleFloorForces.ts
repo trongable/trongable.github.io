@@ -2,6 +2,7 @@
  * Pure in-place floor force solvers: cursor Gaussian gravity wells, curved floor
  * restitution/friction/lane drive, anti-stall guidance, and booster pads.
  */
+import { computeGaussianFalloff } from '@/features/marbles/math/marbleFloorSurface'
 import {
   MarbleBodyState,
   ResolvedStepConfig,
@@ -26,11 +27,11 @@ export function applyCursorGravityWell(
 ): void {
   const wdx = cfg.cursorWorldX - b.x
   const wdz = cfg.cursorWorldZ - b.z
-  const wdist = Math.sqrt(wdx * wdx + wdz * wdz)
+  const distSq = wdx * wdx + wdz * wdz
+  const wdist = Math.sqrt(distSq)
   if (wdist <= 0.05) return
 
-  const r = cfg.gravityWellRadius
-  const gaussian = Math.exp(-(wdist * wdist) / (2 * r * r))
+  const gaussian = computeGaussianFalloff(distSq, cfg.gravityWellRadius)
   if (b.isSleeping && gaussian > 0.03) {
     wakeMarbleBody(b)
   }

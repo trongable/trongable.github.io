@@ -20,7 +20,9 @@ export default defineConfig({
       },
     },
     environmentMatchGlobs: [
-      ['src/utils/**', 'node'],
+      ['src/utils/__tests__/colorUtils.test.ts', 'node'],
+      ['src/utils/__tests__/gestureUtils.test.ts', 'node'],
+      ['src/utils/__tests__/glyphUtils.test.ts', 'node'],
       ['src/features/topologies/__tests__/geometryMath.test.ts', 'node'],
       ['src/features/topologies/__tests__/geometryConfig.test.ts', 'node'],
       ['src/features/topologies/__tests__/badgeTelemetry.test.ts', 'node'],

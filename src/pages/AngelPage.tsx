@@ -3,8 +3,8 @@ import { useRouter } from '@/routes/Router'
 import { Tuner } from '@/features/tuner/Tuner'
 import { useScenePageShell } from '@/pages/shared/useScenePageShell'
 import { ReturnHomeButton } from '@/pages/shared/ReturnHomeButton'
-import { AngelStudioCanvas } from '@/features/angel/AngelStudioCanvas'
-import { AngelCustomizerPanel } from '@/features/angel/AngelCustomizerPanel'
+import { AngelStudioCanvas } from '@/features/angel/scene/AngelStudioCanvas'
+import { AngelCustomizerPanel } from '@/features/angel/components/AngelCustomizerPanel'
 import { useAngelPageState } from '@/pages/angel/useAngelPageState'
 
 export const AngelPage: React.FC = () => {

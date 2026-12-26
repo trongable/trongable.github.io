@@ -3,7 +3,9 @@
  * for `CerebroGlitchStorm`. Keeps all glitch slices/blocks strictly 90-degree orthogonal.
  */
 import * as THREE from 'three'
-import { GlitchFrame, GlitchShape } from '@/features/effects/glitchGenerators'
+import type { GlitchFrame } from '@/features/effects/glitchGenerators'
+import type { GlitchShape } from '@/features/effects/glitchShapeGenerators'
+import { createCanvas2DTexture } from '@/utils/webglUtils'
 
 export const STORM_CANVAS_W = 640
 export const STORM_CANVAS_H = 360
@@ -236,22 +238,23 @@ export function createStormCells(maxAnisotropy: number): StormCellResources[] {
 
     let canvas: HTMLCanvasElement | null = null
     let ctx: CanvasRenderingContext2D | null = null
-    let texture: THREE.CanvasTexture | null = null
     let scanlinePattern: CanvasPattern | null = null
-    if (typeof document !== 'undefined') {
-      canvas = document.createElement('canvas')
-      canvas.width = STORM_CANVAS_W
-      canvas.height = STORM_CANVAS_H
-      ctx = canvas.getContext('2d')
-      if (ctx) {
-        scanlinePattern = createScanlinePattern(ctx)
+    const texture = createCanvas2DTexture(
+      STORM_CANVAS_W,
+      STORM_CANVAS_H,
+      (context, el) => {
+        canvas = el
+        ctx = context
+        scanlinePattern = createScanlinePattern(context)
+      },
+      {
+        colorSpace: THREE.NoColorSpace,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        anisotropy: maxAnisotropy,
+        skipInitialUpload: true,
       }
-      texture = new THREE.CanvasTexture(canvas)
-      texture.colorSpace = THREE.NoColorSpace
-      texture.minFilter = THREE.LinearFilter
-      texture.magFilter = THREE.LinearFilter
-      texture.anisotropy = maxAnisotropy
-    }
+    )
 
     const mat = new THREE.MeshBasicMaterial({
       map: texture ?? undefined,

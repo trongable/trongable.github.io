@@ -14,28 +14,24 @@ import { TheaterMediaPane } from '@/features/gallery/theater/TheaterMediaPane'
 import { useTheaterSwipeNavigation } from '@/features/gallery/theater/useTheaterSwipeNavigation'
 
 export interface GalleryTheaterOverlayProps {
-  activeVideo?: GalleryItem | null
   activeItem?: GalleryItem | null
   items?: GalleryItem[]
   onClose: () => void
-  onSelectVideo?: (item: GalleryItem) => void
   onSelectItem?: (item: GalleryItem) => void
 }
 
 const NOOP = () => {}
 
 export const GalleryTheaterOverlay: React.FC<GalleryTheaterOverlayProps> = ({
-  activeVideo,
   activeItem,
   items = GALLERY_DATA,
   onClose,
-  onSelectVideo,
   onSelectItem,
 }) => {
   const { isTunerVisible, isTerminalOpen } = useTuner()
   const { isMuted } = useSound()
-  const currentItem = activeItem ?? activeVideo ?? null
-  const handleSelect = onSelectItem ?? onSelectVideo ?? NOOP
+  const currentItem = activeItem ?? null
+  const handleSelect = onSelectItem ?? NOOP
 
   const [isExiting, setIsExiting] = useState(false)
   const [hasEntered, setHasEntered] = useState(false)

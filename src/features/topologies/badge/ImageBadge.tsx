@@ -1,7 +1,7 @@
 import React from 'react'
 import type * as THREE from 'three'
-import type { AngelContainerStyle } from '@/features/angel/angelContainerMeta'
-import { AngelContainers } from '@/features/angel/AngelContainers'
+import type { AngelContainerStyle } from '@/features/angel/data/angelContainerMeta'
+import { AngelContainers } from '@/features/angel/scene/AngelContainers'
 import { BadgeBillboardRoot } from '@/features/topologies/badge/BadgeBillboardRoot'
 
 interface ImageBadgeProps {

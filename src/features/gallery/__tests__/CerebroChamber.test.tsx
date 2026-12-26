@@ -35,8 +35,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -52,8 +52,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -66,8 +66,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -90,8 +90,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -113,8 +113,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -144,9 +144,9 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          selectedVideo={VIDEOS_DATA[0]}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          selectedItem={VIDEOS_DATA[0]}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -158,8 +158,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -203,8 +203,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -225,8 +225,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -270,8 +270,8 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
-          onSelectVideo={vi.fn()}
+          activeItem={null}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -309,12 +309,12 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
+          activeItem={null}
           params={{
             ...DEFAULT_GALLERY_CHAMBER_PARAMS,
             dragMultiplier: 2.0,
           }}
-          onSelectVideo={vi.fn()}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -345,12 +345,12 @@ describe('CerebroChamber Component', () => {
     const { unmount } = render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
+          activeItem={null}
           params={{
             ...DEFAULT_GALLERY_CHAMBER_PARAMS,
             flingInertia: 0.0,
           }}
-          onSelectVideo={vi.fn()}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -381,12 +381,12 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
+          activeItem={null}
           params={{
             ...DEFAULT_GALLERY_CHAMBER_PARAMS,
             flingInertia: 1.5,
           }}
-          onSelectVideo={vi.fn()}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -413,13 +413,13 @@ describe('CerebroChamber Component', () => {
     const { unmount } = render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
+          activeItem={null}
           params={{
             ...DEFAULT_GALLERY_CHAMBER_PARAMS,
             maxYawDeg: 180,
             dragMultiplier: 4.0,
           }}
-          onSelectVideo={vi.fn()}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -443,14 +443,14 @@ describe('CerebroChamber Component', () => {
     render(
       <ThemeProvider>
         <CerebroChamber
-          activeVideo={null}
+          activeItem={null}
           params={{
             ...DEFAULT_GALLERY_CHAMBER_PARAMS,
             freeSpin: false,
             maxYawDeg: 45,
             dragMultiplier: 4.0,
           }}
-          onSelectVideo={vi.fn()}
+          onSelectItem={vi.fn()}
         />
       </ThemeProvider>
     )
@@ -468,7 +468,7 @@ describe('CerebroChamber Component', () => {
   it('spins continuously with ArrowLeft/ArrowRight/A/D keys only when chamber is not dimmed', () => {
     const { rerender } = render(
       <ThemeProvider>
-        <CerebroChamber activeVideo={null} onSelectVideo={vi.fn()} />
+        <CerebroChamber activeItem={null} onSelectItem={vi.fn()} />
       </ThemeProvider>
     )
 
@@ -500,7 +500,7 @@ describe('CerebroChamber Component', () => {
     // When dimmed (overlay open), keyboard spin keys do not pan chamber
     rerender(
       <ThemeProvider>
-        <CerebroChamber activeVideo={VIDEOS_DATA[0]} onSelectVideo={vi.fn()} />
+        <CerebroChamber activeItem={VIDEOS_DATA[0]} onSelectItem={vi.fn()} />
       </ThemeProvider>
     )
     act(() => {
@@ -518,7 +518,7 @@ describe('CerebroChamber Component', () => {
   it('pans vertically with ArrowUp/ArrowDown/W/S keys only when chamber is not dimmed', () => {
     const { rerender } = render(
       <ThemeProvider>
-        <CerebroChamber activeVideo={null} onSelectVideo={vi.fn()} />
+        <CerebroChamber activeItem={null} onSelectItem={vi.fn()} />
       </ThemeProvider>
     )
 
@@ -548,7 +548,7 @@ describe('CerebroChamber Component', () => {
     // When dimmed, W/S keys do not tilt camera
     rerender(
       <ThemeProvider>
-        <CerebroChamber activeVideo={VIDEOS_DATA[0]} onSelectVideo={vi.fn()} />
+        <CerebroChamber activeItem={VIDEOS_DATA[0]} onSelectItem={vi.fn()} />
       </ThemeProvider>
     )
     act(() => {
@@ -566,7 +566,7 @@ describe('CerebroChamber Component', () => {
   it('calls preventDefault on horizontal wheel events when active to block Chrome back/forward nav gestures', () => {
     const { rerender } = render(
       <ThemeProvider>
-        <CerebroChamber activeVideo={null} onSelectVideo={vi.fn()} />
+        <CerebroChamber activeItem={null} onSelectItem={vi.fn()} />
       </ThemeProvider>
     )
 
@@ -577,7 +577,7 @@ describe('CerebroChamber Component', () => {
 
     rerender(
       <ThemeProvider>
-        <CerebroChamber activeVideo={VIDEOS_DATA[0]} onSelectVideo={vi.fn()} />
+        <CerebroChamber activeItem={VIDEOS_DATA[0]} onSelectItem={vi.fn()} />
       </ThemeProvider>
     )
     const dimmedEvent = new WheelEvent('wheel', { deltaX: 120, deltaY: 0, bubbles: true, cancelable: true })
@@ -588,7 +588,7 @@ describe('CerebroChamber Component', () => {
   it('auto-focuses the center-most panel while panning and yields priority to explicit mouse hover', () => {
     render(
       <ThemeProvider>
-        <CerebroChamber activeVideo={null} onSelectVideo={vi.fn()} />
+        <CerebroChamber activeItem={null} onSelectItem={vi.fn()} />
       </ThemeProvider>
     )
 
@@ -614,7 +614,7 @@ describe('CerebroChamber Component', () => {
     const onSelectVideo = vi.fn()
     const { rerender } = render(
       <ThemeProvider>
-        <CerebroChamber onSelectVideo={onSelectVideo} activeVideo={null} />
+        <CerebroChamber onSelectItem={onSelectVideo} activeItem={null} />
       </ThemeProvider>
     )
 
@@ -624,8 +624,8 @@ describe('CerebroChamber Component', () => {
     rerender(
       <ThemeProvider>
         <CerebroChamber
-          onSelectVideo={onSelectVideo}
-          activeVideo={null}
+          onSelectItem={onSelectVideo}
+          activeItem={null}
           params={{ ...DEFAULT_GALLERY_CHAMBER_PARAMS, vignette: false }}
         />
       </ThemeProvider>
@@ -635,8 +635,8 @@ describe('CerebroChamber Component', () => {
     rerender(
       <ThemeProvider>
         <CerebroChamber
-          onSelectVideo={onSelectVideo}
-          activeVideo={VIDEOS_DATA[0]}
+          onSelectItem={onSelectVideo}
+          activeItem={VIDEOS_DATA[0]}
           params={{ ...DEFAULT_GALLERY_CHAMBER_PARAMS, vignette: true }}
         />
       </ThemeProvider>
@@ -669,7 +669,7 @@ describe('CerebroChamber Component', () => {
         <ThemeProvider>
           <SoundProvider>
             <SoundToggle />
-            <CerebroChamber activeVideo={null} onSelectVideo={vi.fn()} />
+            <CerebroChamber activeItem={null} onSelectItem={vi.fn()} />
           </SoundProvider>
         </ThemeProvider>
       )

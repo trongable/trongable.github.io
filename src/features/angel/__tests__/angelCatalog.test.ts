@@ -10,13 +10,13 @@ import {
   TOP_COLOR_PRESETS,
   WING_COLOR_PRESETS,
   getItemsByCategory,
-  toggleAccessory,
-} from '@/features/angel/angelCatalog'
+} from '@/features/angel/data/angelCatalog'
 import {
   decodeAngelConfig,
   encodeAngelConfig,
   randomizeAngelConfig,
-} from '@/features/angel/angelConfig'
+  toggleAccessory,
+} from '@/features/angel/data/angelConfig'
 
 describe('angelCatalog', () => {
   it('defaults to a bald and nude angel base with wings', () => {

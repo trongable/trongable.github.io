@@ -4,6 +4,7 @@ import type { GalleryItem } from '@/features/gallery/data/galleryData'
 import { preloadAndDecodeImage } from '@/features/gallery/imagePreload'
 import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import { normalizeWheelDelta } from '@/utils/gestureUtils'
+import { isInsideTunerOverlay } from '@/utils/domInteraction'
 import {
   ExitingSlideState,
   IncomingSlideState,
@@ -156,8 +157,7 @@ export function useTheaterSwipeNavigation({
     const handleWheel = (e: WheelEvent) => {
       if (isExitingRef.current || itemsLengthRef.current <= 1) return
       if (e.ctrlKey) return
-      const targetEl = e.target as HTMLElement | null
-      if (targetEl?.closest('[data-testid="geometry-tuner"]')) return
+      if (isInsideTunerOverlay(e.target)) return
 
       const vw = typeof window !== 'undefined' ? window.innerWidth || 1024 : 1024
       const dx = normalizeWheelDelta(e.deltaX, e.deltaMode, vw)

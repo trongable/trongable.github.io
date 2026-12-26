@@ -17,10 +17,10 @@ import {
   HAIR_COLOR_PRESETS,
   TOP_COLOR_PRESETS,
   getItemsByCategory,
-  toggleAccessory,
-} from '@/features/angel/angelCatalog'
-import type { CameraFocusPreset } from '@/features/angel/AngelStudioCanvas'
-import { BodyCustomizerTab, ColorRow } from '@/features/angel/CustomizerControls'
+} from '@/features/angel/data/angelCatalog'
+import type { CameraFocusPreset } from '@/features/angel/scene/AngelStudioCanvas'
+import { toggleAccessory } from '@/features/angel/data/angelConfig'
+import { BodyCustomizerTab, ColorRow } from '@/features/angel/components/CustomizerControls'
 import { CyberButton } from '@/components/CyberButton'
 
 type CustomizeTabCategory = Exclude<AngelCategory, 'stage'>

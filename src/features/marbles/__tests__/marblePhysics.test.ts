@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   MARBLE_SPECS,
-  pickGlitchingMarbleIndices,
   randomizeMarbleSpecs,
 } from '@/features/marbles/data/marblesData'
+import { pickGlitchingMarbleIndices } from '@/features/marbles/math/marbleGlitchMath'
 import {
   MARBLE_FLOOR_Y,
   MARBLE_FRONT_STOP_Z,

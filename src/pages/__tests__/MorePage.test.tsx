@@ -1,22 +1,13 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect } from 'vitest'
+import { screen, fireEvent } from '@testing-library/react'
 import { MorePage } from '@/pages/MorePage'
-import { RouterProvider } from '@/routes/Router'
-import { LocationWatcher } from '@/testUtils/pageTestUtils'
+import { renderWithProviders } from '@/testUtils/pageTestUtils'
 
 describe('MorePage Component', () => {
-  afterEach(() => {
-    window.location.hash = ''
-  })
   it('renders heading and navigates back home with halo query param', () => {
     window.location.hash = '#/more'
 
-    render(
-      <RouterProvider>
-        <LocationWatcher />
-        <MorePage />
-      </RouterProvider>
-    )
+    renderWithProviders(<MorePage />, { withLocationWatcher: true })
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('more')
     const backBtn = screen.getByRole('button', { name: /return home/i })
