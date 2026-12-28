@@ -853,4 +853,73 @@ describe('Tuner Component', () => {
     const pauseBtn = screen.getByTestId('animation-pause-button')
     expect(pauseBtn.className).toContain('text-[#10b981]')
   })
+
+  it('renders Angel Studio controls, landscape themes, omits pause/topologies/glitch, and reports drawer open state', () => {
+    const onAngelParamChange = vi.fn()
+    const onResetAngelParams = vi.fn()
+    const onAngelThemeChange = vi.fn()
+    const onAngelCustomColorChange = vi.fn()
+    const onDrawerOpenChange = vi.fn()
+
+    render(
+      <Tuner
+        isAngelPage={true}
+        isPaused={true}
+        onAngelParamChange={onAngelParamChange}
+        onResetAngelParams={onResetAngelParams}
+        angelThemeId="sky"
+        onAngelThemeChange={onAngelThemeChange}
+        onAngelCustomColorChange={onAngelCustomColorChange}
+        onDrawerOpenChange={onDrawerOpenChange}
+      />
+    )
+
+    // Badge shows scene: angel, no pause button, no compact inspection dock
+    expect(screen.getByTestId('angel-scene-hud-pill')).toHaveTextContent('scene:angel')
+    expect(screen.queryByTestId('animation-pause-button')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('compact-inspection-dock')).not.toBeInTheDocument()
+    expect(onDrawerOpenChange).toHaveBeenLastCalledWith(false)
+
+    // Open drawer -> notifies parent, renders Angel Studio tab (not 3D Topologies)
+    fireEvent.click(screen.getByLabelText('Toggle parameter drawer'))
+    expect(onDrawerOpenChange).toHaveBeenLastCalledWith(true)
+    expect(screen.getByTestId('angel-studio-tuner-tab')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '3D Topologies' })).not.toBeInTheDocument()
+
+    // Light position & intensity controls
+    fireEvent.change(screen.getByLabelText('Light Azimuth'), { target: { value: '-60' } })
+    expect(onAngelParamChange).toHaveBeenCalledWith('lightAzimuthDeg', -60)
+
+    fireEvent.change(screen.getByLabelText('Light Elevation'), { target: { value: '70' } })
+    expect(onAngelParamChange).toHaveBeenCalledWith('lightElevationDeg', 70)
+
+    fireEvent.click(screen.getByLabelText('Follow Camera Orbit'))
+    expect(onAngelParamChange).toHaveBeenCalledWith('lightFollowCamera', false)
+
+    fireEvent.change(screen.getByLabelText('Key Light Intensity'), { target: { value: '2.4' } })
+    expect(onAngelParamChange).toHaveBeenCalledWith('keyLightIntensity', 2.4)
+
+    fireEvent.click(screen.getByRole('button', { name: /Reset Angel Studio/i }))
+    expect(onResetAngelParams).toHaveBeenCalled()
+
+    // Switch to Theme & Power tab — landscape presets & backdrop mode, no glitch or pause controls
+    fireEvent.click(screen.getByRole('button', { name: 'Theme & Power' }))
+    expect(screen.getByText('Landscape Palettes')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Glitch Interval')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Memory Picture Rate')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('toggle-pause-drawer')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('angel-theme-lavender'))
+    expect(onAngelThemeChange).toHaveBeenCalledWith('lavender')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Backdrop mode: pastel sky' }))
+    expect(onAngelParamChange).toHaveBeenCalledWith('backdropMode', 'pastel')
+
+    fireEvent.change(screen.getByLabelText('Custom Hex Input'), { target: { value: '#b8d4f0' } })
+    expect(onAngelCustomColorChange).toHaveBeenCalledWith('#b8d4f0')
+
+    // Closing drawer notifies parent
+    fireEvent.click(screen.getByLabelText('Close tuner'))
+    expect(onDrawerOpenChange).toHaveBeenLastCalledWith(false)
+  })
 })

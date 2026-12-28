@@ -1,8 +1,9 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { DEFAULT_GEOMETRY_PARAMS } from '@/features/topologies/config/geometryConfig'
 import { DEFAULT_GALLERY_CHAMBER_PARAMS } from '@/features/gallery/data/galleryTunerConfig'
 import { DEFAULT_ABOUT_BIO_PARAMS } from '@/features/about/data/aboutTunerConfig'
 import { DEFAULT_MARBLES_PARAMS } from '@/features/marbles/data/marblesTunerConfig'
+import { DEFAULT_ANGEL_SCENE_PARAMS } from '@/features/angel/data/angelTunerConfig'
 import { TunerProps } from '@/features/tuner/tunerTypes'
 import { useTunerBindings } from '@/features/tuner/useTunerBindings'
 import { TunerDrawer } from '@/features/tuner/TunerDrawer'
@@ -70,18 +71,31 @@ export const Tuner: React.FC<TunerProps> = ({
   onToggleSkatepark,
   onToggleArenaZoom,
   onRegenerateSkatepark,
+  isAngelPage = false,
+  angelParams = DEFAULT_ANGEL_SCENE_PARAMS,
+  onAngelParamChange = noop,
+  onResetAngelParams = noop,
+  angelThemeId,
+  onAngelThemeChange,
+  onAngelCustomColorChange,
+  onDrawerOpenChange,
 }) => {
   const domainKey = resolveTunerDomainKey(
     Boolean(isGalleryPage),
     Boolean(isAboutPage),
-    Boolean(isMarblesPage)
+    Boolean(isMarblesPage),
+    Boolean(isAngelPage)
   )
+  const effectiveCustomColorChange =
+    domainKey === 'angel' && onAngelCustomColorChange
+      ? onAngelCustomColorChange
+      : onCustomColorChange
   const bindings = useTunerBindings({
     activeMode,
     onModeChange,
     currentThemePrimary,
     currentThemeHighlight,
-    onCustomColorChange,
+    onCustomColorChange: effectiveCustomColorChange,
     angelContainer,
     onAngelContainerChange,
     showDistance,
@@ -95,6 +109,13 @@ export const Tuner: React.FC<TunerProps> = ({
     cameraElevation,
     onCameraElevationChange,
   })
+
+  useEffect(() => {
+    onDrawerOpenChange?.(bindings.isOpen)
+    return () => {
+      onDrawerOpenChange?.(false)
+    }
+  }, [bindings.isOpen, onDrawerOpenChange])
 
   return (
     <div
@@ -134,6 +155,11 @@ export const Tuner: React.FC<TunerProps> = ({
           onToggleSkatepark={onToggleSkatepark}
           onToggleArenaZoom={onToggleArenaZoom}
           onRegenerateSkatepark={onRegenerateSkatepark}
+          angelParams={angelParams}
+          onAngelParamChange={onAngelParamChange}
+          onResetAngelParams={onResetAngelParams}
+          angelThemeId={angelThemeId}
+          onAngelThemeChange={onAngelThemeChange}
           activeAngelContainer={bindings.activeAngelContainer}
           onContainerChange={bindings.handleContainerChange}
           activeShowDistance={bindings.activeShowDistance}
@@ -172,8 +198,8 @@ export const Tuner: React.FC<TunerProps> = ({
         />
       )}
 
-      {/* Floating Compact Inspection Dock when Paused */}
-      {isPaused && !bindings.isOpen && (
+      {/* Floating Compact Inspection Dock when Paused (omitted on Angel Studio) */}
+      {isPaused && !bindings.isOpen && domainKey !== 'angel' && (
         <CompactInspectDock
           cameraAngles={cameraAngles}
           onCameraAnglesChange={onCameraAnglesChange}

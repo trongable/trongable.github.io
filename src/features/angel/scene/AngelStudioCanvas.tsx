@@ -10,13 +10,34 @@ import { AngelAvatarRig } from '@/features/angel/scene/AngelAvatarRig'
 import type { CameraFocusPreset } from '@/features/angel/data/angelStudioMath'
 import { StudioCameraRig } from '@/features/angel/scene/StudioCameraRig'
 import { StudioLightRig } from '@/features/angel/scene/StudioLightRig'
+import { StudioShadowStage } from '@/features/angel/scene/StudioShadowStage'
+import {
+  DEFAULT_ANGEL_SCENE_PARAMS,
+  type AngelBackdropMode,
+  type AngelSceneParams,
+} from '@/features/angel/data/angelTunerConfig'
 
 export type { CameraFocusPreset }
+
+const DEFAULT_BACKGROUND_GRADIENT: readonly [string, string, string] = [
+  '#131926',
+  '#1b2436',
+  '#2a2738',
+]
 
 interface AngelStudioCanvasProps {
   config: AngelAvatarConfig
   primaryColorHex: string
   highlightColorHex: string
+  secondaryColorHex?: string
+  tertiaryColorHex?: string
+  backgroundGradient?: readonly [string, string, string]
+  backdropMode?: AngelBackdropMode
+  backgroundHex?: string
+  rimColorHex?: string
+  hemiSkyHex?: string
+  hemiGroundHex?: string
+  angelParams?: AngelSceneParams
   focusPreset: CameraFocusPreset
   focusSeq?: number
   isTurntableActive: boolean
@@ -31,6 +52,15 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
   config,
   primaryColorHex,
   highlightColorHex,
+  secondaryColorHex,
+  tertiaryColorHex,
+  backgroundGradient,
+  backdropMode = 'pastel',
+  backgroundHex = '#1c1b22',
+  rimColorHex = '#d4adf0',
+  hemiSkyHex = '#fff8f0',
+  hemiGroundHex = '#2a2736',
+  angelParams = DEFAULT_ANGEL_SCENE_PARAMS,
   focusPreset,
   focusSeq = 0,
   isTurntableActive,
@@ -43,6 +73,7 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
   const isTransitioningRef = useRef(false)
   const frameloopMode = resolveCanvasFrameloop(isSleeping, isPaused, targetFps)
+  const resolvedGradient = backgroundGradient ?? [backgroundHex, backgroundHex, backgroundHex]
 
   return (
     <div
@@ -66,7 +97,10 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
           }
         }}
       >
-        <color attach="background" args={['#1c1b22']} />
+        <StudioShadowStage
+          backgroundGradient={resolvedGradient ?? DEFAULT_BACKGROUND_GRADIENT}
+          backdropMode={backdropMode}
+        />
         <FrameGovernor targetFps={targetFps} isSleeping={isSleeping} isPaused={isPaused} />
         <StudioCameraRig
           focusPreset={focusPreset}
@@ -75,14 +109,27 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
           isTransitioningRef={isTransitioningRef}
         />
 
-        {/* Camera-linked 3-point toy studio lighting so shadows shift on orbit */}
-        <StudioLightRig controlsRef={controlsRef} />
+        {/* Configurable 3-point toy studio lighting so shadows shift naturally */}
+        <StudioLightRig
+          controlsRef={controlsRef}
+          lightAzimuthDeg={angelParams.lightAzimuthDeg}
+          lightElevationDeg={angelParams.lightElevationDeg}
+          lightFollowCamera={angelParams.lightFollowCamera}
+          keyLightIntensity={angelParams.keyLightIntensity}
+          rimLightIntensity={angelParams.rimLightIntensity}
+          ambientIntensity={angelParams.ambientIntensity}
+          rimColorHex={rimColorHex}
+          hemiSkyHex={hemiSkyHex}
+          hemiGroundHex={hemiGroundHex}
+        />
 
         <Suspense fallback={null}>
           <AngelAvatarRig
             config={config}
             primaryColorHex={primaryColorHex}
             highlightColorHex={highlightColorHex}
+            secondaryColorHex={secondaryColorHex}
+            tertiaryColorHex={tertiaryColorHex}
             isTurntableActive={isTurntableActive}
             isPaused={isPaused}
           />

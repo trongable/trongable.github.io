@@ -26,6 +26,7 @@ describe('angelCatalog', () => {
     expect(DEFAULT_ANGEL_CONFIG.footwearId).toBe('none')
     expect(DEFAULT_ANGEL_CONFIG.accessoryIds).toEqual([])
     expect(DEFAULT_ANGEL_CONFIG.wingsEnabled).toBe(true)
+    expect(DEFAULT_ANGEL_CONFIG.containerStyle).toBe('pedestal')
   })
 
   it('round-trips avatar configuration through URL encoding', () => {

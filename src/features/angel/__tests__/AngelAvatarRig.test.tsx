@@ -151,4 +151,28 @@ describe('AngelAvatarRig', () => {
     expect(getWings()?.position.toArray()).toEqual([0, 0, 0])
     unmount()
   })
+
+  it('raises the Angel onto the pedestal top surface (-0.699) when containerStyle is pedestal', () => {
+    const { container, rerender, unmount } = render(
+      <AngelAvatarRig
+        config={{ ...DEFAULT_ANGEL_CONFIG, containerStyle: 'pedestal' }}
+        primaryColorHex="#f5bed4"
+        highlightColorHex="#fde2ee"
+        isTurntableActive={false}
+      />
+    )
+    const htmlPedestal = container.innerHTML
+    expect(htmlPedestal).toContain('-0.699')
+
+    rerender(
+      <AngelAvatarRig
+        config={{ ...DEFAULT_ANGEL_CONFIG, containerStyle: 'capsule' }}
+        primaryColorHex="#f5bed4"
+        highlightColorHex="#fde2ee"
+        isTurntableActive={false}
+      />
+    )
+    expect(container.innerHTML).toContain('-0.72')
+    unmount()
+  })
 })

@@ -179,5 +179,42 @@ describe('AngelCustomizerPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'save png' }))
     expect(onSavePng).toHaveBeenCalledTimes(1)
+
+    // Bottom action bar uses a 2x2 grid so icons + full labels fit cleanly
+    const randomBtn = screen.getByRole('button', { name: 'random' })
+    expect(randomBtn.parentElement?.className).toContain('grid-cols-2')
+    expect(randomBtn.querySelector('svg')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'reset' }).querySelector('svg')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'share' }).querySelector('svg')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'save png' }).querySelector('svg')).not.toBeNull()
+  })
+
+  it('adds Tuner pill clearance when isTunerVisible is true and blurs/dims when isBlurred is true', () => {
+    const baseProps = {
+      config: DEFAULT_ANGEL_CONFIG,
+      onChange: vi.fn(),
+      onReset: vi.fn(),
+      onRandomize: vi.fn(),
+      onCopyLink: vi.fn(),
+      onSavePng: vi.fn(),
+      copiedLink: false,
+      focusPreset: 'full' as const,
+      onFocusChange: vi.fn(),
+      isTurntableActive: false,
+      onToggleTurntable: vi.fn(),
+    }
+
+    const { rerender } = render(<AngelCustomizerPanel {...baseProps} />)
+    const panel = screen.getByTestId('angel-customizer-panel')
+    expect(panel.className).toContain('md:bottom-6')
+    expect(panel).not.toHaveAttribute('data-blurred')
+    expect(panel.className).not.toContain('pointer-events-none')
+
+    rerender(<AngelCustomizerPanel {...baseProps} isTunerVisible={true} isBlurred={true} />)
+    expect(panel.className).toContain('md:bottom-[4.5rem]')
+    expect(panel.className).toContain('pb-14')
+    expect(panel).toHaveAttribute('data-blurred', 'true')
+    expect(panel.className).toContain('pointer-events-none')
+    expect(panel.className).toContain('opacity-45')
   })
 })

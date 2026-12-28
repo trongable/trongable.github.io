@@ -12,19 +12,61 @@ test.describe('Angel Builder (/angel)', () => {
 
     await page.goto('/#/angel?paused=true')
 
-    await expect(page.getByRole('heading', { name: 'angel builder' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'angel builder' })).toBeAttached()
     await expect(page.getByTestId('angel-studio-canvas')).toBeVisible()
     await expect(page.locator('canvas')).toBeVisible()
 
     // Verify no "sonny" text appears on page
     const bodyText = await page.locator('body').innerText()
     expect(bodyText.toLowerCase()).not.toContain('sonny')
+    expect(bodyText.toLowerCase()).not.toContain('angel builder')
 
     // Switch hair & top categories
     await page.getByTestId('tab-hair').click()
     await page.getByTestId('item-hair-short-crop').click()
     await page.getByTestId('tab-tops').click()
     await page.getByTestId('item-tops-oversized-hoodie').click()
+
+    expect(errors).toEqual([])
+  })
+
+  test('opens Angel Tuner without pause button or topologies, blurs panel, and switches theme/backdrop', async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (err) => errors.push(err.message))
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    await page.goto('/#/angel?paused=true&tuner=true')
+
+    await expect(page.getByTestId('angel-scene-hud-pill')).toBeVisible()
+    await expect(page.getByTestId('animation-pause-button')).toHaveCount(0)
+
+    const panel = page.getByTestId('angel-customizer-panel')
+    const pill = page.getByTestId('angel-scene-hud-pill')
+    const panelBox = await panel.boundingBox()
+    const pillBox = await pill.boundingBox()
+    expect(panelBox).not.toBeNull()
+    expect(pillBox).not.toBeNull()
+    expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(pillBox!.y + 2)
+
+    await page.getByLabel('Toggle parameter drawer').click()
+    await expect(page.getByTestId('angel-studio-tuner-tab')).toBeVisible()
+    await expect(panel).toHaveAttribute('data-blurred', 'true')
+
+    await page.getByRole('button', { name: 'Stage enclosure: pedestal' }).click()
+
+    await page.getByRole('button', { name: 'Theme & Power' }).click()
+    await expect(page.getByTestId('angel-landscape-gradient-bar')).toBeVisible()
+    await page.getByTestId('angel-theme-sunset').click()
+    await page.getByRole('button', { name: 'Backdrop mode: pastel sky' }).click()
+    await expect(page.getByTestId('angel-page')).toHaveAttribute('data-angel-theme', 'sunset')
+    await expect(page.getByTestId('angel-page')).toHaveAttribute('data-angel-backdrop', 'pastel')
+
+    await page.getByLabel('Close tuner').click()
+    await expect(panel).not.toHaveAttribute('data-blurred', 'true')
 
     expect(errors).toEqual([])
   })

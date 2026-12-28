@@ -351,7 +351,7 @@ describe('HomePage Component', () => {
     expect(screen.getByTestId('geometry-tuner')).toBeInTheDocument()
   })
 
-  it('collapses geometry when clicking the space background (SceneContainer)', () => {
+  it('does not collapse geometry when clicking the space background (SceneContainer), while Escape still collapses', () => {
     window.location.hash = '#/?expanded=true'
     render(
       <RouterProvider>
@@ -366,10 +366,15 @@ describe('HomePage Component', () => {
     expect(haloRing).toHaveAttribute('data-expanded', 'true')
     expect(welcomeButton.className).toContain('scale-0')
 
-    // Click space background
+    // Click space background — stays expanded
     const sceneContainer = screen.getByTestId('mock-scene-container')
     fireEvent.click(sceneContainer)
 
+    expect(haloRing).toHaveAttribute('data-expanded', 'true')
+    expect(welcomeButton.className).toContain('scale-0')
+
+    // Escape key still collapses back to "welcome"
+    fireEvent.keyDown(window, { key: 'Escape' })
     expect(haloRing).toHaveAttribute('data-expanded', 'false')
     expect(welcomeButton.className).toContain('scale-100')
   })
@@ -416,10 +421,10 @@ describe('HomePage Component', () => {
     fireEvent.click(cycleBtn)
     expect(haloRing).toHaveAttribute('data-expanded', 'true')
 
-    // Finally, clicking the space background DOES collapse it
+    // Clicking the space background still keeps the topology expanded
     const sceneContainer = screen.getByTestId('mock-scene-container')
     fireEvent.click(sceneContainer)
-    expect(haloRing).toHaveAttribute('data-expanded', 'false')
+    expect(haloRing).toHaveAttribute('data-expanded', 'true')
   })
 
   it('supports setAngelContainer and angelContainers console commands', () => {

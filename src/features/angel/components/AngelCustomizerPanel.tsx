@@ -1,9 +1,14 @@
 import React, { useState } from 'react'
 import CameraIcon from '~icons/lucide/camera'
+import CheckIcon from '~icons/lucide/check'
+import DownloadIcon from '~icons/lucide/download'
 import GlassesIcon from '~icons/lucide/glasses'
 import PersonStandingIcon from '~icons/lucide/person-standing'
+import RotateCcwIcon from '~icons/lucide/rotate-ccw'
 import ScissorsIcon from '~icons/lucide/scissors'
+import Share2Icon from '~icons/lucide/share-2'
 import ShirtIcon from '~icons/lucide/shirt'
+import ShuffleIcon from '~icons/lucide/shuffle'
 import FaceIcon from '~icons/material-symbols/face'
 import PantsIcon from '~icons/ph/pants'
 import SneakerIcon from '~icons/ph/sneaker'
@@ -174,6 +179,8 @@ export interface AngelCustomizerPanelProps {
   onFocusChange: (preset: CameraFocusPreset) => void
   isTurntableActive: boolean
   onToggleTurntable: () => void
+  isTunerVisible?: boolean
+  isBlurred?: boolean
 }
 
 export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
@@ -188,6 +195,8 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
   onFocusChange,
   isTurntableActive,
   onToggleTurntable,
+  isTunerVisible = false,
+  isBlurred = false,
 }) => {
   const [activeTab, setActiveTab] = useState<CustomizeTabCategory>('body')
 
@@ -198,7 +207,14 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
   return (
     <aside
       data-testid="angel-customizer-panel"
-      className="relative w-full h-[46dvh] shrink-0 md:fixed md:inset-x-auto md:right-6 md:top-14 md:bottom-6 md:w-80 md:h-auto z-30 flex flex-col bg-[#131217]/90 backdrop-blur-md border-t md:border border-[var(--theme-primary)]/30 md:rounded-xl text-[var(--theme-primary)] font-mono text-xs select-none"
+      data-blurred={isBlurred ? 'true' : undefined}
+      className={`relative w-full h-[46dvh] shrink-0 md:fixed md:inset-x-auto md:right-6 md:top-14 md:w-80 md:h-auto z-30 flex flex-col bg-[#131217]/90 backdrop-blur-md border-t md:border border-[var(--theme-primary)]/30 md:rounded-xl text-[var(--theme-primary)] font-mono text-xs select-none transition-[filter,opacity] duration-300 ease-out motion-reduce:transition-none ${
+        isTunerVisible ? 'pb-14 md:pb-0 md:bottom-[4.5rem]' : 'md:bottom-6'
+      } ${
+        isBlurred
+          ? '[filter:blur(6px)_brightness(0.65)] opacity-45 pointer-events-none'
+          : 'opacity-100'
+      }`}
     >
       {/* Top View Controls */}
       <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--theme-primary)]/20">
@@ -289,19 +305,27 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
         )}
       </div>
 
-      {/* Bottom Action Bar */}
-      <div className="grid grid-cols-4 gap-1.5 px-3 py-2.5 border-t border-[var(--theme-primary)]/20">
-        <CyberButton variant="outline" size="sm" onClick={onRandomize} className="!px-2">
-          random
+      {/* Bottom Action Bar (2x2 grid so icons + labels fit comfortably) */}
+      <div className="grid grid-cols-2 gap-1.5 px-3 py-2.5 border-t border-[var(--theme-primary)]/20">
+        <CyberButton variant="outline" size="sm" onClick={onRandomize} className="gap-1.5">
+          <ShuffleIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>random</span>
         </CyberButton>
-        <CyberButton variant="outline" size="sm" onClick={onReset} className="!px-2">
-          reset
+        <CyberButton variant="outline" size="sm" onClick={onReset} className="gap-1.5">
+          <RotateCcwIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>reset</span>
         </CyberButton>
-        <CyberButton variant="outline" size="sm" onClick={onCopyLink} className="!px-2">
-          {copiedLink ? 'copied!' : 'share'}
+        <CyberButton variant="outline" size="sm" onClick={onCopyLink} className="gap-1.5">
+          {copiedLink ? (
+            <CheckIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <Share2Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <span>{copiedLink ? 'copied!' : 'share'}</span>
         </CyberButton>
-        <CyberButton variant="solid" size="sm" onClick={onSavePng} className="!px-2">
-          save png
+        <CyberButton variant="solid" size="sm" onClick={onSavePng} className="gap-1.5">
+          <DownloadIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>save png</span>
         </CyberButton>
       </div>
     </aside>

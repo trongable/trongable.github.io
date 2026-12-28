@@ -8,11 +8,13 @@ import type { PowerMode } from '@/hooks/usePowerManager'
 import type { GalleryChamberParams } from '@/features/gallery/data/galleryTunerConfig'
 import type { AboutBioParams } from '@/features/about/data/aboutTunerConfig'
 import type { MarblesSceneParams } from '@/features/marbles/data/marblesTunerConfig'
+import type { AngelSceneParams, AngelThemeId } from '@/features/angel/data/angelTunerConfig'
 import type { TunerTabId } from '@/features/tuner/tunerTypes'
 import { TUNER_DOMAIN_META, TunerDomainKey } from '@/features/tuner/tunerDomainMeta'
 import { TunerGalleryTab } from '@/features/tuner/TunerGalleryTab'
 import { TunerAboutTab } from '@/features/tuner/TunerAboutTab'
 import { TunerMarblesTab } from '@/features/tuner/TunerMarblesTab'
+import { TunerAngelTab } from '@/features/tuner/TunerAngelTab'
 import { TunerGeometryTab } from '@/features/tuner/TunerGeometryTab'
 import { TunerVfxTab } from '@/features/tuner/TunerVfxTab'
 
@@ -53,6 +55,14 @@ interface TunerDrawerProps {
   onToggleSkatepark?: (active: boolean) => void
   onToggleArenaZoom?: (zoomed: boolean) => void
   onRegenerateSkatepark?: () => void
+  angelParams: AngelSceneParams
+  onAngelParamChange: <K extends keyof AngelSceneParams>(
+    key: K,
+    val: AngelSceneParams[K]
+  ) => void
+  onResetAngelParams: () => void
+  angelThemeId?: AngelThemeId
+  onAngelThemeChange?: (id: AngelThemeId) => void
   activeAngelContainer: AngelContainerStyle
   onContainerChange: (style: AngelContainerStyle) => void
   activeShowDistance: boolean
@@ -121,6 +131,11 @@ export const TunerDrawer: React.FC<TunerDrawerProps> = ({
   onToggleSkatepark,
   onToggleArenaZoom,
   onRegenerateSkatepark,
+  angelParams,
+  onAngelParamChange,
+  onResetAngelParams,
+  angelThemeId,
+  onAngelThemeChange,
   activeAngelContainer,
   onContainerChange,
   activeShowDistance,
@@ -187,6 +202,7 @@ export const TunerDrawer: React.FC<TunerDrawerProps> = ({
                   gallery: onResetGalleryParams,
                   about: onResetAboutParams,
                   marbles: onResetMarblesParams,
+                  angel: onResetAngelParams,
                   home: activeMode ? () => onResetParams(activeMode) : undefined,
                 }
                 resetHandlers[domainKey]?.()
@@ -264,6 +280,16 @@ export const TunerDrawer: React.FC<TunerDrawerProps> = ({
         />
       )}
 
+      {activeTab === 'geo' && domainKey === 'angel' && (
+        <TunerAngelTab
+          angelParams={angelParams}
+          onAngelParamChange={onAngelParamChange}
+          onResetAngelParams={onResetAngelParams}
+          activeAngelContainer={activeAngelContainer}
+          onContainerChange={onContainerChange}
+        />
+      )}
+
       {activeTab === 'geo' && domainKey === 'home' && (
         <TunerGeometryTab
           activeMode={activeMode}
@@ -293,8 +319,13 @@ export const TunerDrawer: React.FC<TunerDrawerProps> = ({
 
       {activeTab === 'vfx' && (
         <TunerVfxTab
+          domainKey={domainKey}
           currentThemeId={currentThemeId}
           onThemeChange={onThemeChange}
+          angelThemeId={angelThemeId}
+          onAngelThemeChange={onAngelThemeChange}
+          angelParams={angelParams}
+          onAngelParamChange={onAngelParamChange}
           customHexInput={customHexInput}
           onHexChange={onHexChange}
           activePrimaryHex={activePrimaryHex}

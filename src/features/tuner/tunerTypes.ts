@@ -7,6 +7,7 @@ import type { PowerMode } from '@/hooks/usePowerManager'
 import type { GalleryChamberParams } from '@/features/gallery/data/galleryTunerConfig'
 import type { AboutBioParams } from '@/features/about/data/aboutTunerConfig'
 import type { MarblesSceneParams } from '@/features/marbles/data/marblesTunerConfig'
+import type { AngelSceneParams, AngelThemeId } from '@/features/angel/data/angelTunerConfig'
 
 export type TunerTabId = 'geo' | 'vfx'
 
@@ -110,6 +111,20 @@ interface TunerMarblesDomainProps {
   onRegenerateSkatepark?: () => void
 }
 
+interface TunerAngelDomainProps {
+  isAngelPage?: boolean
+  angelParams?: AngelSceneParams
+  onAngelParamChange?: <K extends keyof AngelSceneParams>(
+    key: K,
+    val: AngelSceneParams[K]
+  ) => void
+  onResetAngelParams?: () => void
+  angelThemeId?: AngelThemeId
+  onAngelThemeChange?: (id: AngelThemeId) => void
+  onAngelCustomColorChange?: (primaryHex: string) => void
+  onDrawerOpenChange?: (isOpen: boolean) => void
+}
+
 export type TunerProps = TunerTopologyProps &
   TunerVfxProps &
   TunerPowerProps &
@@ -119,4 +134,5 @@ export type TunerProps = TunerTopologyProps &
   TunerPauseProps &
   TunerGalleryDomainProps &
   TunerAboutDomainProps &
-  TunerMarblesDomainProps
+  TunerMarblesDomainProps &
+  TunerAngelDomainProps

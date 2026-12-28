@@ -49,6 +49,8 @@ export interface AngelAvatarRigProps {
   config: AngelAvatarConfig
   primaryColorHex: string
   highlightColorHex: string
+  secondaryColorHex?: string
+  tertiaryColorHex?: string
   isTurntableActive: boolean
   isPaused?: boolean
 }
@@ -62,10 +64,16 @@ const WING_OFFSETS_BY_TOP: Record<string, readonly [number, number, number]> = {
   'graphic-tee': [0, 0, -0.016],
 }
 
+const DEFAULT_ANGEL_BASE_Y = -0.72
+// Pedestal top surface in world space: (-0.345 + 0.024 / 2) * 2.1 = -0.6993
+const PEDESTAL_ANGEL_BASE_Y = -0.699
+
 export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
   config,
   primaryColorHex,
   highlightColorHex,
+  secondaryColorHex,
+  tertiaryColorHex,
   isTurntableActive,
   isPaused = false,
 }) => {
@@ -154,6 +162,9 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
   const bottomItem = findWardrobeItem('bottoms', config.bottomId)
   const footwearItem = findWardrobeItem('footwear', config.footwearId)
 
+  const angelBaseY =
+    config.containerStyle === 'pedestal' ? PEDESTAL_ANGEL_BASE_Y : DEFAULT_ANGEL_BASE_Y
+
   return (
     <group>
       {/* Scaled stage enclosure around the 1.0-unit Angel */}
@@ -162,10 +173,13 @@ export const AngelAvatarRig: React.FC<AngelAvatarRigProps> = ({
           containerStyle={config.containerStyle}
           primaryColorHex={primaryColorHex}
           highlightColorHex={highlightColorHex}
+          secondaryColorHex={secondaryColorHex}
+          tertiaryColorHex={tertiaryColorHex}
+          lit={true}
         />
       </group>
 
-      <group ref={spinGroupRef} position={[0, -0.72, 0]} scale={1.45}>
+      <group ref={spinGroupRef} position={[0, angelBaseY, 0]} scale={1.45}>
         <primitive object={baseScene} />
 
         {hairItem?.modelUrl && (

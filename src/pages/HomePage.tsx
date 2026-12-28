@@ -100,7 +100,6 @@ export const HomePage: React.FC = () => {
     setIsTouchHovered,
     welcomeDisplay,
     setWelcomeDisplay,
-    handleCollapse,
   } = useHomeExpandState(isHaloParam, isAnimationPaused)
   const sceneContainerRef = useRef<HTMLDivElement | null>(null)
 
@@ -189,11 +188,6 @@ export const HomePage: React.FC = () => {
         isSleeping={isSleeping}
         suppressNextClickRef={suppressNextClickRef}
         onPointerDown={handleScenePointerDown}
-        onBackgroundClick={() => {
-          if (isExpanded) {
-            handleCollapse()
-          }
-        }}
       >
         <GeometryDispatcher
           mode={activeGeoMode}

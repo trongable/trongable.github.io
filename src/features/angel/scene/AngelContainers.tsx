@@ -6,6 +6,10 @@ export interface AngelContainersProps {
   containerStyle: AngelContainerStyle
   primaryColorHex: string
   highlightColorHex: string
+  secondaryColorHex?: string
+  tertiaryColorHex?: string
+  /** Enables shadow-receiving lit MeshStandardMaterial and roomy diorama wall (used on /angel). */
+  lit?: boolean
   bgMeshRef?: React.RefObject<THREE.Mesh | null>
   bgMaterialRef?: React.RefObject<THREE.MeshBasicMaterial | null>
   floorMaterialRef?: React.RefObject<THREE.MeshBasicMaterial | null>
@@ -16,16 +20,28 @@ export interface AngelContainersProps {
 const SolidContainerMaterial: React.FC<{
   matRef?: React.RefObject<THREE.MeshBasicMaterial | null>
   color: string
-}> = ({ matRef, color }) => (
-  <meshBasicMaterial
-    ref={matRef}
-    color={color}
-    transparent={false}
-    opacity={1}
-    depthWrite={true}
-    depthTest={true}
-  />
-)
+  lit?: boolean
+}> = ({ matRef, color, lit = false }) =>
+  lit ? (
+    <meshStandardMaterial
+      color={color}
+      roughness={0.62}
+      metalness={0.08}
+      transparent={false}
+      opacity={1}
+      depthWrite={true}
+      depthTest={true}
+    />
+  ) : (
+    <meshBasicMaterial
+      ref={matRef}
+      color={color}
+      transparent={false}
+      opacity={1}
+      depthWrite={true}
+      depthTest={true}
+    />
+  )
 
 const GlassContainerMaterial: React.FC<{
   matRef?: React.RefObject<THREE.MeshBasicMaterial | null>
@@ -63,18 +79,32 @@ type ContainerRendererProps = Omit<AngelContainersProps, 'containerStyle'>
 
 const DioramaContainer: React.FC<ContainerRendererProps> = ({
   primaryColorHex,
+  secondaryColorHex,
+  lit = false,
   bgMeshRef,
   bgMaterialRef,
   floorMaterialRef,
 }) => (
   <>
-    <mesh ref={bgMeshRef} position={[0, 0, -0.005]}>
-      <planeGeometry args={[0.39, 0.69]} />
-      <SolidContainerMaterial matRef={bgMaterialRef} color={primaryColorHex} />
+    <mesh
+      ref={bgMeshRef}
+      position={lit ? [0, 0.045, -0.25] : [0, 0, -0.005]}
+      receiveShadow={lit}
+    >
+      <planeGeometry args={lit ? [0.56, 0.78] : [0.39, 0.69]} />
+      <SolidContainerMaterial
+        matRef={bgMaterialRef}
+        color={lit ? secondaryColorHex ?? primaryColorHex : primaryColorHex}
+        lit={lit}
+      />
     </mesh>
-    <mesh position={[0, -0.345, 0.19]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[0.39, 0.39]} />
-      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} />
+    <mesh
+      position={lit ? [0, -0.345, 0.03] : [0, -0.345, 0.19]}
+      rotation={[-Math.PI / 2, 0, 0]}
+      receiveShadow={lit}
+    >
+      <planeGeometry args={lit ? [0.56, 0.56] : [0.39, 0.39]} />
+      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} lit={lit} />
     </mesh>
   </>
 )
@@ -82,17 +112,19 @@ const DioramaContainer: React.FC<ContainerRendererProps> = ({
 const PedestalContainer: React.FC<ContainerRendererProps> = ({
   primaryColorHex,
   highlightColorHex,
+  secondaryColorHex,
+  lit = false,
   floorMaterialRef,
   accentMaterialRef,
 }) => (
   <>
-    <mesh position={[0, -0.345, 0]}>
-      <cylinderGeometry args={[0.22, 0.24, 0.024, 32]} />
-      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} />
+    <mesh position={[0, -0.345, 0]} castShadow={lit} receiveShadow={lit}>
+      <cylinderGeometry args={[0.24, 0.26, 0.024, 32]} />
+      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} lit={lit} />
     </mesh>
     <mesh position={[0, -0.335, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <torusGeometry args={[0.23, 0.012, 16, 32]} />
-      <AccentContainerMaterial matRef={accentMaterialRef} color={highlightColorHex} />
+      <torusGeometry args={[0.25, 0.012, 16, 32]} />
+      <AccentContainerMaterial matRef={accentMaterialRef} color={secondaryColorHex ?? highlightColorHex} />
     </mesh>
   </>
 )
@@ -100,6 +132,9 @@ const PedestalContainer: React.FC<ContainerRendererProps> = ({
 const CapsuleContainer: React.FC<ContainerRendererProps> = ({
   primaryColorHex,
   highlightColorHex,
+  secondaryColorHex,
+  tertiaryColorHex,
+  lit = false,
   bgMeshRef,
   bgMaterialRef,
   floorMaterialRef,
@@ -107,25 +142,25 @@ const CapsuleContainer: React.FC<ContainerRendererProps> = ({
   glassMaterialRef,
 }) => (
   <>
-    <mesh position={[0, -0.355, 0]}>
-      <cylinderGeometry args={[0.23, 0.25, 0.024, 32]} />
-      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} />
+    <mesh position={[0, -0.355, 0]} castShadow={lit} receiveShadow={lit}>
+      <cylinderGeometry args={[0.24, 0.26, 0.024, 32]} />
+      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} lit={lit} />
     </mesh>
-    <mesh ref={bgMeshRef} position={[0, 0.355, 0]}>
-      <cylinderGeometry args={[0.25, 0.23, 0.024, 32]} />
-      <SolidContainerMaterial matRef={bgMaterialRef} color={primaryColorHex} />
+    <mesh ref={bgMeshRef} position={[0, 0.355, 0]} castShadow={lit} receiveShadow={lit}>
+      <cylinderGeometry args={[0.26, 0.24, 0.024, 32]} />
+      <SolidContainerMaterial matRef={bgMaterialRef} color={tertiaryColorHex ?? primaryColorHex} lit={lit} />
     </mesh>
     <mesh position={[0, 0, 0]}>
-      <cylinderGeometry args={[0.24, 0.24, 0.70, 24, 1, true]} />
-      <GlassContainerMaterial matRef={glassMaterialRef} color={primaryColorHex} opacity={0.18} />
+      <cylinderGeometry args={[0.25, 0.25, 0.70, 24, 1, true]} />
+      <GlassContainerMaterial matRef={glassMaterialRef} color={primaryColorHex} opacity={0.14} />
     </mesh>
     <mesh position={[0, -0.345, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <torusGeometry args={[0.24, 0.01, 16, 32]} />
-      <AccentContainerMaterial matRef={accentMaterialRef} color={highlightColorHex} />
+      <torusGeometry args={[0.25, 0.01, 16, 32]} />
+      <AccentContainerMaterial matRef={accentMaterialRef} color={secondaryColorHex ?? highlightColorHex} />
     </mesh>
     <mesh position={[0, 0.345, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <torusGeometry args={[0.24, 0.01, 16, 32]} />
-      <AccentContainerMaterial color={highlightColorHex} opacity={0.8} />
+      <torusGeometry args={[0.25, 0.01, 16, 32]} />
+      <AccentContainerMaterial color={tertiaryColorHex ?? highlightColorHex} opacity={0.85} />
     </mesh>
   </>
 )
@@ -133,22 +168,25 @@ const CapsuleContainer: React.FC<ContainerRendererProps> = ({
 const WireboxContainer: React.FC<ContainerRendererProps> = ({
   primaryColorHex,
   highlightColorHex,
+  secondaryColorHex,
+  tertiaryColorHex,
+  lit = false,
   floorMaterialRef,
   accentMaterialRef,
   glassMaterialRef,
 }) => (
   <>
-    <mesh position={[0, -0.355, 0]}>
-      <boxGeometry args={[0.44, 0.02, 0.44]} />
-      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} />
+    <mesh position={[0, -0.355, 0]} castShadow={lit} receiveShadow={lit}>
+      <boxGeometry args={[0.46, 0.02, 0.46]} />
+      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} lit={lit} />
     </mesh>
     <mesh position={[0, 0, 0]}>
-      <boxGeometry args={[0.435, 0.715, 0.435]} />
-      <GlassContainerMaterial matRef={glassMaterialRef} color={primaryColorHex} opacity={0.12} />
+      <boxGeometry args={[0.455, 0.715, 0.455]} />
+      <GlassContainerMaterial matRef={glassMaterialRef} color={tertiaryColorHex ?? primaryColorHex} opacity={0.1} />
     </mesh>
     <mesh position={[0, 0, 0]}>
-      <boxGeometry args={[0.44, 0.72, 0.44]} />
-      <AccentContainerMaterial matRef={accentMaterialRef} color={highlightColorHex} wireframe={true} />
+      <boxGeometry args={[0.46, 0.72, 0.46]} />
+      <AccentContainerMaterial matRef={accentMaterialRef} color={secondaryColorHex ?? highlightColorHex} wireframe={true} />
     </mesh>
   </>
 )
@@ -156,22 +194,25 @@ const WireboxContainer: React.FC<ContainerRendererProps> = ({
 const CrystalContainer: React.FC<ContainerRendererProps> = ({
   primaryColorHex,
   highlightColorHex,
+  secondaryColorHex,
+  tertiaryColorHex,
+  lit = false,
   floorMaterialRef,
   accentMaterialRef,
   glassMaterialRef,
 }) => (
   <>
-    <mesh position={[0, -0.345, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <circleGeometry args={[0.20, 6]} />
-      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} />
+    <mesh position={[0, -0.345, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={lit}>
+      <circleGeometry args={[0.22, 6]} />
+      <SolidContainerMaterial matRef={floorMaterialRef} color={primaryColorHex} lit={lit} />
     </mesh>
     <mesh position={[0, 0, 0]}>
       <icosahedronGeometry args={[0.38, 0]} />
-      <GlassContainerMaterial matRef={glassMaterialRef} color={primaryColorHex} opacity={0.15} />
+      <GlassContainerMaterial matRef={glassMaterialRef} color={tertiaryColorHex ?? primaryColorHex} opacity={0.12} />
     </mesh>
     <mesh position={[0, 0, 0]}>
       <icosahedronGeometry args={[0.382, 0]} />
-      <AccentContainerMaterial matRef={accentMaterialRef} color={highlightColorHex} wireframe={true} />
+      <AccentContainerMaterial matRef={accentMaterialRef} color={secondaryColorHex ?? highlightColorHex} wireframe={true} />
     </mesh>
   </>
 )

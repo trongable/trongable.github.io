@@ -46,6 +46,8 @@ export default defineConfig({
       ['src/features/about/__tests__/bioBoundsMath.test.ts', 'node'],
       ['src/features/about/__tests__/bioTextLayout.test.ts', 'node'],
       ['src/features/angel/__tests__/angelCatalog.test.ts', 'node'],
+      ['src/features/angel/__tests__/angelStudioMath.test.ts', 'node'],
+      ['src/features/angel/__tests__/angelTunerConfig.test.ts', 'node'],
       ['src/features/marbles/__tests__/marblePhysics.test.ts', 'node'],
       ['src/features/marbles/__tests__/marbleFloorLensing.test.ts', 'node'],
       ['src/features/marbles/__tests__/marbleSkateparkPhysics.test.ts', 'node'],

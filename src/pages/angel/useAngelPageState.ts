@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   DEFAULT_ANGEL_CONFIG,
   type AngelAvatarConfig,
@@ -9,11 +9,25 @@ import {
   randomizeAngelConfig,
   readInitialAngelConfig,
 } from '@/features/angel/data/angelConfig'
+import {
+  DEFAULT_ANGEL_SCENE_PARAMS,
+  persistAngelBackdropMode,
+  persistAngelCustomHex,
+  persistAngelThemeId,
+  readInitialAngelBackdropMode,
+  readInitialAngelCustomHex,
+  readInitialAngelThemeId,
+  resolveAngelTheme,
+  type AngelSceneParams,
+  type AngelThemeId,
+} from '@/features/angel/data/angelTunerConfig'
 import type { CameraFocusPreset } from '@/features/angel/scene/AngelStudioCanvas'
+import { normalizeHex } from '@/utils/colorUtils'
 
 /**
  * Manages `/angel` avatar customization state, URL/localStorage persistence,
- * share-link clipboard feedback, and PNG snapshot export.
+ * share-link clipboard feedback, PNG snapshot export, lighting params, and
+ * page-specific pastel landscape themes.
  */
 export function useAngelPageState(queryParams: Record<string, string>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -27,9 +41,33 @@ export function useAngelPageState(queryParams: Record<string, string>) {
   const [isTurntableActive, setIsTurntableActive] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
 
+  const [angelParams, setAngelParams] = useState<AngelSceneParams>(() => ({
+    ...DEFAULT_ANGEL_SCENE_PARAMS,
+    backdropMode: readInitialAngelBackdropMode(),
+  }))
+  const [angelThemeId, setAngelThemeId] = useState<AngelThemeId>(() => readInitialAngelThemeId())
+  const [angelCustomHex, setAngelCustomHex] = useState<string>(() => readInitialAngelCustomHex())
+
+  const activeAngelTheme = useMemo(
+    () => resolveAngelTheme(angelThemeId, angelCustomHex, angelParams.backdropMode),
+    [angelThemeId, angelCustomHex, angelParams.backdropMode]
+  )
+
   useEffect(() => {
     persistAngelConfig(config)
   }, [config])
+
+  useEffect(() => {
+    persistAngelThemeId(angelThemeId)
+  }, [angelThemeId])
+
+  useEffect(() => {
+    persistAngelCustomHex(angelCustomHex)
+  }, [angelCustomHex])
+
+  useEffect(() => {
+    persistAngelBackdropMode(angelParams.backdropMode)
+  }, [angelParams.backdropMode])
 
   useEffect(() => {
     return () => {
@@ -83,6 +121,28 @@ export function useAngelPageState(queryParams: Record<string, string>) {
     setIsTurntableActive((prev) => !prev)
   }, [])
 
+  const handleAngelParamChange = useCallback(
+    <K extends keyof AngelSceneParams>(key: K, val: AngelSceneParams[K]) => {
+      setAngelParams((prev) => ({ ...prev, [key]: val }))
+    },
+    []
+  )
+
+  const handleResetAngelParams = useCallback(() => {
+    setAngelParams(DEFAULT_ANGEL_SCENE_PARAMS)
+  }, [])
+
+  const handleAngelThemeChange = useCallback((id: AngelThemeId) => {
+    setAngelThemeId(id)
+  }, [])
+
+  const handleAngelCustomColorChange = useCallback((primaryHex: string) => {
+    const normalized = normalizeHex(primaryHex)
+    if (!normalized) return
+    setAngelCustomHex(normalized)
+    setAngelThemeId('custom')
+  }, [])
+
   return {
     canvasRef,
     config,
@@ -98,5 +158,12 @@ export function useAngelPageState(queryParams: Record<string, string>) {
     handleReset,
     handleRandomize,
     handleToggleTurntable,
+    angelParams,
+    handleAngelParamChange,
+    handleResetAngelParams,
+    angelThemeId,
+    handleAngelThemeChange,
+    handleAngelCustomColorChange,
+    activeAngelTheme,
   }
 }

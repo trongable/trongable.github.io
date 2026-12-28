@@ -52,3 +52,54 @@ export function computeCameraHorizontalBasis(
   out.rightX = dz
   out.rightZ = -dx
 }
+
+const LIGHT_RIG_RADIUS = 5.7
+const DEG_TO_RAD = Math.PI / 180
+
+export interface StudioLightPositions {
+  keyX: number
+  keyY: number
+  keyZ: number
+  rimX: number
+  rimY: number
+  rimZ: number
+}
+
+/**
+ * Computes key and opposite rim directional light coordinates from spherical
+ * azimuth/elevation angles around the orbit target. Zero allocations.
+ */
+export function computeStudioLightPositions(
+  azimuthDeg: number,
+  elevationDeg: number,
+  followCamera: boolean,
+  basis: { dirX: number; dirZ: number; rightX: number; rightZ: number },
+  targetX: number,
+  targetY: number,
+  targetZ: number,
+  out: StudioLightPositions
+): void {
+  const azRad = azimuthDeg * DEG_TO_RAD
+  const elRad = elevationDeg * DEG_TO_RAD
+  const horizR = LIGHT_RIG_RADIUS * Math.cos(elRad)
+  const localForward = horizR * Math.cos(azRad)
+  const localRight = horizR * Math.sin(azRad)
+  const localY = LIGHT_RIG_RADIUS * Math.sin(elRad)
+
+  let offsetX: number
+  let offsetZ: number
+  if (followCamera) {
+    offsetX = basis.dirX * localForward + basis.rightX * localRight
+    offsetZ = basis.dirZ * localForward + basis.rightZ * localRight
+  } else {
+    offsetX = localRight
+    offsetZ = localForward
+  }
+
+  out.keyX = targetX + offsetX
+  out.keyY = targetY + localY
+  out.keyZ = targetZ + offsetZ
+  out.rimX = targetX - offsetX * 0.8
+  out.rimY = targetY + Math.max(0.8, localY * 0.4)
+  out.rimZ = targetZ - offsetZ * 0.8
+}

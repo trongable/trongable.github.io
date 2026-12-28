@@ -17,7 +17,7 @@ vi.mock('@/features/angel/scene/AngelStudioCanvas', () => ({
     isTurntableActive,
     canvasRef,
   }: {
-    config: { hairId: string; topId: string; skinTone: string }
+    config: { hairId: string; topId: string; skinTone: string; containerStyle: string }
     focusPreset: string
     isTurntableActive: boolean
     canvasRef?: { current: HTMLCanvasElement | null }
@@ -33,6 +33,7 @@ vi.mock('@/features/angel/scene/AngelStudioCanvas', () => ({
         data-hair={config.hairId}
         data-top={config.topId}
         data-skin={config.skinTone}
+        data-container={config.containerStyle}
         data-focus={focusPreset}
         data-spin={String(isTurntableActive)}
       />
@@ -47,7 +48,7 @@ describe('AngelPage Component', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders Angel Builder heading with zero sonny phrasing and navigates home', () => {
+  it('removes visible "angel builder" title (keeping sr-only heading) with zero sonny phrasing and navigates home', () => {
     window.location.hash = '#/angel'
 
     const { container } = render(
@@ -57,7 +58,9 @@ describe('AngelPage Component', () => {
       </RouterProvider>
     )
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('angel builder')
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading).toHaveTextContent('angel builder')
+    expect(heading).toHaveClass('sr-only')
     expect(container.textContent?.toLowerCase()).not.toContain('sonny')
 
     const canvas = screen.getByTestId('angel-studio-canvas-mock')
@@ -169,6 +172,65 @@ describe('AngelPage Component', () => {
 
     expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-hair')).toBe('short-crop')
     expect(screen.getByTestId('geometry-tuner')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('✕'))
+    expect(screen.getByTestId('angel-scene-hud-pill')).toBeInTheDocument()
+    expect(screen.queryByTestId('animation-pause-button')).not.toBeInTheDocument()
+
+    // Customizer panel clears the floating Tuner pill and blurs when drawer opens
+    const panel = screen.getByTestId('angel-customizer-panel')
+    expect(panel.className).toContain('md:bottom-[4.5rem]')
+    expect(panel).not.toHaveAttribute('data-blurred')
+
+    fireEvent.click(screen.getByLabelText('Toggle parameter drawer'))
+    expect(panel).toHaveAttribute('data-blurred', 'true')
+    expect(screen.getByTestId('angel-studio-tuner-tab')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '3D Topologies' })).not.toBeInTheDocument()
+
+    // Stage enclosure selection updates AngelStudioCanvas config.containerStyle directly
+    fireEvent.click(screen.getByRole('button', { name: 'Stage enclosure: capsule' }))
+    expect(screen.getByTestId('angel-studio-canvas-mock')).toHaveAttribute('data-container', 'capsule')
+    fireEvent.click(screen.getByRole('button', { name: 'Stage enclosure: diorama' }))
+    expect(screen.getByTestId('angel-studio-canvas-mock')).toHaveAttribute('data-container', 'diorama')
+
+    // Switch to Theme & Power tab, pick sunset landscape palette & pastel sky backdrop
+    fireEvent.click(screen.getByRole('button', { name: 'Theme & Power' }))
+    expect(screen.getByTestId('angel-landscape-gradient-bar')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('angel-theme-sunset'))
+    expect(screen.getByTestId('angel-page')).toHaveAttribute('data-angel-theme', 'sunset')
+    expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#f5b2a4')
+    expect(document.documentElement.style.getPropertyValue('--theme-secondary')).toBe('#f8d89c')
+    expect(document.documentElement.style.getPropertyValue('--theme-tertiary')).toBe('#eab0d4')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Backdrop mode: pastel sky' }))
+    expect(screen.getByTestId('angel-page')).toHaveAttribute('data-angel-backdrop', 'pastel')
+    expect(document.documentElement.dataset.angelBackdrop).toBe('pastel')
+
+    // Closing drawer unblurs customizer panel
+    fireEvent.click(screen.getByLabelText('Close tuner'))
+    expect(panel).not.toHaveAttribute('data-blurred')
+
+    fireEvent.click(screen.getByLabelText('Hide tuner menu'))
+  })
+
+  it('restores global theme CSS variables when unmounting AngelPage', () => {
+    document.documentElement.style.setProperty('--theme-primary', '#e2f872')
+    document.documentElement.style.setProperty('--theme-highlight', '#f5ff9e')
+    window.location.hash = '#/angel'
+
+    const { unmount } = render(
+      <RouterProvider>
+        <TunerProvider>
+          <AngelPage />
+        </TunerProvider>
+      </RouterProvider>
+    )
+
+    expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#f5bed4')
+    expect(document.documentElement.dataset.angelBackdrop).toBe('pastel')
+    expect(screen.getByTestId('angel-studio-canvas-mock')).toHaveAttribute('data-container', 'pedestal')
+    unmount()
+    expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#e2f872')
+    expect(document.documentElement.style.getPropertyValue('--theme-secondary')).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--theme-tertiary')).toBe('')
+    expect(document.documentElement.dataset.angelBackdrop).toBeUndefined()
   })
 })

@@ -32,25 +32,28 @@ export const TunerHudPill: React.FC<TunerHudPillProps> = ({
   onClose,
 }) => {
   const sceneBadge = domainKey === 'home' ? null : HUD_PILL_SCENE_BADGES[domainKey]
+  const showPauseButton = domainKey !== 'angel'
 
   return (
   <div className="flex items-center gap-2">
-    <button
-      type="button"
-      data-testid="animation-pause-button"
-      onClick={() => onTogglePause?.(!isPaused)}
-      className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-lg backdrop-blur-md cursor-pointer transition-all active:scale-95 ${
-        isPaused
-          ? 'border-[#10b981] bg-[#10b981]/20 text-[#10b981] hover:bg-[#10b981]/30 font-bold'
-          : 'border-[var(--theme-primary)]/40 bg-[#1c1b22]/90 text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] hover:border-[var(--theme-primary)]'
-      }`}
-      title={isPaused ? 'Resume animations & visual effects' : 'Pause all animations & visual effects'}
-      aria-label={isPaused ? 'Resume animations and visual effects' : 'Pause all animations and visual effects'}
-    >
-      <span className="text-sm select-none" aria-hidden="true">
-        {isPaused ? '▶' : '⏸'}
-      </span>
-    </button>
+    {showPauseButton && (
+      <button
+        type="button"
+        data-testid="animation-pause-button"
+        onClick={() => onTogglePause?.(!isPaused)}
+        className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-lg backdrop-blur-md cursor-pointer transition-all active:scale-95 ${
+          isPaused
+            ? 'border-[#10b981] bg-[#10b981]/20 text-[#10b981] hover:bg-[#10b981]/30 font-bold'
+            : 'border-[var(--theme-primary)]/40 bg-[#1c1b22]/90 text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] hover:border-[var(--theme-primary)]'
+        }`}
+        title={isPaused ? 'Resume animations & visual effects' : 'Pause all animations & visual effects'}
+        aria-label={isPaused ? 'Resume animations and visual effects' : 'Pause all animations and visual effects'}
+      >
+        <span className="text-sm select-none" aria-hidden="true">
+          {isPaused ? '▶' : '⏸'}
+        </span>
+      </button>
+    )}
 
     <div className="flex items-center rounded-full border border-[var(--theme-primary)]/40 bg-[#1c1b22]/90 p-1 shadow-lg backdrop-blur-md">
       {sceneBadge ? (

@@ -1,4 +1,4 @@
-export type TunerDomainKey = 'gallery' | 'about' | 'marbles' | 'home'
+export type TunerDomainKey = 'gallery' | 'about' | 'marbles' | 'angel' | 'home'
 
 export interface TunerDomainMeta {
   geoSubtitle: string
@@ -26,6 +26,12 @@ export const TUNER_DOMAIN_META: Record<TunerDomainKey, TunerDomainMeta> = {
     geoTabLabel: 'Marbles Scene',
     vfxTabLabel: 'VFX & Theme',
   },
+  angel: {
+    geoSubtitle: 'Angel Studio Lighting & Stage',
+    vfxSubtitle: 'Landscape Themes & Performance',
+    geoTabLabel: 'Angel Studio',
+    vfxTabLabel: 'Theme & Power',
+  },
   home: {
     geoSubtitle: '',
     vfxSubtitle: 'VFX & Glitch Controls',
@@ -37,11 +43,13 @@ export const TUNER_DOMAIN_META: Record<TunerDomainKey, TunerDomainMeta> = {
 export function resolveTunerDomainKey(
   isGallery: boolean,
   isAbout: boolean,
-  isMarbles: boolean
+  isMarbles: boolean,
+  isAngel: boolean = false
 ): TunerDomainKey {
   if (isGallery) return 'gallery'
   if (isAbout) return 'about'
   if (isMarbles) return 'marbles'
+  if (isAngel) return 'angel'
   return 'home'
 }
 
@@ -52,4 +60,5 @@ export const HUD_PILL_SCENE_BADGES: Record<
   gallery: { testId: 'gallery-chamber-hud-pill', prefix: 'chamber:', label: 'gallery' },
   about: { testId: 'about-scene-hud-pill', prefix: 'scene:', label: 'about' },
   marbles: { testId: 'marbles-scene-hud-pill', prefix: 'scene:', label: 'marbles' },
+  angel: { testId: 'angel-scene-hud-pill', prefix: 'scene:', label: 'angel' },
 }

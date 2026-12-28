@@ -225,7 +225,7 @@ export const DEFAULT_ANGEL_CONFIG: AngelAvatarConfig = {
   bottomColor: '#424a68',
   footwearId: 'none',
   footwearColor: '#f4f4f6',
-  containerStyle: 'none',
+  containerStyle: 'pedestal',
 }
 
 export const ANGEL_AVATAR_STORAGE_KEY = 'trongngyn_angel_avatar'
