@@ -6,6 +6,7 @@ import {
   applySoftCameraFloor,
   computeCameraHorizontalBasis,
   computeStudioLightPositions,
+  lerpAngleShortest,
   type StudioLightPositions,
 } from '@/features/angel/data/angelStudioMath'
 
@@ -74,5 +75,13 @@ describe('angelStudioMath lighting helpers', () => {
     expect(clamped.y).toBeGreaterThanOrEqual(CAMERA_HARD_FLOOR_Y)
     expect(clamped.y).toBeLessThanOrEqual(CAMERA_SOFT_FLOOR_Y)
     expect(clamped.isSettling).toBe(true)
+  })
+
+  it('interpolates azimuth angles along the shortest circular arc', () => {
+    expect(lerpAngleShortest(0, Math.PI / 2, 0.5)).toBeCloseTo(Math.PI / 4)
+    // Wraps cleanly across +PI / -PI without spinning the long way around
+    expect(lerpAngleShortest(2.8, -2.8, 0.5)).toBeCloseTo(Math.PI, 4)
+    expect(lerpAngleShortest(-2.8, 2.8, 0.5)).toBeCloseTo(-Math.PI, 4)
+    expect(lerpAngleShortest(1.2, 1.2, 0.5)).toBeCloseTo(1.2)
   })
 })

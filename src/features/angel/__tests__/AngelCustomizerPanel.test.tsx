@@ -128,6 +128,24 @@ describe('AngelCustomizerPanel & AngelHudSidebars', () => {
     const wingSwatches = wingLabel.closest('div')?.parentElement?.querySelectorAll('button')
     expect(wingSwatches?.[0]).toHaveAttribute('aria-label', 'Select color #faf8f5')
 
+    // Mobile sub-pills inside body keep each section compact while desktop shows all 3
+    expect(screen.getByTestId('body-section-skin').className).toContain('block')
+    expect(screen.getByTestId('body-section-face').className).toContain('hidden')
+    expect(screen.getByTestId('body-section-face').className).toContain('md:block')
+    expect(screen.getByTestId('body-section-wings').className).toContain('hidden')
+
+    fireEvent.click(screen.getByTestId('body-subtab-face'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('face')
+    expect(screen.getByTestId('body-section-face').className).toContain('block')
+    expect(screen.getByTestId('body-section-skin').className).toContain('hidden')
+
+    fireEvent.click(screen.getByTestId('body-subtab-wings'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('wings')
+    expect(screen.getByTestId('body-section-wings').className).toContain('block')
+
+    fireEvent.click(screen.getByTestId('body-subtab-skin'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('full')
+
     fireEvent.click(screen.getByRole('button', { name: 'Skin tone porcelain' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ skinTone: '#f7dfd0' }))
     expect(onFocusChange).toHaveBeenLastCalledWith('full')
@@ -285,7 +303,7 @@ describe('AngelCustomizerPanel & AngelHudSidebars', () => {
 
     expect(panel).not.toHaveAttribute('data-collapsed')
     expect(panel.className).toContain('h-auto')
-    expect(panel.className).toContain('max-h-[calc(100dvh-22.5rem)]')
+    expect(panel.className).toContain('max-h-[min(36dvh,calc(100dvh-22.5rem))]')
     expect(panel.style.getPropertyValue('--sheet-ty')).toBe('0px')
     expect(panel.style.getPropertyValue('--panel-top')).toBe('96px')
     expect(title).toHaveTextContent('body')
@@ -386,7 +404,7 @@ describe('AngelCustomizerPanel & AngelHudSidebars', () => {
         <AngelCustomizerPanel {...basePanelProps} isTunerVisible={true} isBlurred={true} />
       </>
     )
-    expect(panel.className).toContain('max-h-[calc(100dvh-26rem)]')
+    expect(panel.className).toContain('max-h-[min(34dvh,calc(100dvh-26rem))]')
     expect(panel.style.getPropertyValue('--panel-max-h')).toBe('calc(100dvh - 172px)')
     expect(screen.getByTestId('angel-customizer-wrapper').className).toContain('bottom-14')
     expect(panel).toHaveAttribute('data-blurred', 'true')

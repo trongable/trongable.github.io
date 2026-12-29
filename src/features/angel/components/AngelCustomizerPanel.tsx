@@ -368,8 +368,8 @@ export const AngelCustomizerPanel: React.FC<AngelCustomizerPanelProps> = ({
     : DESKTOP_BOTTOM_MARGIN_PX
   const desktopRightClass = isPastelBackdrop ? 'md:right-[60px]' : 'md:right-16'
   const mobileMaxHeightClass = isTunerVisible
-    ? 'max-h-[calc(100dvh-26rem)]'
-    : 'max-h-[calc(100dvh-22.5rem)]'
+    ? 'max-h-[min(34dvh,calc(100dvh-26rem))]'
+    : 'max-h-[min(36dvh,calc(100dvh-22.5rem))]'
   const mobileWrapperBottomClass = isTunerVisible ? 'bottom-14' : 'bottom-0'
 
   const transitionClass = isDragging

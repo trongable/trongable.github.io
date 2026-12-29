@@ -50,6 +50,17 @@ export function applySoftCameraFloor(
   return { y: currentY, isSettling: false }
 }
 
+const TWO_PI = Math.PI * 2
+
+/**
+ * Interpolates between two angles (in radians) along the shortest circular arc.
+ */
+export function lerpAngleShortest(current: number, target: number, alpha: number): number {
+  let diff = ((target - current + Math.PI) % TWO_PI) - Math.PI
+  if (diff < -Math.PI) diff += TWO_PI
+  return current + diff * alpha
+}
+
 /**
  * Computes portrait framing scale multiplier for narrow viewports.
  */

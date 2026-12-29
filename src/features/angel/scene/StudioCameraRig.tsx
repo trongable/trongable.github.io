@@ -8,9 +8,11 @@ import {
   CameraFocusPreset,
   applySoftCameraFloor,
   computePortraitScale,
+  lerpAngleShortest,
 } from '@/features/angel/data/angelStudioMath'
 
 const SETTLE_EPSILON = 0.005
+const ORBIT_GLIDE_DAMPING = 8.5
 
 interface StudioCameraRigProps {
   focusPreset: CameraFocusPreset
@@ -32,6 +34,9 @@ export const StudioCameraRig: React.FC<StudioCameraRigProps> = ({
   const desiredPosRef = useRef(new THREE.Vector3())
   const desiredTargetRef = useRef(new THREE.Vector3())
   const offsetRef = useRef(new THREE.Vector3())
+  const currentOffsetRef = useRef(new THREE.Vector3())
+  const currentSphericalRef = useRef(new THREE.Spherical())
+  const desiredSphericalRef = useRef(new THREE.Spherical())
   const hasInitializedRef = useRef(false)
 
   const aspect = size && size.height > 0 ? size.width / size.height : 1
@@ -49,6 +54,7 @@ export const StudioCameraRig: React.FC<StudioCameraRigProps> = ({
       )
       .multiplyScalar(portraitScale)
     desiredPosRef.current.copy(desiredTargetRef.current).add(offsetRef.current)
+    desiredSphericalRef.current.setFromVector3(offsetRef.current)
 
     const reducedMotion = isReducedMotionEnabled()
 
@@ -81,12 +87,30 @@ export const StudioCameraRig: React.FC<StudioCameraRigProps> = ({
       return
     }
 
-    const alpha = 1 - Math.exp(-8 * Math.min(delta, 0.1))
+    const alpha = 1 - Math.exp(-ORBIT_GLIDE_DAMPING * Math.min(delta, 0.1))
 
-    camera.position.lerp(desiredPosRef.current, alpha)
+    // Interpolate in spherical coordinates around the Angel so large swings
+    // (like face -> wings) orbit smoothly instead of flying straight through the head.
     if (controls) {
+      currentOffsetRef.current.copy(camera.position).sub(controls.target)
       controls.target.lerp(desiredTargetRef.current, alpha)
+    } else {
+      currentOffsetRef.current.copy(camera.position).sub(desiredTargetRef.current)
+    }
+
+    currentSphericalRef.current.setFromVector3(currentOffsetRef.current)
+    const cur = currentSphericalRef.current
+    const des = desiredSphericalRef.current
+    cur.radius += (des.radius - cur.radius) * alpha
+    cur.phi += (des.phi - cur.phi) * alpha
+    cur.theta = lerpAngleShortest(cur.theta, des.theta, alpha)
+    currentOffsetRef.current.setFromSpherical(cur)
+
+    if (controls) {
+      camera.position.copy(controls.target).add(currentOffsetRef.current)
       controls.update()
+    } else {
+      camera.position.copy(desiredTargetRef.current).add(currentOffsetRef.current)
     }
 
     const floor = applySoftCameraFloor(camera.position.y, delta)
