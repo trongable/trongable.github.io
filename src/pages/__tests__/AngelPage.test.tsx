@@ -5,6 +5,8 @@ import { RouterProvider } from '@/routes/Router'
 import { LocationWatcher } from '@/testUtils/pageTestUtils'
 import { TunerProvider } from '@/features/tuner/TunerContext'
 import {
+  ANGEL_AVATAR_SCHEMA_STORAGE_KEY,
+  ANGEL_AVATAR_SCHEMA_VERSION,
   ANGEL_AVATAR_STORAGE_KEY,
   DEFAULT_ANGEL_CONFIG,
 } from '@/features/angel/data/angelCatalog'
@@ -122,6 +124,7 @@ describe('AngelPage Component', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'random' }))
       fireEvent.click(screen.getByRole('button', { name: 'reset' }))
+      fireEvent.click(screen.getByRole('button', { name: 'confirm reset' }))
       expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-hair')).toBe('none')
       expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-top')).toBe('none')
     } finally {
@@ -155,10 +158,11 @@ describe('AngelPage Component', () => {
     expect(canvas.getAttribute('data-top')).toBe('graphic-tee')
     unmount()
 
-    // Fallback to localStorage when ?a= is absent, with ?tuner=true
+    // Fallback to localStorage when ?a= is absent, with ?tuner=true (simulate legacy unversioned entry)
+    window.localStorage.removeItem(ANGEL_AVATAR_SCHEMA_STORAGE_KEY)
     window.localStorage.setItem(
       ANGEL_AVATAR_STORAGE_KEY,
-      encodeAngelConfig({ ...DEFAULT_ANGEL_CONFIG, hairId: 'short-crop' })
+      encodeAngelConfig({ ...DEFAULT_ANGEL_CONFIG, hairId: 'short-crop', containerStyle: 'none' })
     )
     window.location.hash = '#/angel?tuner=true'
 
@@ -171,17 +175,29 @@ describe('AngelPage Component', () => {
     )
 
     expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-hair')).toBe('short-crop')
+    // Legacy pre-pedestal localStorage entry migrates cleanly to pedestal
+    expect(screen.getByTestId('angel-studio-canvas-mock').getAttribute('data-container')).toBe('pedestal')
+    expect(window.localStorage.getItem(ANGEL_AVATAR_SCHEMA_STORAGE_KEY)).toBe(ANGEL_AVATAR_SCHEMA_VERSION)
     expect(screen.getByTestId('geometry-tuner')).toBeInTheDocument()
     expect(screen.getByTestId('angel-scene-hud-pill')).toBeInTheDocument()
     expect(screen.queryByTestId('animation-pause-button')).not.toBeInTheDocument()
 
-    // Customizer panel clears the floating Tuner pill and blurs when drawer opens
+    // Customizer panel clears the floating Tuner pill and blurs sidebars + panel when drawer opens
     const panel = screen.getByTestId('angel-customizer-panel')
-    expect(panel.className).toContain('md:bottom-[4.5rem]')
+    const leftRail = screen.getByTestId('angel-left-sidebar')
+    const rightRail = screen.getByTestId('angel-right-sidebar')
+    expect(panel.className).toContain('md:max-h-[var(--panel-max-h)]')
+    expect(panel.style.getPropertyValue('--panel-max-h')).toBe('calc(100dvh - 172px)')
+    expect(leftRail.className).toContain('top-[60px]')
+    expect(rightRail.className).toContain('top-[60px]')
     expect(panel).not.toHaveAttribute('data-blurred')
+    expect(leftRail).not.toHaveAttribute('data-blurred')
+    expect(rightRail).not.toHaveAttribute('data-blurred')
 
     fireEvent.click(screen.getByLabelText('Toggle parameter drawer'))
     expect(panel).toHaveAttribute('data-blurred', 'true')
+    expect(leftRail).toHaveAttribute('data-blurred', 'true')
+    expect(rightRail).toHaveAttribute('data-blurred', 'true')
     expect(screen.getByTestId('angel-studio-tuner-tab')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '3D Topologies' })).not.toBeInTheDocument()
 
@@ -194,6 +210,7 @@ describe('AngelPage Component', () => {
     // Switch to Theme & Power tab, pick sunset landscape palette & pastel sky backdrop
     fireEvent.click(screen.getByRole('button', { name: 'Theme & Power' }))
     expect(screen.getByTestId('angel-landscape-gradient-bar')).toBeInTheDocument()
+    expect(screen.getByTestId('angel-theme-sunset').className).toContain('justify-start')
     fireEvent.click(screen.getByTestId('angel-theme-sunset'))
     expect(screen.getByTestId('angel-page')).toHaveAttribute('data-angel-theme', 'sunset')
     expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#f5b2a4')
@@ -203,6 +220,16 @@ describe('AngelPage Component', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Backdrop mode: pastel sky' }))
     expect(screen.getByTestId('angel-page')).toHaveAttribute('data-angel-backdrop', 'pastel')
     expect(document.documentElement.dataset.angelBackdrop).toBe('pastel')
+    expect(document.documentElement.dataset.angelHud).toBe('themed')
+    expect(document.documentElement.style.getPropertyValue('--angel-hud-surface')).toContain('0.75')
+
+    // Toggle HUD surface back to dark gray/black and confirm CSS vars update
+    fireEvent.click(screen.getByRole('button', { name: 'HUD surface: dark' }))
+    expect(screen.getByTestId('angel-page')).toHaveAttribute('data-angel-hud', 'dark')
+    expect(document.documentElement.dataset.angelHud).toBe('dark')
+    expect(document.documentElement.style.getPropertyValue('--angel-hud-surface')).toBe(
+      'rgba(19, 18, 23, 0.75)'
+    )
 
     // Closing drawer unblurs customizer panel
     fireEvent.click(screen.getByLabelText('Close tuner'))
@@ -231,6 +258,8 @@ describe('AngelPage Component', () => {
     expect(document.documentElement.style.getPropertyValue('--theme-primary')).toBe('#e2f872')
     expect(document.documentElement.style.getPropertyValue('--theme-secondary')).toBe('')
     expect(document.documentElement.style.getPropertyValue('--theme-tertiary')).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--angel-hud-surface')).toBe('')
     expect(document.documentElement.dataset.angelBackdrop).toBeUndefined()
+    expect(document.documentElement.dataset.angelHud).toBeUndefined()
   })
 })

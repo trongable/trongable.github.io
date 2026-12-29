@@ -5,7 +5,10 @@ import type { AngelSceneParams, AngelThemeId } from '@/features/angel/data/angel
 import type { TunerDomainKey } from '@/features/tuner/tunerDomainMeta'
 import { TunerSlider, TunerStyleGrid } from '@/features/tuner/TunerControls'
 import { TunerThemeSection } from '@/features/tuner/TunerThemeSection'
-import { ANGEL_BACKDROP_OPTIONS } from '@/features/tuner/TunerAngelTab'
+import {
+  ANGEL_BACKDROP_OPTIONS,
+  ANGEL_HUD_SURFACE_OPTIONS,
+} from '@/features/tuner/TunerAngelTab'
 
 const POWER_MODE_OPTIONS: ReadonlyArray<{ id: PowerMode; label: string; ariaLabel: string }> = [
   { id: 'standard', label: 'standard', ariaLabel: 'Power mode: standard' },
@@ -94,12 +97,19 @@ export const TunerVfxTab: React.FC<TunerVfxTabProps> = ({
       />
 
       {isAngel && angelParams && onAngelParamChange && (
-        <div className="pt-2 border-t border-[var(--theme-primary)]/20">
+        <div className="pt-2 border-t border-[var(--theme-primary)]/20 space-y-2.5">
           <TunerStyleGrid
             label="Backdrop Style"
             options={ANGEL_BACKDROP_OPTIONS}
             activeValue={angelParams.backdropMode}
             onSelect={(mode) => onAngelParamChange('backdropMode', mode)}
+            columns={2}
+          />
+          <TunerStyleGrid
+            label="HUD Surface"
+            options={ANGEL_HUD_SURFACE_OPTIONS}
+            activeValue={angelParams.hudSurfaceMode}
+            onSelect={(mode) => onAngelParamChange('hudSurfaceMode', mode)}
             columns={2}
           />
         </div>

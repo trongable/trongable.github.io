@@ -6,6 +6,7 @@ import {
 import {
   ANGEL_SCENE_PARAM_BOUNDS,
   type AngelBackdropMode,
+  type AngelHudSurfaceMode,
   type AngelSceneParams,
 } from '@/features/angel/data/angelTunerConfig'
 import {
@@ -60,6 +61,15 @@ export const ANGEL_BACKDROP_OPTIONS: readonly {
 }[] = [
   { id: 'pastel', label: 'pastel sky', ariaLabel: 'Backdrop mode: pastel sky' },
   { id: 'twilight', label: 'deep dusk', ariaLabel: 'Backdrop mode: deep dusk' },
+]
+
+export const ANGEL_HUD_SURFACE_OPTIONS: readonly {
+  id: AngelHudSurfaceMode
+  label: string
+  ariaLabel: string
+}[] = [
+  { id: 'themed', label: 'landscape', ariaLabel: 'HUD surface: landscape' },
+  { id: 'dark', label: 'dark', ariaLabel: 'HUD surface: dark' },
 ]
 
 const STAGE_ENCLOSURE_OPTIONS = ANGEL_CONTAINER_STYLES.map((style) => ({
@@ -132,6 +142,16 @@ export const TunerAngelTab: React.FC<TunerAngelTabProps> = ({
           options={ANGEL_BACKDROP_OPTIONS}
           activeValue={angelParams.backdropMode}
           onSelect={(mode) => onAngelParamChange('backdropMode', mode)}
+          columns={2}
+        />
+      </div>
+
+      <div className="pt-2 border-t border-[var(--theme-primary)]/15 space-y-2">
+        <TunerStyleGrid
+          label="HUD Surface"
+          options={ANGEL_HUD_SURFACE_OPTIONS}
+          activeValue={angelParams.hudSurfaceMode}
+          onSelect={(mode) => onAngelParamChange('hudSurfaceMode', mode)}
           columns={2}
         />
       </div>

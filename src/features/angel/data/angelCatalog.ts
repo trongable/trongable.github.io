@@ -229,6 +229,8 @@ export const DEFAULT_ANGEL_CONFIG: AngelAvatarConfig = {
 }
 
 export const ANGEL_AVATAR_STORAGE_KEY = 'trongngyn_angel_avatar'
+export const ANGEL_AVATAR_SCHEMA_STORAGE_KEY = 'trongngyn_angel_avatar_schema'
+export const ANGEL_AVATAR_SCHEMA_VERSION = '2'
 
 export function getItemsByCategory(
   category: Exclude<AngelCategory, 'body' | 'stage'>

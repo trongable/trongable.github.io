@@ -1,5 +1,7 @@
 import {
   ACCESSORY_COLOR_PRESETS,
+  ANGEL_AVATAR_SCHEMA_STORAGE_KEY,
+  ANGEL_AVATAR_SCHEMA_VERSION,
   ANGEL_AVATAR_STORAGE_KEY,
   AngelAvatarConfig,
   BOTTOM_COLOR_PRESETS,
@@ -19,7 +21,7 @@ import type { AngelContainerStyle } from '@/features/angel/data/angelContainerMe
 import { safeGetStorageItem, safeSetStorageItem } from '@/utils/storageUtils'
 
 export function randomizeAngelConfig(
-  currentContainer: AngelContainerStyle = 'none'
+  currentContainer: AngelContainerStyle = DEFAULT_ANGEL_CONFIG.containerStyle
 ): AngelAvatarConfig {
   const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)]
   const hairPool = getItemsByCategory('hair')
@@ -114,11 +116,22 @@ export function readInitialAngelConfig(queryParamA?: string): AngelAvatarConfig 
   const fromUrl = decodeAngelConfig(queryParamA)
   if (fromUrl) return fromUrl
   const stored = safeGetStorageItem(ANGEL_AVATAR_STORAGE_KEY)
-  return decodeAngelConfig(stored) ?? DEFAULT_ANGEL_CONFIG
+  const decoded = decodeAngelConfig(stored)
+  if (!decoded) return DEFAULT_ANGEL_CONFIG
+
+  const schemaVersion = safeGetStorageItem(ANGEL_AVATAR_SCHEMA_STORAGE_KEY)
+  if (schemaVersion !== ANGEL_AVATAR_SCHEMA_VERSION && decoded.containerStyle === 'none') {
+    return {
+      ...decoded,
+      containerStyle: DEFAULT_ANGEL_CONFIG.containerStyle,
+    }
+  }
+  return decoded
 }
 
 export function persistAngelConfig(config: AngelAvatarConfig): void {
   safeSetStorageItem(ANGEL_AVATAR_STORAGE_KEY, encodeAngelConfig(config))
+  safeSetStorageItem(ANGEL_AVATAR_SCHEMA_STORAGE_KEY, ANGEL_AVATAR_SCHEMA_VERSION)
 }
 
 export function toggleAccessory(currentIds: string[], targetId: string): string[] {

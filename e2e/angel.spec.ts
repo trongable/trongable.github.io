@@ -70,4 +70,34 @@ test.describe('Angel Builder (/angel)', () => {
 
     expect(errors).toEqual([])
   })
+
+  test('supports mobile portrait HUD sidebars, icon-only sound toggle, and collapsible drag handle sheet', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/#/angel?paused=true')
+
+    const soundBtn = page.getByTestId('sound-toggle-button')
+    await expect(soundBtn).toBeVisible()
+    expect((await soundBtn.innerText()).trim()).toBe('')
+
+    const leftRail = page.getByTestId('angel-left-sidebar')
+    const rightRail = page.getByTestId('angel-right-sidebar')
+    const panel = page.getByTestId('angel-customizer-panel')
+    const handle = page.getByTestId('customizer-drag-handle')
+
+    await expect(leftRail).toBeVisible()
+    await expect(rightRail).toBeVisible()
+    await expect(handle).toBeVisible()
+
+    // Collapse via drag handle click, then re-expand via tapping a category tab
+    await handle.click()
+    await expect(panel).toHaveAttribute('data-collapsed', 'true')
+    await page.getByTestId('tab-hair').click()
+    await expect(panel).not.toHaveAttribute('data-collapsed', 'true')
+
+    // Tapping active tab collapses the sheet
+    await page.getByTestId('tab-hair').click()
+    await expect(panel).toHaveAttribute('data-collapsed', 'true')
+  })
 })

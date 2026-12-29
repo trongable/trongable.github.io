@@ -3,8 +3,10 @@ import {
   ANGEL_LANDSCAPE_THEME_IDS,
   ANGEL_LANDSCAPE_THEMES,
   DEFAULT_ANGEL_BACKDROP_MODE,
+  DEFAULT_ANGEL_HUD_SURFACE_MODE,
   DEFAULT_ANGEL_THEME_ID,
   isValidAngelBackdropMode,
+  isValidAngelHudSurfaceMode,
   isValidAngelThemeId,
   resolveAngelTheme,
 } from '@/features/angel/data/angelTunerConfig'
@@ -48,6 +50,10 @@ describe('angelTunerConfig', () => {
     expect(isValidAngelBackdropMode('pastel')).toBe(true)
     expect(isValidAngelBackdropMode('twilight')).toBe(true)
     expect(isValidAngelBackdropMode('neon')).toBe(false)
+
+    expect(isValidAngelHudSurfaceMode('themed')).toBe(true)
+    expect(isValidAngelHudSurfaceMode('dark')).toBe(true)
+    expect(isValidAngelHudSurfaceMode('glass')).toBe(false)
   })
 
   it('resolves preset and custom landscape themes for both pastel sky and deep dusk backdrops', () => {
@@ -72,5 +78,24 @@ describe('angelTunerConfig', () => {
 
     expect(DEFAULT_ANGEL_THEME_ID).toBe('blossom')
     expect(DEFAULT_ANGEL_BACKDROP_MODE).toBe('pastel')
+    expect(DEFAULT_ANGEL_HUD_SURFACE_MODE).toBe('themed')
+  })
+
+  it('computes distinct airy pastel HUD surfaces, tinted twilight surfaces, and dark fallback', () => {
+    const blossomThemed = resolveAngelTheme('blossom', '#ffffff', 'pastel', 'themed')
+    // Uses tertiary (#b8daf2 -> 184, 218, 242), distinct from primary (#f5bed4 -> 245, 190, 212)
+    expect(blossomThemed.hud.surface).toBe('rgba(184, 218, 242, 0.75)')
+    expect(blossomThemed.hud.bg).toBe('rgba(184, 218, 242, 0.75)')
+    expect(blossomThemed.hud.titleBg).toBe('rgba(245, 190, 212, 0.76)')
+    expect(blossomThemed.hud.text).toBe('#1c1b22')
+
+    const blossomTwilight = resolveAngelTheme('blossom', '#ffffff', 'twilight', 'themed')
+    expect(blossomTwilight.hud.surface).not.toBe('rgba(19, 18, 23, 0.75)')
+    expect(blossomTwilight.hud.text).toBe(blossomTwilight.primary)
+
+    const blossomDark = resolveAngelTheme('blossom', '#ffffff', 'pastel', 'dark')
+    expect(blossomDark.hud.surface).toBe('rgba(19, 18, 23, 0.75)')
+    expect(blossomDark.hud.bg).toBe('rgba(20, 19, 26, 0.75)')
+    expect(blossomDark.hud.text).toBe(blossomDark.primary)
   })
 })

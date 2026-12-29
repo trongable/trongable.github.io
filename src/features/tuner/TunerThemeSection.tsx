@@ -64,7 +64,7 @@ export const TunerThemeSection: React.FC<TunerThemeSectionProps> = ({
                     type="button"
                     data-testid={`angel-theme-${tId}`}
                     onClick={() => onAngelThemeChange?.(tId)}
-                    className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-[10px] transition-colors cursor-pointer ${
+                    className={`flex items-center justify-start gap-1.5 px-2.5 py-1.5 rounded text-[10px] transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-[var(--theme-primary)] text-[#1c1b22] font-bold shadow'
                         : 'border border-[var(--theme-primary)]/30 opacity-70 hover:opacity-100 hover:border-[var(--theme-primary)]'

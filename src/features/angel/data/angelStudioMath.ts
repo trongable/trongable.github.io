@@ -17,6 +17,40 @@ const PORTRAIT_TARGET_ASPECT = 1.05
 const MIN_PORTRAIT_ASPECT = 0.45
 
 /**
+ * Vertical soft camera floor bounds anchored just above `STUDIO_FLOOR_Y` (-0.752).
+ */
+export const CAMERA_HARD_FLOOR_Y = -0.712
+export const CAMERA_SOFT_FLOOR_Y = -0.632
+export const CAMERA_FLOOR_CUSHION_Y = -0.452
+
+/**
+ * Smoothly prevents the camera from dipping below the studio shadow floor.
+ * Returns the clamped/damped Y coordinate and whether further settling frames
+ * should be requested via `invalidate()`.
+ */
+export function applySoftCameraFloor(
+  currentY: number,
+  delta: number
+): { y: number; isSettling: boolean } {
+  if (currentY >= CAMERA_FLOOR_CUSHION_Y) {
+    return { y: currentY, isSettling: false }
+  }
+
+  const clampedDelta = Math.min(Math.max(delta, 0), 0.1)
+  if (currentY < CAMERA_SOFT_FLOOR_Y) {
+    const hardY = Math.max(CAMERA_HARD_FLOOR_Y, currentY)
+    const alpha = 1 - Math.exp(-10 * clampedDelta)
+    const nextY = hardY + (CAMERA_SOFT_FLOOR_Y - hardY) * alpha
+    if (Math.abs(CAMERA_SOFT_FLOOR_Y - nextY) < 0.002) {
+      return { y: CAMERA_SOFT_FLOOR_Y, isSettling: false }
+    }
+    return { y: nextY, isSettling: true }
+  }
+
+  return { y: currentY, isSettling: false }
+}
+
+/**
  * Computes portrait framing scale multiplier for narrow viewports.
  */
 export function computePortraitScale(aspect: number): number {

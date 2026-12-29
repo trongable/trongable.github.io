@@ -34,10 +34,10 @@ export const ColorRow: React.FC<ColorRowProps> = ({
   value,
   onChange,
   palette = SWATCH_PALETTE,
-  containerClassName = 'pt-2 border-t border-[var(--theme-primary)]/15',
+  containerClassName = 'pt-2 border-t border-[var(--angel-hud-divider,rgba(245,190,212,0.15))]',
   showHeaderValue = true,
   swatchSizeClassName = 'w-5 h-5',
-  inactiveBorderClassName = 'border-white/20 hover:scale-105',
+  inactiveBorderClassName = 'border-[var(--angel-hud-border,rgba(255,255,255,0.2))] hover:scale-105',
   pickerTextClassName = 'text-[9px] font-mono',
   formatAriaLabel = (_entry, hex) => `Select color ${hex}`,
   customAriaLabel,
@@ -65,7 +65,7 @@ export const ColorRow: React.FC<ColorRowProps> = ({
             onClick={() => onChange(hex)}
             className={`${swatchSizeClassName} rounded-full border transition-transform cursor-pointer ${
               active
-                ? 'border-[var(--theme-highlight)] scale-110 ring-1 ring-[var(--theme-highlight)]'
+                ? 'border-[var(--angel-hud-active-ring,var(--theme-highlight))] scale-110 ring-1 ring-[var(--angel-hud-active-ring,var(--theme-highlight))]'
                 : inactiveBorderClassName
             }`}
             style={{ backgroundColor: hex }}
@@ -74,7 +74,7 @@ export const ColorRow: React.FC<ColorRowProps> = ({
         )
       })}
       <label
-        className={`relative ${swatchSizeClassName} rounded-full border border-[var(--theme-primary)]/40 overflow-hidden cursor-pointer flex items-center justify-center ${pickerTextClassName}`}
+        className={`relative ${swatchSizeClassName} rounded-full border border-[var(--angel-hud-border,rgba(245,190,212,0.4))] overflow-hidden cursor-pointer flex items-center justify-center ${pickerTextClassName}`}
       >
         +
         <input
@@ -95,6 +95,11 @@ interface BodyCustomizerTabProps {
   onFocusRegion?: (preset: CameraFocusPreset) => void
 }
 
+const BODY_OUTLINE_BTN_CLASS =
+  '!border-[var(--angel-hud-border)] !text-[var(--angel-hud-text)] hover:!bg-[var(--angel-hud-hover-bg)] hover:!border-[var(--angel-hud-text)]/40'
+const BODY_SOLID_BTN_CLASS =
+  '!border-[var(--angel-accent-border)] !bg-[var(--theme-primary)] !text-[#1c1b22]'
+
 /**
  * Body tab controls: skin tone, eye style/color, expression, blush, freckles, and wings.
  */
@@ -111,7 +116,7 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({
       containerClassName=""
       showHeaderValue={false}
       swatchSizeClassName="w-6 h-6"
-      inactiveBorderClassName="border-white/25 hover:scale-105"
+      inactiveBorderClassName="border-[var(--angel-hud-border,rgba(255,255,255,0.25))] hover:scale-105"
       pickerTextClassName="text-[10px]"
       formatAriaLabel={(entry, hex) =>
         `Skin tone ${typeof entry === 'string' ? hex : entry.label}`
@@ -123,23 +128,28 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({
       }}
     />
 
-    <div className="pt-2 border-t border-[var(--theme-primary)]/15">
+    <div className="pt-2 border-t border-[var(--angel-hud-divider,rgba(245,190,212,0.15))]">
       <span className="block text-[11px] font-semibold opacity-90 mb-1.5">eyes</span>
       <div className="grid grid-cols-3 gap-1.5">
-        {EYE_STYLES.map((style) => (
-          <CyberButton
-            key={style.id}
-            variant={config.eyeStyle === style.id ? 'solid' : 'outline'}
-            size="sm"
-            onClick={() => {
-              onUpdate('eyeStyle', style.id)
-              onFocusRegion?.('face')
-            }}
-            className="!px-1.5 truncate"
-          >
-            {style.label}
-          </CyberButton>
-        ))}
+        {EYE_STYLES.map((style) => {
+          const isActive = config.eyeStyle === style.id
+          return (
+            <CyberButton
+              key={style.id}
+              variant={isActive ? 'solid' : 'outline'}
+              size="sm"
+              onClick={() => {
+                onUpdate('eyeStyle', style.id)
+                onFocusRegion?.('face')
+              }}
+              className={`!px-1.5 truncate ${
+                isActive ? BODY_SOLID_BTN_CLASS : BODY_OUTLINE_BTN_CLASS
+              }`}
+            >
+              {style.label}
+            </CyberButton>
+          )
+        })}
       </div>
     </div>
 
@@ -153,27 +163,32 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({
       }}
     />
 
-    <div className="pt-2 border-t border-[var(--theme-primary)]/15">
+    <div className="pt-2 border-t border-[var(--angel-hud-divider,rgba(245,190,212,0.15))]">
       <span className="block text-[11px] font-semibold opacity-90 mb-1.5">expression</span>
       <div className="grid grid-cols-3 gap-1.5">
-        {MOUTH_STYLES.map((style) => (
-          <CyberButton
-            key={style.id}
-            variant={config.mouthStyle === style.id ? 'solid' : 'outline'}
-            size="sm"
-            onClick={() => {
-              onUpdate('mouthStyle', style.id)
-              onFocusRegion?.('face')
-            }}
-            className="!px-1.5 truncate"
-          >
-            {style.label}
-          </CyberButton>
-        ))}
+        {MOUTH_STYLES.map((style) => {
+          const isActive = config.mouthStyle === style.id
+          return (
+            <CyberButton
+              key={style.id}
+              variant={isActive ? 'solid' : 'outline'}
+              size="sm"
+              onClick={() => {
+                onUpdate('mouthStyle', style.id)
+                onFocusRegion?.('face')
+              }}
+              className={`!px-1.5 truncate ${
+                isActive ? BODY_SOLID_BTN_CLASS : BODY_OUTLINE_BTN_CLASS
+              }`}
+            >
+              {style.label}
+            </CyberButton>
+          )
+        })}
       </div>
     </div>
 
-    <div className="pt-2 border-t border-[var(--theme-primary)]/15 space-y-2">
+    <div className="pt-2 border-t border-[var(--angel-hud-divider,rgba(245,190,212,0.15))] space-y-2">
       <TunerSlider
         label="cheek blush"
         valueDisplay={`${Math.round(config.blushIntensity * 100)}%`}
@@ -189,7 +204,7 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({
         headerClassName="flex items-center justify-between text-[11px]"
         labelClassName="font-semibold opacity-90"
         valueClassName="text-[10px] opacity-80"
-        inputClassName="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--theme-primary)]/20 rounded-lg appearance-none"
+        inputClassName="w-full accent-[var(--theme-primary)] cursor-pointer h-1 bg-[var(--angel-hud-divider,rgba(245,190,212,0.2))] rounded-lg appearance-none"
       />
       <div className="flex items-center justify-between gap-2 pt-1">
         <CyberButton
@@ -199,6 +214,7 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({
             onUpdate('freckles', !config.freckles)
             onFocusRegion?.('face')
           }}
+          className={config.freckles ? BODY_SOLID_BTN_CLASS : BODY_OUTLINE_BTN_CLASS}
         >
           {`freckles: ${config.freckles ? 'on' : 'off'}`}
         </CyberButton>
@@ -209,6 +225,7 @@ export const BodyCustomizerTab: React.FC<BodyCustomizerTabProps> = ({
             onUpdate('wingsEnabled', !config.wingsEnabled)
             onFocusRegion?.('wings')
           }}
+          className={config.wingsEnabled ? BODY_SOLID_BTN_CLASS : BODY_OUTLINE_BTN_CLASS}
         >
           {`wings: ${config.wingsEnabled ? 'on' : 'off'}`}
         </CyberButton>

@@ -33,15 +33,15 @@ export const SoundToggle: React.FC = () => {
       data-testid="sound-toggle-button"
       onClick={handleClick}
       aria-label={isMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+      title={isMuted ? 'Unmute sound effects' : 'Mute sound effects'}
       aria-pressed={isMuted}
-      className="fixed top-6 right-6 z-[55] flex items-center gap-1.5 font-mono text-xs tracking-widest lowercase text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer select-none"
+      className="fixed top-6 right-6 z-[55] flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer select-none"
     >
       {isMuted ? (
-        <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+        <VolumeX className="w-4 h-4" aria-hidden="true" />
       ) : (
-        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+        <Volume2 className="w-4 h-4" aria-hidden="true" />
       )}
-      <span>{isMuted ? 'muted' : 'sound'}</span>
     </button>
   )
 }

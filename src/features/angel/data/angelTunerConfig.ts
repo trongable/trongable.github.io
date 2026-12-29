@@ -19,6 +19,7 @@ export type AngelLandscapePresetId =
 
 export type AngelThemeId = AngelLandscapePresetId | 'custom'
 export type AngelBackdropMode = 'pastel' | 'twilight'
+export type AngelHudSurfaceMode = 'themed' | 'dark'
 
 export interface AngelLandscapeTheme {
   id: AngelLandscapePresetId
@@ -154,13 +155,16 @@ export const ANGEL_LANDSCAPE_THEMES: Record<AngelLandscapePresetId, AngelLandsca
 
 export const DEFAULT_ANGEL_THEME_ID: AngelLandscapePresetId = 'blossom'
 export const DEFAULT_ANGEL_BACKDROP_MODE: AngelBackdropMode = 'pastel'
+export const DEFAULT_ANGEL_HUD_SURFACE_MODE: AngelHudSurfaceMode = 'themed'
 
 export const ANGEL_THEME_STORAGE_KEY = 'trongngyn_angel_theme'
 export const ANGEL_CUSTOM_HEX_STORAGE_KEY = 'trongngyn_angel_custom_hex'
 export const ANGEL_BACKDROP_STORAGE_KEY = 'trongngyn_angel_backdrop'
+export const ANGEL_HUD_SURFACE_STORAGE_KEY = 'trongngyn_angel_hud_surface'
 
 export interface AngelSceneParams {
   backdropMode: AngelBackdropMode
+  hudSurfaceMode: AngelHudSurfaceMode
   lightAzimuthDeg: number
   lightElevationDeg: number
   lightFollowCamera: boolean
@@ -171,6 +175,7 @@ export interface AngelSceneParams {
 
 export const DEFAULT_ANGEL_SCENE_PARAMS: AngelSceneParams = {
   backdropMode: DEFAULT_ANGEL_BACKDROP_MODE,
+  hudSurfaceMode: DEFAULT_ANGEL_HUD_SURFACE_MODE,
   lightAzimuthDeg: 38,
   lightElevationDeg: 45,
   lightFollowCamera: true,
@@ -186,6 +191,20 @@ export const ANGEL_SCENE_PARAM_BOUNDS = {
   rimLightIntensity: { min: 0.0, max: 2.0, step: 0.1 },
   ambientIntensity: { min: 0.2, max: 2.2, step: 0.1 },
 } as const
+
+export interface AngelHudPaletteTokens {
+  bg: string
+  surface: string
+  border: string
+  text: string
+  hoverBg: string
+  divider: string
+  activeRing: string
+  accentBorder: string
+  titleBg: string
+  titleBorder: string
+  titleText: string
+}
 
 export interface ResolvedAngelTheme {
   id: AngelThemeId
@@ -204,6 +223,7 @@ export interface ResolvedAngelTheme {
   rimLight: string
   hemiSky: string
   hemiGround: string
+  hud: AngelHudPaletteTokens
 }
 
 export function isValidAngelThemeId(val: unknown): val is AngelThemeId {
@@ -213,6 +233,10 @@ export function isValidAngelThemeId(val: unknown): val is AngelThemeId {
 
 export function isValidAngelBackdropMode(val: unknown): val is AngelBackdropMode {
   return val === 'pastel' || val === 'twilight'
+}
+
+export function isValidAngelHudSurfaceMode(val: unknown): val is AngelHudSurfaceMode {
+  return val === 'themed' || val === 'dark'
 }
 
 export function readInitialAngelThemeId(): AngelThemeId {
@@ -246,6 +270,87 @@ export function readInitialAngelBackdropMode(): AngelBackdropMode {
 
 export function persistAngelBackdropMode(mode: AngelBackdropMode): void {
   safeSetStorageItem(ANGEL_BACKDROP_STORAGE_KEY, mode)
+}
+
+export function readInitialAngelHudSurfaceMode(): AngelHudSurfaceMode {
+  const stored = safeGetStorageItem(ANGEL_HUD_SURFACE_STORAGE_KEY)
+  return isValidAngelHudSurfaceMode(stored) ? stored : DEFAULT_ANGEL_HUD_SURFACE_MODE
+}
+
+export function persistAngelHudSurfaceMode(mode: AngelHudSurfaceMode): void {
+  safeSetStorageItem(ANGEL_HUD_SURFACE_STORAGE_KEY, mode)
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return `rgba(19, 18, 23, ${alpha})`
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`
+}
+
+export function computeAngelHudPalette(
+  primary: string,
+  tertiary: string,
+  highlight: string,
+  backdropMode: AngelBackdropMode,
+  hudSurfaceMode: AngelHudSurfaceMode
+): AngelHudPaletteTokens {
+  const titleBg = hexToRgba(primary, 0.76)
+
+  if (hudSurfaceMode === 'dark') {
+    return {
+      bg: 'rgba(20, 19, 26, 0.75)',
+      surface: 'rgba(19, 18, 23, 0.75)',
+      border: hexToRgba(primary, 0.35),
+      text: primary,
+      hoverBg: hexToRgba(primary, 0.16),
+      divider: hexToRgba(primary, 0.2),
+      activeRing: highlight,
+      accentBorder: hexToRgba(primary, 0.45),
+      titleBg,
+      titleBorder: hexToRgba(highlight, 0.65),
+      titleText: '#1c1b22',
+    }
+  }
+
+  if (backdropMode === 'pastel') {
+    // Option 1: Airy frosted tertiary pastel with crisp dark slate ink
+    const frostedTertiary = hexToRgba(tertiary, 0.75)
+    return {
+      bg: frostedTertiary,
+      surface: frostedTertiary,
+      border: 'rgba(28, 27, 34, 0.22)',
+      text: '#1c1b22',
+      hoverBg: hexToRgba(primary, 0.38),
+      divider: 'rgba(28, 27, 34, 0.16)',
+      activeRing: '#1c1b22',
+      accentBorder: 'rgba(28, 27, 34, 0.28)',
+      titleBg,
+      titleBorder: 'rgba(28, 27, 34, 0.28)',
+      titleText: '#1c1b22',
+    }
+  }
+
+  // Twilight backdrop: rich colored mid-dark tint derived from tertiary (not neutral black/gray)
+  const rgb = hexToRgb(tertiary)
+  let tintedHex = '#2a3a52'
+  if (rgb) {
+    const [h, s] = rgbToHsl(rgb[0], rgb[1], rgb[2])
+    tintedHex = shiftHslToHex(h, Math.min(0.48, Math.max(0.28, s * 0.75)), 0.24)
+  }
+  const frostedTinted = hexToRgba(tintedHex, 0.75)
+  return {
+    bg: frostedTinted,
+    surface: frostedTinted,
+    border: hexToRgba(primary, 0.38),
+    text: primary,
+    hoverBg: hexToRgba(primary, 0.18),
+    divider: hexToRgba(primary, 0.22),
+    activeRing: highlight,
+    accentBorder: hexToRgba(primary, 0.48),
+    titleBg,
+    titleBorder: hexToRgba(highlight, 0.65),
+    titleText: '#1c1b22',
+  }
 }
 
 function shiftHslToHex(h: number, s: number, l: number): string {
@@ -301,7 +406,8 @@ function deriveCustomLandscapeBackdrops(primaryHex: string): {
 export function resolveAngelTheme(
   themeId: AngelThemeId,
   customHex: string,
-  backdropMode: AngelBackdropMode
+  backdropMode: AngelBackdropMode,
+  hudSurfaceMode: AngelHudSurfaceMode = DEFAULT_ANGEL_HUD_SURFACE_MODE
 ): ResolvedAngelTheme {
   if (themeId !== 'custom' && ANGEL_LANDSCAPE_THEMES[themeId]) {
     const preset = ANGEL_LANDSCAPE_THEMES[themeId]
@@ -323,6 +429,13 @@ export function resolveAngelTheme(
       rimLight: preset.rimLight,
       hemiSky: preset.hemiSky,
       hemiGround: preset.hemiGround,
+      hud: computeAngelHudPalette(
+        preset.primary,
+        preset.tertiary,
+        preset.highlight,
+        backdropMode,
+        hudSurfaceMode
+      ),
     }
   }
 
@@ -348,5 +461,12 @@ export function resolveAngelTheme(
     rimLight: derived.secondary,
     hemiSky: derived.hemiSky,
     hemiGround: derived.hemiGround,
+    hud: computeAngelHudPalette(
+      primary,
+      derived.tertiary,
+      highlight,
+      backdropMode,
+      hudSurfaceMode
+    ),
   }
 }

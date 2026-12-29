@@ -13,14 +13,20 @@ import {
   DEFAULT_ANGEL_SCENE_PARAMS,
   persistAngelBackdropMode,
   persistAngelCustomHex,
+  persistAngelHudSurfaceMode,
   persistAngelThemeId,
   readInitialAngelBackdropMode,
   readInitialAngelCustomHex,
+  readInitialAngelHudSurfaceMode,
   readInitialAngelThemeId,
   resolveAngelTheme,
   type AngelSceneParams,
   type AngelThemeId,
 } from '@/features/angel/data/angelTunerConfig'
+import {
+  TAB_FOCUS_MAP,
+  type CustomizeTabCategory,
+} from '@/features/angel/data/angelStudioTabs'
 import type { CameraFocusPreset } from '@/features/angel/scene/AngelStudioCanvas'
 import { normalizeHex } from '@/utils/colorUtils'
 
@@ -40,17 +46,26 @@ export function useAngelPageState(queryParams: Record<string, string>) {
   const [focusSeq, setFocusSeq] = useState(0)
   const [isTurntableActive, setIsTurntableActive] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
+  const [activeTab, setActiveTab] = useState<CustomizeTabCategory>('body')
+  const [isSheetCollapsed, setIsSheetCollapsed] = useState(false)
 
   const [angelParams, setAngelParams] = useState<AngelSceneParams>(() => ({
     ...DEFAULT_ANGEL_SCENE_PARAMS,
     backdropMode: readInitialAngelBackdropMode(),
+    hudSurfaceMode: readInitialAngelHudSurfaceMode(),
   }))
   const [angelThemeId, setAngelThemeId] = useState<AngelThemeId>(() => readInitialAngelThemeId())
   const [angelCustomHex, setAngelCustomHex] = useState<string>(() => readInitialAngelCustomHex())
 
   const activeAngelTheme = useMemo(
-    () => resolveAngelTheme(angelThemeId, angelCustomHex, angelParams.backdropMode),
-    [angelThemeId, angelCustomHex, angelParams.backdropMode]
+    () =>
+      resolveAngelTheme(
+        angelThemeId,
+        angelCustomHex,
+        angelParams.backdropMode,
+        angelParams.hudSurfaceMode
+      ),
+    [angelThemeId, angelCustomHex, angelParams.backdropMode, angelParams.hudSurfaceMode]
   )
 
   useEffect(() => {
@@ -68,6 +83,10 @@ export function useAngelPageState(queryParams: Record<string, string>) {
   useEffect(() => {
     persistAngelBackdropMode(angelParams.backdropMode)
   }, [angelParams.backdropMode])
+
+  useEffect(() => {
+    persistAngelHudSurfaceMode(angelParams.hudSurfaceMode)
+  }, [angelParams.hudSurfaceMode])
 
   useEffect(() => {
     return () => {
@@ -121,6 +140,39 @@ export function useAngelPageState(queryParams: Record<string, string>) {
     setIsTurntableActive((prev) => !prev)
   }, [])
 
+  const handleSetSheetCollapsed = useCallback(
+    (collapsed: boolean) => {
+      setIsSheetCollapsed(collapsed)
+      if (collapsed) {
+        handleFocusChange('full')
+      }
+    },
+    [handleFocusChange]
+  )
+
+  const handleSelectTab = useCallback(
+    (tab: CustomizeTabCategory) => {
+      if (activeTab === tab) {
+        const nextCollapsed = !isSheetCollapsed
+        setIsSheetCollapsed(nextCollapsed)
+        handleFocusChange(nextCollapsed ? 'full' : TAB_FOCUS_MAP[tab])
+        return
+      }
+      setActiveTab(tab)
+      setIsSheetCollapsed(false)
+      handleFocusChange(TAB_FOCUS_MAP[tab])
+    },
+    [activeTab, isSheetCollapsed, handleFocusChange]
+  )
+
+  const handleToggleSheetCollapsed = useCallback(() => {
+    const nextCollapsed = !isSheetCollapsed
+    setIsSheetCollapsed(nextCollapsed)
+    if (nextCollapsed) {
+      handleFocusChange('full')
+    }
+  }, [isSheetCollapsed, handleFocusChange])
+
   const handleAngelParamChange = useCallback(
     <K extends keyof AngelSceneParams>(key: K, val: AngelSceneParams[K]) => {
       setAngelParams((prev) => ({ ...prev, [key]: val }))
@@ -153,6 +205,11 @@ export function useAngelPageState(queryParams: Record<string, string>) {
     handleFocusChange,
     isTurntableActive,
     copiedLink,
+    activeTab,
+    isSheetCollapsed,
+    setIsSheetCollapsed: handleSetSheetCollapsed,
+    handleSelectTab,
+    handleToggleSheetCollapsed,
     handleCopyLink,
     handleSavePng,
     handleReset,

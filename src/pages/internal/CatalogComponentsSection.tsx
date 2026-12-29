@@ -200,15 +200,16 @@ export const CatalogComponentsSection: React.FC = () => {
                 <button
                   type="button"
                   aria-label="Toggle SoundToggle specimen state"
+                  aria-pressed={specimenMuted}
+                  title={specimenMuted ? 'Unmute sound effects' : 'Mute sound effects'}
                   onClick={() => setSpecimenMuted((m) => !m)}
-                  className="flex items-center gap-1.5 font-mono text-xs tracking-widest lowercase text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--theme-primary)]/30 bg-[#14131a]/80 text-[var(--theme-primary)] hover:text-[var(--theme-highlight)] transition-colors cursor-pointer"
                 >
                   {specimenMuted ? (
-                    <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                    <VolumeX className="w-4 h-4" aria-hidden="true" />
                   ) : (
-                    <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Volume2 className="w-4 h-4" aria-hidden="true" />
                   )}
-                  <span>{specimenMuted ? 'muted' : 'sound'}</span>
                 </button>
               </div>
 

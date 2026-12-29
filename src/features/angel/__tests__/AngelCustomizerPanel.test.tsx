@@ -1,9 +1,23 @@
+import React, { useState } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { AngelCustomizerPanel } from '@/features/angel/components/AngelCustomizerPanel'
+import { AngelHudSidebars } from '@/features/angel/components/AngelHudSidebars'
 import { DEFAULT_ANGEL_CONFIG, AngelAvatarConfig } from '@/features/angel/data/angelCatalog'
+import {
+  TAB_FOCUS_MAP,
+  type CustomizeTabCategory,
+} from '@/features/angel/data/angelStudioTabs'
 
-function renderPanel(initial: AngelAvatarConfig = DEFAULT_ANGEL_CONFIG) {
+function renderStudioHud(
+  initial: AngelAvatarConfig = DEFAULT_ANGEL_CONFIG,
+  options?: {
+    initialTab?: CustomizeTabCategory
+    initialCollapsed?: boolean
+    isTunerVisible?: boolean
+    isBlurred?: boolean
+  }
+) {
   const onChange = vi.fn()
   const onReset = vi.fn()
   const onRandomize = vi.fn()
@@ -11,22 +25,64 @@ function renderPanel(initial: AngelAvatarConfig = DEFAULT_ANGEL_CONFIG) {
   const onSavePng = vi.fn()
   const onFocusChange = vi.fn()
   const onToggleTurntable = vi.fn()
+  const onAngelThemeChange = vi.fn()
+  const onAngelCustomColorChange = vi.fn()
 
-  const utils = render(
-    <AngelCustomizerPanel
-      config={initial}
-      onChange={onChange}
-      onReset={onReset}
-      onRandomize={onRandomize}
-      onCopyLink={onCopyLink}
-      onSavePng={onSavePng}
-      copiedLink={false}
-      focusPreset="full"
-      onFocusChange={onFocusChange}
-      isTurntableActive={false}
-      onToggleTurntable={onToggleTurntable}
-    />
-  )
+  const Harness: React.FC = () => {
+    const [activeTab, setActiveTab] = useState<CustomizeTabCategory>(
+      options?.initialTab ?? 'body'
+    )
+    const [isCollapsed, setIsCollapsed] = useState(options?.initialCollapsed ?? false)
+
+    const handleSelectTab = (tab: CustomizeTabCategory) => {
+      if (tab === activeTab) {
+        const nextCollapsed = !isCollapsed
+        setIsCollapsed(nextCollapsed)
+        onFocusChange(nextCollapsed ? 'full' : TAB_FOCUS_MAP[tab])
+      } else {
+        setActiveTab(tab)
+        setIsCollapsed(false)
+        onFocusChange(TAB_FOCUS_MAP[tab])
+      }
+    }
+
+    return (
+      <>
+        <AngelHudSidebars
+          activeTab={activeTab}
+          isSheetCollapsed={isCollapsed}
+          onSelectTab={handleSelectTab}
+          focusPreset="full"
+          onFocusChange={onFocusChange}
+          isTurntableActive={false}
+          onToggleTurntable={onToggleTurntable}
+          onRandomize={onRandomize}
+          onReset={onReset}
+          onCopyLink={onCopyLink}
+          onSavePng={onSavePng}
+          copiedLink={false}
+          isBlurred={options?.isBlurred}
+        />
+        <AngelCustomizerPanel
+          activeTab={activeTab}
+          config={initial}
+          onChange={onChange}
+          onFocusChange={onFocusChange}
+          angelThemeId="blossom"
+          activeThemePrimaryHex="#f5bed4"
+          onAngelThemeChange={onAngelThemeChange}
+          onAngelCustomColorChange={onAngelCustomColorChange}
+          isCollapsed={isCollapsed}
+          onToggleCollapsed={() => setIsCollapsed((prev) => !prev)}
+          onSetCollapsed={setIsCollapsed}
+          isTunerVisible={options?.isTunerVisible}
+          isBlurred={options?.isBlurred}
+        />
+      </>
+    )
+  }
+
+  const utils = render(<Harness />)
 
   return {
     ...utils,
@@ -37,15 +93,28 @@ function renderPanel(initial: AngelAvatarConfig = DEFAULT_ANGEL_CONFIG) {
     onSavePng,
     onFocusChange,
     onToggleTurntable,
+    onAngelThemeChange,
+    onAngelCustomColorChange,
   }
 }
 
-describe('AngelCustomizerPanel', () => {
-  it('renders section titles and handles body controls with realistic eye & white-first wing colors', () => {
-    const { onChange, onFocusChange } = renderPanel()
+describe('AngelCustomizerPanel & AngelHudSidebars', () => {
+  it('handles body controls with realistic eye & white-first wing colors and animates active tab label only', () => {
+    const { onChange, onFocusChange } = renderStudioHud()
 
-    expect(screen.getByLabelText('view')).toBeInTheDocument()
-    expect(screen.getByText('customize')).toBeInTheDocument()
+    // Active tab ("body") expands its label wrapper and title-bar width on desktop
+    const bodyTab = screen.getByTestId('tab-body')
+    const hairTab = screen.getByTestId('tab-hair')
+    expect(bodyTab.querySelector('span')?.className).toContain('grid-cols-[1fr]')
+    expect(bodyTab.querySelector('span')?.className).toContain('opacity-100')
+    expect(bodyTab.className).toContain('md:w-[20.5rem]')
+    expect(bodyTab.className).toContain('lg:w-[22.5rem]')
+    expect(bodyTab.className).toContain('backdrop-blur-md')
+    expect(bodyTab.className).toContain('border-[var(--angel-title-border)]')
+    expect(hairTab.querySelector('span')?.className).toContain('grid-cols-[0fr]')
+    expect(hairTab.querySelector('span')?.className).toContain('opacity-0')
+    expect(hairTab.className).not.toContain('md:w-[20.5rem]')
+
     expect(screen.queryByRole('button', { name: /mint vinyl/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /lilac vinyl/i })).not.toBeInTheDocument()
     expect(screen.queryByTestId('tab-stage')).not.toBeInTheDocument()
@@ -89,7 +158,6 @@ describe('AngelCustomizerPanel', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ wingsEnabled: false }))
     expect(onFocusChange).toHaveBeenLastCalledWith('wings')
 
-    // Realistic eye color swatch and custom wing color picker
     fireEvent.click(screen.getByRole('button', { name: 'Select color #4a789c' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ eyeColor: '#4a789c' }))
 
@@ -107,12 +175,15 @@ describe('AngelCustomizerPanel', () => {
       bottomId: 'cargo-pants',
       footwearId: 'sneakers',
     }
-    const { onChange, onFocusChange } = renderPanel(dressedConfig)
+    const { onChange, onFocusChange, onAngelThemeChange, onAngelCustomColorChange } =
+      renderStudioHud(dressedConfig)
 
     expect(screen.queryByTestId('tab-stage')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('tab-hair'))
     expect(onFocusChange).toHaveBeenLastCalledWith('face')
+    expect(screen.getByTestId('tab-hair').querySelector('span')?.className).toContain('grid-cols-[1fr]')
+    expect(screen.getByTestId('tab-body').querySelector('span')?.className).toContain('grid-cols-[0fr]')
     fireEvent.click(screen.getByTestId('item-hair-long-bob'))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ hairId: 'long-bob' }))
     fireEvent.click(screen.getByRole('button', { name: 'Select color #e6be78' }))
@@ -147,9 +218,24 @@ describe('AngelCustomizerPanel', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ footwearId: 'slides' }))
     fireEvent.click(screen.getByRole('button', { name: 'Select color #f4f4f6' }))
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ footwearColor: '#f4f4f6' }))
+
+    // Switch to 7th right-rail tab ("palette") and verify left-aligned buttons + custom picker
+    fireEvent.click(screen.getByTestId('tab-theme'))
+    expect(onFocusChange).toHaveBeenLastCalledWith('full')
+    expect(screen.getByTestId('angel-customizer-panel').style.getPropertyValue('--panel-top')).toBe(
+      '336px'
+    )
+    const sunsetBtn = screen.getByTestId('palette-theme-sunset')
+    expect(sunsetBtn.className).toContain('!justify-start')
+    fireEvent.click(sunsetBtn)
+    expect(onAngelThemeChange).toHaveBeenCalledWith('sunset')
+    fireEvent.change(screen.getByLabelText('Custom landscape palette color'), {
+      target: { value: '#aabbcc' },
+    })
+    expect(onAngelCustomColorChange).toHaveBeenCalledWith('#aabbcc')
   })
 
-  it('triggers full body view icon button, turntable spin, and bottom studio actions', () => {
+  it('triggers icon-only left rail view and studio actions', () => {
     const {
       onFocusChange,
       onToggleTurntable,
@@ -157,63 +243,155 @@ describe('AngelCustomizerPanel', () => {
       onReset,
       onCopyLink,
       onSavePng,
-    } = renderPanel()
+    } = renderStudioHud()
 
-    expect(screen.queryByRole('button', { name: 'face' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'feet' })).not.toBeInTheDocument()
+    const leftRail = screen.getByTestId('angel-left-sidebar')
+    expect(leftRail.textContent).toBe('reset?')
 
     fireEvent.click(screen.getByRole('button', { name: 'Full body view' }))
     expect(onFocusChange).toHaveBeenCalledWith('full')
 
-    fireEvent.click(screen.getByRole('button', { name: /spin off/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'spin off' }))
     expect(onToggleTurntable).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'random' }))
     expect(onRandomize).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(screen.getByRole('button', { name: 'reset' }))
+    // First click arms inline confirmation without resetting
+    const resetBtn = screen.getByRole('button', { name: 'reset' })
+    fireEvent.click(resetBtn)
+    expect(onReset).not.toHaveBeenCalled()
+    expect(resetBtn).toHaveAttribute('data-confirming', 'true')
+    expect(resetBtn).toHaveAttribute('aria-label', 'confirm reset')
+
+    // Second click executes reset and disarms
+    fireEvent.click(resetBtn)
     expect(onReset).toHaveBeenCalledTimes(1)
+    expect(resetBtn).not.toHaveAttribute('data-confirming')
 
     fireEvent.click(screen.getByRole('button', { name: 'share' }))
     expect(onCopyLink).toHaveBeenCalledTimes(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'save png' }))
     expect(onSavePng).toHaveBeenCalledTimes(1)
-
-    // Bottom action bar uses a 2x2 grid so icons + full labels fit cleanly
-    const randomBtn = screen.getByRole('button', { name: 'random' })
-    expect(randomBtn.parentElement?.className).toContain('grid-cols-2')
-    expect(randomBtn.querySelector('svg')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'reset' }).querySelector('svg')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'share' }).querySelector('svg')).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'save png' }).querySelector('svg')).not.toBeNull()
   })
 
-  it('adds Tuner pill clearance when isTunerVisible is true and blurs/dims when isBlurred is true', () => {
-    const baseProps = {
+  it('collapses and expands mobile sheet via active tab tap, drag handle tap, and pointer drag', () => {
+    const { onFocusChange } = renderStudioHud()
+
+    const panel = screen.getByTestId('angel-customizer-panel')
+    const handle = screen.getByTestId('customizer-drag-handle')
+    const title = screen.getByTestId('customizer-sheet-title')
+
+    expect(panel).not.toHaveAttribute('data-collapsed')
+    expect(panel.className).toContain('h-auto')
+    expect(panel.className).toContain('max-h-[calc(100dvh-22.5rem)]')
+    expect(panel.style.getPropertyValue('--sheet-ty')).toBe('0px')
+    expect(panel.style.getPropertyValue('--panel-top')).toBe('96px')
+    expect(title).toHaveTextContent('body')
+    expect(title.querySelector('svg')).not.toBeNull()
+    expect(handle.className).toContain('h-4')
+    expect(handle).toHaveAttribute('aria-expanded', 'true')
+
+    // Tapping the active tab slides the sheet closed via GPU translateY,
+    // collapses its rail button to icon-only, and resets view to full body
+    fireEvent.click(screen.getByTestId('tab-body'))
+    expect(panel).toHaveAttribute('data-collapsed', 'true')
+    expect(panel.style.getPropertyValue('--sheet-ty')).toBe('calc(100% - 16px)')
+    expect(panel.className).toContain('md:opacity-0')
+    expect(panel.className).toContain('md:pointer-events-none')
+    expect(screen.getByTestId('tab-body')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('tab-body').querySelector('span')?.className).toContain('grid-cols-[0fr]')
+    expect(handle).toHaveAttribute('aria-expanded', 'false')
+    expect(onFocusChange).toHaveBeenLastCalledWith('full')
+
+    // Tapping a different tab slides it open, updates mobile title, and aligns desktop --panel-top with row index 1 (hair)
+    fireEvent.click(screen.getByTestId('tab-hair'))
+    expect(panel).not.toHaveAttribute('data-collapsed')
+    expect(panel.style.getPropertyValue('--sheet-ty')).toBe('0px')
+    expect(panel.className).toContain('md:opacity-100')
+    expect(title).toHaveTextContent('hair')
+    expect(panel.style.getPropertyValue('--panel-top')).toBe('136px')
+    expect(onFocusChange).toHaveBeenLastCalledWith('face')
+
+    // Tapping the active hair tab collapses it and resets camera focus back to full body
+    fireEvent.click(screen.getByTestId('tab-hair'))
+    expect(panel).toHaveAttribute('data-collapsed', 'true')
+    expect(onFocusChange).toHaveBeenLastCalledWith('full')
+
+    // Tapping the drag handle re-expands it, then collapses it again
+    fireEvent.click(handle)
+    expect(panel).not.toHaveAttribute('data-collapsed')
+    fireEvent.click(handle)
+    expect(panel).toHaveAttribute('data-collapsed', 'true')
+
+    // Dragging handle upward snaps sheet open
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 500 })
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 380 })
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 380 })
+    expect(panel).not.toHaveAttribute('data-collapsed')
+
+    // Dragging handle downward snaps sheet collapsed
+    fireEvent.pointerDown(handle, { pointerId: 2, clientY: 400 })
+    fireEvent.pointerMove(handle, { pointerId: 2, clientY: 520 })
+    fireEvent.pointerUp(handle, { pointerId: 2, clientY: 520 })
+    expect(panel).toHaveAttribute('data-collapsed', 'true')
+  })
+
+  it('adds Tuner pill clearance when isTunerVisible is true and blurs/dims sidebars and panel when isBlurred is true', () => {
+    const basePanelProps = {
+      activeTab: 'body' as const,
       config: DEFAULT_ANGEL_CONFIG,
       onChange: vi.fn(),
-      onReset: vi.fn(),
-      onRandomize: vi.fn(),
-      onCopyLink: vi.fn(),
-      onSavePng: vi.fn(),
-      copiedLink: false,
+      onFocusChange: vi.fn(),
+    }
+    const baseSidebarProps = {
+      activeTab: 'body' as const,
+      onSelectTab: vi.fn(),
       focusPreset: 'full' as const,
       onFocusChange: vi.fn(),
       isTurntableActive: false,
       onToggleTurntable: vi.fn(),
+      onRandomize: vi.fn(),
+      onReset: vi.fn(),
+      onCopyLink: vi.fn(),
+      onSavePng: vi.fn(),
+      copiedLink: false,
     }
 
-    const { rerender } = render(<AngelCustomizerPanel {...baseProps} />)
+    const { rerender } = render(
+      <>
+        <AngelHudSidebars {...baseSidebarProps} />
+        <AngelCustomizerPanel {...basePanelProps} />
+      </>
+    )
     const panel = screen.getByTestId('angel-customizer-panel')
-    expect(panel.className).toContain('md:bottom-6')
-    expect(panel).not.toHaveAttribute('data-blurred')
-    expect(panel.className).not.toContain('pointer-events-none')
+    const leftRail = screen.getByTestId('angel-left-sidebar')
+    const rightRail = screen.getByTestId('angel-right-sidebar')
 
-    rerender(<AngelCustomizerPanel {...baseProps} isTunerVisible={true} isBlurred={true} />)
-    expect(panel.className).toContain('md:bottom-[4.5rem]')
-    expect(panel.className).toContain('pb-14')
+    expect(panel.className).toContain('md:top-[var(--panel-top)]')
+    expect(panel.className).toContain('md:max-h-[var(--panel-max-h)]')
+    expect(panel.className).toContain('md:right-[60px]')
+    expect(panel.style.getPropertyValue('--panel-max-h')).toBe('calc(100dvh - 120px)')
+    expect(panel.className).not.toContain('md:bottom-')
+    expect(leftRail.className).toContain('top-[60px]')
+    expect(rightRail.className).toContain('top-[60px]')
+    expect(panel).not.toHaveAttribute('data-blurred')
+    expect(leftRail).not.toHaveAttribute('data-blurred')
+    expect(rightRail).not.toHaveAttribute('data-blurred')
+
+    rerender(
+      <>
+        <AngelHudSidebars {...baseSidebarProps} isBlurred={true} />
+        <AngelCustomizerPanel {...basePanelProps} isTunerVisible={true} isBlurred={true} />
+      </>
+    )
+    expect(panel.className).toContain('max-h-[calc(100dvh-26rem)]')
+    expect(panel.style.getPropertyValue('--panel-max-h')).toBe('calc(100dvh - 172px)')
+    expect(screen.getByTestId('angel-customizer-wrapper').className).toContain('bottom-14')
     expect(panel).toHaveAttribute('data-blurred', 'true')
+    expect(leftRail).toHaveAttribute('data-blurred', 'true')
+    expect(rightRail).toHaveAttribute('data-blurred', 'true')
     expect(panel.className).toContain('pointer-events-none')
     expect(panel.className).toContain('opacity-45')
   })

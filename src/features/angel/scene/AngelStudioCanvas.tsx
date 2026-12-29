@@ -143,7 +143,7 @@ export const AngelStudioCanvas: React.FC<AngelStudioCanvasProps> = ({
           minDistance={0.9}
           maxDistance={4.8}
           minPolarAngle={Math.PI * 0.15}
-          maxPolarAngle={Math.PI * 0.78}
+          maxPolarAngle={Math.PI * 0.52}
           onStart={() => {
             isTransitioningRef.current = false
           }}

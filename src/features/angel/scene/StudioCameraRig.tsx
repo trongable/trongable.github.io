@@ -6,6 +6,7 @@ import { isReducedMotionEnabled } from '@/utils/mediaQueries'
 import {
   CAMERA_PRESETS,
   CameraFocusPreset,
+  applySoftCameraFloor,
   computePortraitScale,
 } from '@/features/angel/data/angelStudioMath'
 
@@ -66,14 +67,32 @@ export const StudioCameraRig: React.FC<StudioCameraRigProps> = ({
   }, [focusPreset, focusSeq, aspect, camera, controlsRef, isTransitioningRef, invalidate])
 
   useFrame((_, delta) => {
-    if (!isTransitioningRef.current) return
     const controls = controlsRef.current
+
+    if (!isTransitioningRef.current) {
+      const floor = applySoftCameraFloor(camera.position.y, delta)
+      if (floor.y !== camera.position.y) {
+        camera.position.y = floor.y
+        controls?.update()
+        if (floor.isSettling) {
+          invalidate()
+        }
+      }
+      return
+    }
+
     const alpha = 1 - Math.exp(-8 * Math.min(delta, 0.1))
 
     camera.position.lerp(desiredPosRef.current, alpha)
     if (controls) {
       controls.target.lerp(desiredTargetRef.current, alpha)
       controls.update()
+    }
+
+    const floor = applySoftCameraFloor(camera.position.y, delta)
+    if (floor.y !== camera.position.y) {
+      camera.position.y = floor.y
+      controls?.update()
     }
 
     const posDist = camera.position.distanceTo(desiredPosRef.current)

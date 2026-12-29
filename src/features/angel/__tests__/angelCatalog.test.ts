@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   ACCESSORY_COLOR_PRESETS,
+  ANGEL_AVATAR_SCHEMA_STORAGE_KEY,
+  ANGEL_AVATAR_SCHEMA_VERSION,
+  ANGEL_AVATAR_STORAGE_KEY,
   BOTTOM_COLOR_PRESETS,
   DEFAULT_ANGEL_CONFIG,
   EYE_COLOR_PRESETS,
@@ -14,7 +17,9 @@ import {
 import {
   decodeAngelConfig,
   encodeAngelConfig,
+  persistAngelConfig,
   randomizeAngelConfig,
+  readInitialAngelConfig,
   toggleAccessory,
 } from '@/features/angel/data/angelConfig'
 
@@ -93,5 +98,32 @@ describe('angelCatalog', () => {
     expect(BOTTOM_COLOR_PRESETS.map((c) => c.hex)).toContain(DEFAULT_ANGEL_CONFIG.bottomColor)
     expect(FOOTWEAR_COLOR_PRESETS.length).toBe(25)
     expect(FOOTWEAR_COLOR_PRESETS.map((c) => c.hex)).toContain(DEFAULT_ANGEL_CONFIG.footwearColor)
+  })
+
+  it('migrates legacy unversioned localStorage containerStyle none to pedestal while preserving v2 explicit none and URL params', () => {
+    window.localStorage.clear()
+    try {
+      const legacyNone = { ...DEFAULT_ANGEL_CONFIG, hairId: 'short-crop', containerStyle: 'none' as const }
+      window.localStorage.setItem(ANGEL_AVATAR_STORAGE_KEY, encodeAngelConfig(legacyNone))
+      // No schema key -> legacy pre-pedestal default upgrades to 'pedestal', keeping outfit
+      const migrated = readInitialAngelConfig()
+      expect(migrated.containerStyle).toBe('pedestal')
+      expect(migrated.hairId).toBe('short-crop')
+
+      // Explicit URL param ?a= with 'none' is still respected verbatim
+      expect(readInitialAngelConfig(encodeAngelConfig(legacyNone)).containerStyle).toBe('none')
+
+      // Persisting under schema v2 preserves explicit 'none'
+      persistAngelConfig(legacyNone)
+      expect(window.localStorage.getItem(ANGEL_AVATAR_SCHEMA_STORAGE_KEY)).toBe(
+        ANGEL_AVATAR_SCHEMA_VERSION
+      )
+      expect(readInitialAngelConfig().containerStyle).toBe('none')
+
+      // Default randomize fallback uses 'pedestal'
+      expect(randomizeAngelConfig().containerStyle).toBe('pedestal')
+    } finally {
+      window.localStorage.clear()
+    }
   })
 })
